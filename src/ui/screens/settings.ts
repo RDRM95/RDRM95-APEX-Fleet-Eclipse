@@ -40,12 +40,22 @@ export function renderSettings(app: App): HTMLElement {
         }, 'data-action': 'quality' }, ['low', 'medium', 'high', 'ultra'].map((q) => el('option', { value: q, selected: p.graphics.quality === q }, q === 'ultra' ? 'Eclipse Ultra · RTX 5090' : q)))]),
         el('button', { class: 'btn small', 'data-action': 'local-gpu-profile', onclick: () => {
           app.prefs = applyLocalGpuProfile(app.prefs);
+          delete app.prefs.graphics.renderScale;
           void app.savePrefs();
           app.show('settings');
           app.toast('Eclipse Ultra applied · Native resolution · Worker simulation');
         } }, 'Apply Eclipse Ultra · RTX 5090'),
         el('p', { class: 'dim', style: { fontSize: '12px' } },
           'Ultra uses native display pixels, detailed armour, orbital lighting, close hull shadows and up to 8× MSAA. High retains the lighter renderer. Changes apply to the next battle.'),
+        el('label', { class: 'field' }, ['Ultra render scale', el('select', {
+          'data-action': 'eclipse-scale', onchange: (event: Event) => {
+            p.graphics.renderScale = Number((event.target as HTMLSelectElement).value);
+            void app.savePrefs();
+          },
+        }, [1, 1.25, 1.5].map(value => el('option', {value:String(value), selected:(p.graphics.renderScale ?? 1) === value},
+          value === 1 ? '100% · Native' : Math.round(value*100) + '% · Supersampled')))]),
+        el('p', { class: 'dim', style: { fontSize: '12px' } },
+          'At 4K, 150% draws 5760 × 3240 before downsampling. Extra samples cost GPU time. F8 saves the full render without HUD labels.'),
         el('label', { class: 'field' }, ['Engine glow sprites', el('select', { onchange: (e: Event) => {
           p.graphics.showEngineGlow = (e.target as HTMLSelectElement).value === 'on';
           void app.savePrefs();
@@ -128,7 +138,7 @@ export function renderSettings(app: App): HTMLElement {
             const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
-            a.download = `reaperwar-save-${new Date().toISOString().slice(0, 10)}.json`;
+            a.download = `apex-eclipse-save-${new Date().toISOString().slice(0, 10)}.json`;
             a.click();
           } }, 'Export save data'),
           el('button', { class: 'btn', onclick: () => {

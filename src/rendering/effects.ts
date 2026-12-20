@@ -107,6 +107,28 @@ function burnTracer(shader: {vertexShader: string; fragmentShader: string}): voi
   `);
 }
 
+// Use the torus as a carrier for a thin, fragmented front of luminous
+// vapour. Vary width in hull space rather than drawing two solid hoops.
+function vapourArc(shader: {vertexShader:string; fragmentShader:string}): void {
+  const varying = 'varying vec2 vArc;\n';
+  shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>', `
+    #include <begin_vertex>
+    vArc = uv;
+    float a = uv.x*6.2831853;
+    transformed.xy *= 1.0 + .015*sin(9.*a) + .009*sin(19.*a);
+  `);
+  shader.fragmentShader = varying + shader.fragmentShader.replace('#include <opaque_fragment>', `
+    float a = vArc.x * 6.2831853;
+    float materialMask = .34 + .22*sin(7.*a + .4) + .24*sin(17.*a) + .2*cos(41.*a);
+    float hot = smoothstep(.18,.86,materialMask);
+    float w = cos(6.2831853*vArc.y) + .13*sin(a*26.);
+    float front = .29*exp2(-4.*w*w) + .77*exp2(-30.*w*w);
+    diffuseColor.a *= front * (.11+hot*.89);
+    outgoingLight *= mix(vec3(.35,.4,.78), vec3(.84,.92,1.2), hot);
+    #include <opaque_fragment>
+  `);
+}
+
 /** A missile's point of light: its radius in render units, its scale at a distance, and the widest it is drawn as an angle (radians). */
 const MISSILE_RADIUS = 0.12, MISSILE_SCALE = 2.2, MISSILE_ANGLE = 0.006;
 /** The scale a missile is drawn at from `distance` away (render units): never wider than MISSILE_ANGLE. */
@@ -138,7 +160,7 @@ export class EffectsSystem {
   private readonly sparkColour = new THREE.Color();
   private nuclearRings: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; life: number; size: number; span: number }[] = [];
   private ringPool: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
-  private readonly nuclearRingGeometry = new THREE.TorusGeometry(1, 0.025, 5, 64);
+  private readonly nuclearRingGeometry = this.eclipse ? new THREE.TorusGeometry(1, .034, 8, 160) : new THREE.TorusGeometry(1, 0.025, 5, 64);
   get nuclearRingCount(): number { return this.nuclearRings.length; }
   /** Nuclear detonations: flash, vapour, light through plating (nuclear.ts). One draw call for all of them, two with light inside hulls. */
   readonly nuclear = new NuclearDetonations();
@@ -469,6 +491,12 @@ export class EffectsSystem {
   private shockRing(position: THREE.Vector3, axis: THREE.Vector3, size: number, span: number, colour: number): void {
     if (this.nuclearRings.length >= 12) return;
     const mesh = this.ringPool.pop() ?? new THREE.Mesh(this.nuclearRingGeometry, new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    if (this.eclipse) {
+      mesh.material.onBeforeCompile = vapourArc;
+      mesh.material.customProgramCacheKey = ()=>'eclipse-vapour-v1';
+      mesh.material.side = THREE.FrontSide;
+      mesh.material.opacity = .72 * this.nuclear.flashScale;
+    }
     mesh.material.color.setHex(colour);
     mesh.visible = true; mesh.position.copy(position); mesh.scale.setScalar(size * 0.4);
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), axis.clone().normalize());
@@ -708,7 +736,7 @@ export class EffectsSystem {
       ring.life -= dt;
       if (ring.life <= 0) { this.group.remove(ring.mesh); ring.mesh.visible = false; this.ringPool.push(ring.mesh); continue; }
       ring.mesh.scale.setScalar(ring.size * (0.4 + (1 - ring.life / ring.span) * 4.5));
-      ring.mesh.material.opacity = 0.7 * ring.life / ring.span;
+      ring.mesh.material.opacity = 0.7 * ring.life / ring.span * (this.eclipse ? this.nuclear.flashScale : 1);
       rings.push(ring);
     }
     this.nuclearRings = rings;

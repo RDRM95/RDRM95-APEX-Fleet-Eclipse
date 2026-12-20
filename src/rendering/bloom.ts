@@ -1,3 +1,5 @@
+import { CONTACT_GLSL, contactUniforms, hdrSamples, updateContacts } from './eclipseDepth';
+import { eclipseEnabled } from './eclipse';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -110,6 +112,7 @@ export function bloomFor(settings: { quality: 'low' | 'medium' | 'high' | 'ultra
 export interface BloomPipeline {
   render(): void;
   setSize(width: number, height: number): void;
+  setPixelRatio(ratio: number): void;
   /** Draw calls of the scene pass alone in the last frame (the post passes are not counted). */
   sceneDrawCalls(): number;
   /** Triangles of the scene pass alone in the last frame. */
@@ -127,10 +130,17 @@ export interface BloomPipeline {
   dispose(): void;
 }
 
-export function createBloomPipeline(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, config: BloomConfig): BloomPipeline {
+export function createBloomPipeline(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, config: BloomConfig, reducedFlash = false): BloomPipeline {
   const composer = new EffectComposer(renderer);
-  composer.renderTarget1.samples = config.samples;
-  composer.renderTarget2.samples = config.samples;
+  const depth = eclipseEnabled() && camera instanceof THREE.PerspectiveCamera && renderer.capabilities.logarithmicDepthBuffer;
+  const taps = hdrSamples(renderer, config.samples);
+  // Keep exactly one MSAA scene attachment. All subsequent operations work
+  // on the resolved image. This avoids allocating a second 4K 8x depth buffer.
+  composer.renderTarget1.samples = 0;
+  composer.renderTarget1.depthBuffer = false;
+  composer.renderTarget2.samples = taps;
+  if (depth) composer.renderTarget2.depthTexture = new THREE.DepthTexture(1, 1);
+  const contact = contactUniforms();
   const scenePass = new RenderPass(scene, camera);
   let sceneCalls = 0;
   let sceneTriangles = 0;
@@ -146,7 +156,35 @@ export function createBloomPipeline(renderer: THREE.WebGLRenderer, scene: THREE.
   highPass.uniforms.neutralThreshold = { value: config.neutralThreshold };
   highPass.fragmentShader = EMITTER_HIGH_PASS;
   highPass.needsUpdate = true;
+  if (depth && !reducedFlash) {
+    // Filter the already isolated emitter mips. The original diffuse image,
+    // sunlit paint and HUD never enter this narrow optical spread.
+    const composite = bloomPass.compositeMaterial;
+    composite.fragmentShader = composite.fragmentShader.replace('float bloomAlpha =', `
+      float pitch = 1. / float(textureSize(blurTexture1, 0).x);
+      vec3 streak = vec3(0.);
+      for(int i=1; i<=5; i++){
+        float f = float(i);
+        vec2 d = vec2(pitch * f * (2.2 + .91 * f), 0.);
+        vec3 light = texture2D(blurTexture1, vUv+d).rgb + texture2D(blurTexture1, vUv-d).rgb;
+        streak += min(light,vec3(5.)) / (1.+.095*f*f);
+      }
+      bloom += streak * vec3(.114,.133,.155) * bloomStrength;
+      float bloomAlpha =`);
+  }
   const outputPass = new OutputPass();
+  if (depth) {
+    // Sub-LSB triangular dither to protect low-contrast atmospheric gradients.
+    // Screen-locked so paused views and cockpit readouts stay still.
+    outputPass.material.fragmentShader = outputPass.material.fragmentShader.replace(
+      'gl_FragColor = sRGBTransferOETF( gl_FragColor );',
+      `gl_FragColor = sRGBTransferOETF( gl_FragColor );
+       vec2 p = gl_FragCoord.xy;
+       float d = fract(52.982 * fract(dot(p, vec2(.06711,.00584)))) -
+                 fract(52.982 * fract(dot(p, vec2(.00584,.06711))));
+       gl_FragColor.rgb += d * smoothstep(.008, .08, max(gl_FragColor.r,max(gl_FragColor.g,gl_FragColor.b))) / 255.;`,
+    );
+  }
   // The overlay. It cannot be drawn into the scene's own target after the scene: that target is multisampled, and
   // once it has been resolved for the next pass its samples may be thrown away, so a second scene drawn into it
   // may find nothing under it. It has its own target, and one full-screen pass lays it over the resolved scene.
@@ -179,15 +217,28 @@ export function createBloomPipeline(renderer: THREE.WebGLRenderer, scene: THREE.
   const sizeOverlay = (): void => {
     const width = composer.renderTarget1.width, height = composer.renderTarget1.height;
     // Four samples, two on a very large picture: the target is as large as the scene's.
-    const samples = Math.min(config.samples, width * height > 6_000_000 ? 2 : 4);
+    const samples = Math.min(taps, width * height > 6_000_000 ? 2 : 4);
     if (overlayTarget && (overlayTarget.width !== width || overlayTarget.height !== height)) { overlayTarget.dispose(); overlayTarget = undefined; }
     overlayTarget ??= new THREE.WebGLRenderTarget(width, height, { type: THREE.HalfFloatType, samples, depthBuffer: true });
     layPass.uniforms.tOverlay.value = overlayTarget.texture;
   };
+  // Composite after contact shading so a hull behind the window cannot
+  // darken the foreground bridge. Keep the finite guard on the composite.
+  const contactGuard = SCENE_GUARD.replace('float finite(float x)', `
+    uniform sampler2D room;
+    uniform bool cockpit;
+    ${CONTACT_GLSL}
+    float finite(float x)`).replace('gl_FragColor = vec4(finite', `
+    texel.rgb = occlude(texel.rgb);
+    if (cockpit) {
+      vec4 over = texture2D(room, vUv);
+      texel.rgb = over.rgb + texel.rgb * (1. - clamp(over.a, 0., 1.));
+    }
+    gl_FragColor = vec4(finite`);
   const guardPass = new ShaderPass({
-    uniforms: { tDiffuse: { value: null } },
+    uniforms: { tDiffuse: { value: null }, ...contact, room: {value:null}, cockpit:{value:false} },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: SCENE_GUARD,
+    fragmentShader: depth ? contactGuard : SCENE_GUARD,
   });
   composer.addPass(scenePass);
   composer.addPass(overlayPass);
@@ -196,7 +247,24 @@ export function createBloomPipeline(renderer: THREE.WebGLRenderer, scene: THREE.
   composer.addPass(bloomPass);
   composer.addPass(outputPass);
   return {
-    render: () => composer.render(),
+    render: () => {
+      // RenderPass writes to readBuffer. Start every frame with the same
+      // assignment even when a bridge or diagnostic pass toggles.
+      composer.readBuffer = composer.renderTarget2;
+      composer.writeBuffer = composer.renderTarget1;
+      const integrated = depth && guardPass.enabled;
+      layPass.enabled = !!overlay && !integrated;
+      if (integrated) {
+        updateContacts(contact, composer.readBuffer, camera);
+        guardPass.uniforms.hullDepth.value = contact.hullDepth.value;
+        guardPass.uniforms.texel.value.copy(contact.texel.value);
+        guardPass.uniforms.lens.value.copy(contact.lens.value);
+        guardPass.uniforms.cockpit.value = !!overlay;
+        guardPass.uniforms.room.value = overlayTarget?.texture ?? null;
+      }
+      composer.render();
+    },
+    setPixelRatio: ratio => composer.setPixelRatio(ratio),
     setSize: (width, height) => { composer.setSize(width, height); if (overlay) sizeOverlay(); },
     sceneDrawCalls: () => sceneCalls,
     sceneTriangles: () => sceneTriangles,

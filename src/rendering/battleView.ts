@@ -1,3 +1,5 @@
+import { battleDensity, eclipseEnabled } from './eclipse';
+import { SolarRig, solarHull } from './eclipseLight';
 import * as THREE from 'three';
 import { Rng } from '@/core/rng';
 import { cinematicWing, planShot, type ShotKind } from './director';
@@ -92,6 +94,8 @@ export interface GraphicsSettings {
   quality: 'low' | 'medium' | 'high' | 'ultra';
   showEngineGlow: boolean;
   pixelRatioCap: number;
+  /** Optional oversampling of the 3D scene on Ultra. */
+  renderScale?: number;
   /** Restrained HDR bloom on light sources. Unset: on with the high preset. */
   bloom?: boolean;
   /** Distance-based level of detail (default on). */
@@ -238,6 +242,8 @@ export class BattleView {
   private readonly tmpM = new THREE.Matrix4();
   private readonly unitScale = new THREE.Vector3(1, 1, 1);
   private readonly glowTex: THREE.Texture;
+  private solar?: SolarRig;
+  private readonly reflection: THREE.WebGLRenderTarget;
   private sunLight: THREE.DirectionalLight;
   private fillLight: THREE.DirectionalLight;
   private readonly damageGlow: ReaperDamageGlow = { seam: new THREE.Color(), seamIntensity: 0, ember: 0 };
@@ -293,7 +299,10 @@ export class BattleView {
     // Image-based lighting so metallic hull plating reads as metal rather than
     // black: a neutral PMREM environment at low intensity.
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const room = new RoomEnvironment();
+    this.reflection = pmrem.fromScene(room, 0.04);
+    this.scene.environment = this.reflection.texture;
+    room.dispose();
     this.scene.environmentIntensity = ENVIRONMENT;
     pmrem.dispose();
     this.sim = sim;
@@ -314,6 +323,10 @@ export class BattleView {
     // hull was near white from every side.)
     this.sunLight = new THREE.DirectionalLight(0xffedd8, SUN_LIGHT);
     this.scene.add(this.sunLight);
+    if (eclipseEnabled() && settings.quality === 'ultra') {
+      this.solar = new SolarRig(this.renderer, this.scene, this.sunLight);
+      this.sunLight.color.setHex(0xffefde);
+    }
     this.scene.add(new THREE.HemisphereLight(0x99c2ff, 0x2a2235, 0.48));
     this.scene.add(new THREE.AmbientLight(0x404a60, 0.25));
     // Camera-relative fill so hulls stay readable when viewed against the sun.
@@ -329,7 +342,7 @@ export class BattleView {
     this.farPoints.name = 'far-points';
     this.scene.add(this.farPoints);
     if (bloom) {
-      this.bloom = createBloomPipeline(this.renderer, this.scene, this.rig.camera, bloom);
+      this.bloom = createBloomPipeline(this.renderer, this.scene, this.rig.camera, bloom, !!settings.reducedFlash);
       this.effects.setHdrScene(bloom.beamBoost);
     }
     this.effects.onDetonation = (moment) => this.detonationSeen(moment);
@@ -426,6 +439,7 @@ export class BattleView {
     if (v) return v;
     const built = instantiateShip(ship.classId);
     finishHull(built.group);
+    if (this.solar) solarHull(built.group);
     const glows: THREE.Sprite[] = [];
     if (this.settings.showEngineGlow) {
       const color = ship.faction === 'reaper' ? built.glowColor : getFaction(ship.faction).engineColourHex;
@@ -620,6 +634,7 @@ export class BattleView {
     }
     dots.size = mapLights ? Math.max(2.7, this.renderer.domElement.height / 335) / this.renderer.getPixelRatio() : 2.2;
     this.instances.begin(sim.ships, sim.time);
+    this.solar?.begin();
     this.emitterLights.begin();
     this.ensureFarCapacity(sim.ships.length);
     this.rig.camera.updateMatrixWorld();
@@ -685,6 +700,8 @@ export class BattleView {
       this.placeVisual(v, alpha);
       this.applyLod(v, level);
       v.built.group.visible = true;
+      if (this.solar && onScreen && level === 'full')
+        this.solar.offer(v.built.group, lengthUnits, distanceSquared, this.followId===ship.id, this.rig.camera);
       nearVisuals++;
       // Keep close-up fittings off the instanced path. Only a limited
       // number of nearby models need to carry them, regardless of fleet size.
@@ -697,6 +714,7 @@ export class BattleView {
         refitCount++;
         if(!v.refit) {
           v.refit=createRefit(ship.classId);
+          if (this.solar) solarHull(v.refit);
           v.built.group.add(v.refit);
           if(v.damage)damageHull(v.refit,v.damage);
         }
@@ -729,7 +747,9 @@ export class BattleView {
       }
       const speedFrac = Math.min(1, Math.hypot(ship.vel.x, ship.vel.y, ship.vel.z) / Math.max(.01, ship.maxSpeed));
       if (level === 'full') for (const gl of v.glows)
-        (gl.material as THREE.SpriteMaterial).opacity = .35 + .6 * speedFrac * ship.subsystems.engines;
+        (gl.material as THREE.SpriteMaterial).opacity = this.solar
+          ? (.17 + .39 * speedFrac) * ship.subsystems.engines
+          : .35 + .6 * speedFrac * ship.subsystems.engines;
       // A ship holding its speed asks little of its drives, but they are lit: its plume is drawn for the way it
       // has on as well as for the thrust it is asking for.
       if (v.plume && level === 'full' && !ship.inertialCoast) v.plume.userData.thrust = Math.max(v.plume.userData.thrust as number, 0.62 * speedFrac * (0.3 + 0.7 * ship.subsystems.engines));
@@ -745,6 +765,7 @@ export class BattleView {
     }
     this.instances.end();
     this.emitterLights.end();
+    this.solar?.update(this.env,cam);
     const farGeom = this.farPoints.geometry;
     farGeom.setDrawRange(0, far);
     if (far) for (const name of ['position','color']) {
@@ -816,7 +837,7 @@ export class BattleView {
     this.drawStreams(alpha);
     this.effects.setPointDefence(sim.flashes, KM);
     this.klendagon?.update(this.sim, alpha);
-    this.effects.update(dt);
+    this.effects.update(dt, this.rig.camera.position);
     // The exposure comes back by itself after a flash has pulled it down: quickly at first, as an iris opens.
     if (this.exposureDip > 0) {
       this.exposureDip *= Math.exp(-dt * 3 / Math.max(0.2, this.exposureRecovery));
@@ -1761,6 +1782,13 @@ export class BattleView {
   }
 
   resize(width: number, height: number): void {
+    const native = Math.min(window.devicePixelRatio, this.settings.pixelRatioCap);
+    const density = battleDensity(native, this.solar ? this.settings.renderScale : 1,
+      width, height, this.renderer.capabilities.maxTextureSize);
+    if (density !== this.renderer.getPixelRatio()) {
+      this.renderer.setPixelRatio(density);
+      this.bloom?.setPixelRatio(density);
+    }
     this.renderer.setSize(width, height, false);
     this.bloom?.setSize(width, height);
     this.rig.resize(width / Math.max(1, height));
@@ -1801,7 +1829,8 @@ export class BattleView {
     this.instances.dispose();
     this.glowTex.dispose();
     disposeEnvironment(this.env);
-    this.scene.environment?.dispose();
+    this.solar?.dispose();
+    this.reflection.dispose();
     for (const v of this.visuals.values()) {
       for (const glow of v.glows) glow.material.dispose();
       v.plume?.geometry.dispose();

@@ -152,7 +152,7 @@ export function createShipyard(preview?: { pose: string | null; expand: boolean 
   const minus = action('zoom-out', '−', 'Zoom out', () => magnify(0.8));
   const plus = action('zoom-in', '+', 'Zoom in', () => magnify(1.25));
   const model = el('select', { 'aria-label': 'Model detail', 'data-yard-model': '' }, [
-    el('option', { value: 'refit' }, 'Remaster'),
+    el('option', { value: 'refit' }, 'Detailed'),
     el('option', { value: 'base' }, 'Base hull'),
   ]);
   model.addEventListener('change', () => {
@@ -371,7 +371,7 @@ export function createShipyard(preview?: { pose: string | null; expand: boolean 
     reducedMotion.addEventListener('change', schedule);
     window.addEventListener('resize', schedule);
     try {
-      const context = canvas.getContext('webgl2', { alpha: true, antialias: true });
+      const context = canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'high-performance' });
       if (context) {
         scene = new ShipyardScene(canvas, context);
         select(current);

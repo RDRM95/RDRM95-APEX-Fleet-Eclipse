@@ -30,6 +30,7 @@ const sections: Section[] = [
     ['H', 'Cycle full, minimal and hidden HUD'],
     ['O', 'Toggle tactical overlay'],
     ['T', 'Enter or leave theatre'],
+    ['F8', 'Save a clean PNG at render resolution'],
     ['Esc', 'Exit theatre or open battle menu'],
     ['Ctrl Alt ↑ / ↓', 'Adjust interface scale'],
     ['Ctrl Alt 0', 'Reset interface scale'],

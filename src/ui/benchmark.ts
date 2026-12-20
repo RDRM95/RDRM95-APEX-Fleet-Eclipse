@@ -29,7 +29,7 @@ export interface BenchmarkContext {
   build?: { version: string; source: string; capturedUTC: string };
   scenario?: { benchmark: BenchmarkScene; seed: number; rules: string; environment: string };
   gpuCoverage?: GpuCoverage;
-  renderSettings?: { eclipse: boolean; shadows: boolean; lod: boolean; engineGlow: boolean; reducedFlash: boolean };
+  renderSettings?: { nativePixelRatio?:number; requestedScale?:number; eclipse: boolean; shadows: boolean; lod: boolean; engineGlow: boolean; reducedFlash: boolean };
   ships: number;
   seconds: number;
   /** Advancement actually shown by the client over this wall-clock interval. */

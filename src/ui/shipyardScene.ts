@@ -1,3 +1,5 @@
+import { eclipseEnabled } from '@/rendering/eclipse';
+import { YardContacts } from '@/rendering/eclipseDepth';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { instantiateShip } from '@/rendering/ships';
@@ -41,6 +43,7 @@ export class ShipyardScene {
   private key = new THREE.DirectionalLight();
   private rim = new THREE.DirectionalLight();
   private fill = new THREE.DirectionalLight();
+  private contacts?: YardContacts;
   private reflection?: THREE.WebGLRenderTarget;
   private materials = new Map<THREE.Material, THREE.Material>();
   private parts: THREE.BufferGeometry[] = [];
@@ -91,7 +94,7 @@ export class ShipyardScene {
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = THREE.PCFShadowMap;
       this.key.castShadow = true;
-      const px = Math.min(this.renderer.capabilities.maxTextureSize, 2048);
+      const px = Math.min(this.renderer.capabilities.maxTextureSize, eclipseEnabled() ? 4096 : 2048);
       this.key.shadow.mapSize.set(px, px);
       Object.assign(this.key.shadow.camera, {
         near: 0.1,
@@ -108,10 +111,11 @@ export class ShipyardScene {
     }
     this.setLight('dock');
     if (context.getExtension('EXT_color_buffer_float')) {
+      if (eclipseEnabled()) this.contacts = new YardContacts(this.renderer);
       const generator = new THREE.PMREMGenerator(this.renderer);
       const room = new RoomEnvironment();
       try {
-        this.reflection = generator.fromScene(room, 0.04, 0.1, 100, { size: 64 });
+        this.reflection = generator.fromScene(room, 0.04, 0.1, 100, { size: eclipseEnabled() ? 256 : 64 });
         this.scene.environment = this.reflection.texture;
       } finally {
         room.dispose();
@@ -299,7 +303,8 @@ export class ShipyardScene {
     c.bottom = (bottom + top - span) / 2;
     c.top = c.bottom + span;
     c.updateProjectionMatrix();
-    this.renderer.render(this.scene, c);
+    if (this.contacts) this.contacts.draw(this.renderer,this.scene,c,w,h);
+    else this.renderer.render(this.scene, c);
     return (this.metres * span) / this.canvas.clientHeight;
   }
 
@@ -307,6 +312,7 @@ export class ShipyardScene {
     this.releaseHull();
     for (const material of this.materials.values()) material.dispose();
     this.materials.clear();
+    this.contacts?.dispose();
     this.reflection?.dispose();
     this.haloMap.dispose();
     this.key.shadow.dispose();

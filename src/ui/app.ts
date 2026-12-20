@@ -1253,6 +1253,24 @@ export class BattleController {
       return;
     }
     if (this.hud.menuOpen && k !== 'escape') return;
+    if (k === 'f8') {
+      e.preventDefault();
+      if (e.repeat || this.benchmark) return;
+      // Read the resolved frame before the browser presents and discards it.
+      // No persistent drawing buffer and no additional simulation tick.
+      const canvas = this.view.renderer.domElement;
+      this.view.render();
+      const stamp = `eclipse-${this.config.seed}-t${this.sim.tick}-${canvas.width}x${canvas.height}`;
+      canvas.toBlob((image) => {
+        if (!image) return this.app.toast('Unable to capture frame');
+        const download = document.createElement('a');
+        download.href = URL.createObjectURL(image);
+        download.download = stamp + '.png';
+        download.click();
+        setTimeout(() => URL.revokeObjectURL(download.href), 60000);
+      }, 'image/png');
+      return;
+    }
     this.keys.add(k);
     // The arrow keys turn the head in a seat: they must not also scroll a panel.
     if (k.startsWith('arrow') && this.view.rig.mode === 'cockpit') e.preventDefault();
@@ -1420,6 +1438,7 @@ export class BattleController {
       scenario: { benchmark: run.scene, seed: this.config.seed, rules: this.config.rules.id, environment: this.config.environment },
       gpuCoverage,
       renderSettings: {
+        nativePixelRatio: window.devicePixelRatio, requestedScale: graphics.quality === 'ultra' ? graphics.renderScale ?? 1 : 1,
         eclipse: eclipseEnabled(), shadows: renderer.shadowMap.enabled, lod: graphics.lod !== false,
         engineGlow: graphics.showEngineGlow, reducedFlash: !!graphics.reducedFlash,
       },
