@@ -57,9 +57,9 @@ export const DEFAULT_PREFERENCES: Preferences = {
   overlayDetail: 'auto',
 };
 
-const DB_NAME = 'reaperwar';
+const DB_NAME = 'apex-eclipse';
 const STORE = 'kv';
-const LS_PREFIX = 'reaperwar:';
+const LS_PREFIX = 'apex-eclipse:';
 
 function openDb(): Promise<IDBDatabase | undefined> {
   return new Promise((resolve) => {

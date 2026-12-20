@@ -95,12 +95,15 @@ const atlas = new Map([
   ['tests/rng.test.ts', '029c0db16b417a56f7af66bd25596d77f89e3625a0e9c899ae5c7a0bff363a11'],
   ['tests/visual-models.test.ts', 'c40c1a7f46647e18067ec5e3a976fd7c567db8313f5510922d23fab7958e2e77'],
 ])
+// Eclipse changes only the browser namespace in this tracked file.
+// Keep the upstream manifest and Atlas revision table intact.
+const eclipse = new Map([['src/core/storage.ts', 'b76942130f7a6ccddcd22a9274e66c8f8f616c91ed0ae5ffc7f3a495c1ec5425']])
 let checkedRevisions = 0
 let failures = 0
 for (const entry of entries) {
   const [expected, path] = entry.split('  ')
   try {
-    const revision = revised.get(path) ?? convergence.get(path) ?? atlas.get(path)
+    const revision = revised.get(path) ?? convergence.get(path) ?? atlas.get(path) ?? eclipse.get(path)
     if (revision) checkedRevisions++
     if (hash(read('../' + path)) === (revision ?? expected)) continue
     console.error('Changed', path)
@@ -110,10 +113,10 @@ for (const entry of entries) {
   failures++
 }
 
-if (checkedRevisions !== revised.size + convergence.size + atlas.size) throw Error('A revision is missing from the original manifest.')
+if (checkedRevisions !== revised.size + convergence.size + atlas.size + eclipse.size) throw Error('A revision is missing from the original manifest.')
 if (failures) {
   console.error(`${failures} of ${entries.length} tracked files failed verification.`)
   process.exitCode = 1
 } else {
-  console.log(`Verified ${entries.length - checkedRevisions} files identical to edd9068 with ${revised.size} pinned simulation revisions, ${convergence.size} Convergence revisions and ${atlas.size} Atlas revisions.`)
+  console.log(`Verified ${entries.length - checkedRevisions} files identical to edd9068 with ${revised.size} pinned simulation revisions, ${convergence.size} Convergence revisions, ${atlas.size} Atlas revisions and one Eclipse storage namespace.`)
 }

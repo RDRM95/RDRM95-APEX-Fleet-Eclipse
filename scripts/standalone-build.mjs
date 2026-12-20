@@ -7,12 +7,13 @@
 // simulation worker's script is carried in the page too and started from a Blob. Saves are kept by the browser
 // for that file's location, as for any page.
 import { build } from 'vite';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const out = path.resolve(process.argv[2] ?? path.join(root, 'dist-standalone', 'reaperwar-standalone.html'));
+const out = path.resolve(process.argv[2] ?? path.join(root, 'dist-standalone', 'APEX Fleet - Eclipse.html'));
 const work = path.join(root, 'dist-standalone', '.build');
 const version = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).version;
 
@@ -62,7 +63,14 @@ if (main.includes(workerName)) throw new Error('a reference to the worker file r
 const safe = (js) => js.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
 const starter = `(()=>{const b=atob(document.getElementById('sim-worker-source').textContent.trim());const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);globalThis.__simWorkerUrl=URL.createObjectURL(new Blob([u],{type:'text/javascript'}));})();`;
 
-let html = readFileSync(path.join(work, 'index.html'), 'utf8');
+let revision = 'source-archive';
+try {
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  const sha = git('rev-parse', '--short=12', 'HEAD');
+  revision = sha + (git('status', '--porcelain', '--', 'src', 'scripts', 'index.html', 'package*.json') ? '-modified' : '');
+} catch { /* Source ZIPs have no Git metadata. */ }
+let html = readFileSync(path.join(work, 'index.html'), 'utf8')
+  .replace('name="eclipse-source" content="development"', () => 'name="eclipse-source" content="' + revision + '"');
 html = html.replace(/\s*<script type="module"[^>]*src="[^"]*"[^>]*><\/script>/g, '')
   .replace(/\s*<link rel="modulepreload"[^>]*>/g, '')
   .replace(/\s*<link rel="stylesheet"[^>]*>/g, '');

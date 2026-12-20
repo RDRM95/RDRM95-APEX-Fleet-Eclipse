@@ -37,15 +37,15 @@ export function renderSettings(app: App): HTMLElement {
           p.graphics.quality = (e.target as HTMLSelectElement).value as typeof p.graphics.quality;
           p.graphics.pixelRatioCap = pixelRatioCapFor(p.graphics.quality);
           void app.savePrefs();
-        }, 'data-action': 'quality' }, ['low', 'medium', 'high', 'ultra'].map((q) => el('option', { value: q, selected: p.graphics.quality === q }, q === 'ultra' ? 'ultra (strong discrete GPU)' : q)))]),
+        }, 'data-action': 'quality' }, ['low', 'medium', 'high', 'ultra'].map((q) => el('option', { value: q, selected: p.graphics.quality === q }, q === 'ultra' ? 'Eclipse Ultra · RTX 5090' : q)))]),
         el('button', { class: 'btn small', 'data-action': 'local-gpu-profile', onclick: () => {
           app.prefs = applyLocalGpuProfile(app.prefs);
           void app.savePrefs();
           app.show('settings');
-          app.toast('Local hardware profile applied: Ultra quality, native resolution, simulation on its own thread');
-        } }, 'Use local hardware profile'),
+          app.toast('Eclipse Ultra applied · Native resolution · Worker simulation');
+        } }, 'Apply Eclipse Ultra · RTX 5090'),
         el('p', { class: 'dim', style: { fontSize: '12px' } },
-          'For a gaming PC running the Local GPU Edition. Ultra keeps ship detail three times further out, draws at the display\'s native pixel density with 8x antialiasing, and the simulation runs on its own thread. Takes effect in the next battle.'),
+          'Ultra uses native display pixels, detailed armour, orbital lighting, close hull shadows and up to 8× MSAA. High retains the lighter renderer. Changes apply to the next battle.'),
         el('label', { class: 'field' }, ['Engine glow sprites', el('select', { onchange: (e: Event) => {
           p.graphics.showEngineGlow = (e.target as HTMLSelectElement).value === 'on';
           void app.savePrefs();

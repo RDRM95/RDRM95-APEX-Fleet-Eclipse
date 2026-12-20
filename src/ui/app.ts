@@ -1,3 +1,4 @@
+import { configureEclipse } from '@/rendering/eclipse';
 import { isReaperStream } from '@/data/weapons';
 import { CONVERGENCE } from '@/scenarios/convergence';
 import { isFixedDefence } from '@/simulation/defence';
@@ -1469,17 +1470,20 @@ export class App {
   }
 
   async init(): Promise<void> {
-    const savedPreferences = await storage.get<Partial<Preferences>>('preferences', DEFAULT_PREFERENCES);
+    const stored = await storage.get<Partial<Preferences> | undefined>('preferences', undefined);
+    const savedPreferences = stored ?? DEFAULT_PREFERENCES;
     this.prefs = { ...DEFAULT_PREFERENCES, ...savedPreferences };
     this.prefs.uiScale = normaliseUiScale(savedPreferences?.uiScale, window.innerWidth);
     applyUiScale(this.ui, this.prefs.uiScale);
     this.prefs.graphics = { ...DEFAULT_PREFERENCES.graphics, ...this.prefs.graphics };
     this.prefs.audio = { ...DEFAULT_PREFERENCES.audio, ...this.prefs.audio };
     // The local launcher opens the game with ?profile=local-gpu: apply the local-hardware profile the first time.
-    if (shouldApplyLocalGpuProfile(window.location.search, this.prefs)) {
+    if ((!stored && (location.protocol === 'file:' || import.meta.env.PROD)) ||
+        shouldApplyLocalGpuProfile(window.location.search, this.prefs)) {
       this.prefs = applyLocalGpuProfile(this.prefs);
       void this.savePrefs();
     }
+    configureEclipse(this.prefs.graphics.quality === 'ultra');
     this.prefs.overlayIndependent = this.prefs.overlayIndependent === true;
     if (!['auto', 'ships', 'fleets'].includes(this.prefs.overlayDetail)) this.prefs.overlayDetail = 'auto';
     this.customTimelines = await storage.get('customTimelines', []);
@@ -1535,6 +1539,7 @@ export class App {
   }
 
   async savePrefs(): Promise<void> {
+    configureEclipse(this.prefs.graphics.quality === 'ultra');
     applyUiScale(this.ui, this.prefs.uiScale);
     await storage.set('preferences', this.prefs);
     audio.settings = { ...this.prefs.audio };

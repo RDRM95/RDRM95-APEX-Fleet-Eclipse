@@ -1,6 +1,6 @@
 {
-  "name": "apex-fleet-remaster",
-  "version": "0.14.0-remaster.1",
+  "name": "apex-fleet-eclipse",
+  "version": "1.0.0",
   "private": true,
   "description": "Unofficial, non-commercial Mass Effect 3 fan project: a browser-based Reaper War naval warfare simulator with canon and alternate-timeline rule sets.",
   "type": "module",
@@ -16,7 +16,8 @@
     "perf": "node scripts/perf.mjs",
     "check:parity": "node scripts/parity.mjs",
     "check:remaster": "node scripts/remaster-check.mjs",
-    "play": "vite --host 127.0.0.1 --port 5194 --strictPort --open /?profile=local-gpu",
+    "eclipse": "npm run typecheck && node scripts/standalone-build.mjs",
+    "play": "vite --host 127.0.0.1 --port 5196 --strictPort --open /?profile=local-gpu",
     "art:portraits": "node scripts/ship-portraits.mjs",
     "art:gallery": "node scripts/refit-gallery.mjs",
     "art:operations": "node scripts/operations-art.mjs"

@@ -65,7 +65,7 @@ export function renderMenu(app: App): HTMLElement {
   const header = el('header', { class: 'ops-head' }, [
     el('div', { class: 'ops-edition' }, [
       el('div', { class: 'ops-brand' }, [el('i'), el('b', {}, 'APEX'), ' FLEET']),
-      el('span', { 'data-atlas-edition': '' }, build ? 'Atlas  /  Build ' + build : 'Atlas  /  Source'),
+      el('span', { 'data-atlas-edition': '' }, build ? 'Eclipse  /  Build ' + build : 'Eclipse  /  Source'),
     ]),
     el('nav', { 'aria-label': 'Operations' }, [
       menuButton('Operations', () => choose(features[0]), 'current'),
@@ -236,7 +236,7 @@ export function renderMenu(app: App): HTMLElement {
     el(
       'small',
       { title: 'Unofficial fan project. Mass Effect belongs to Electronic Arts and BioWare.' },
-      'Reaper War Remastered',
+      'Eclipse · v' + __APP_VERSION__,
     ),
   ]);
   choose(chosen);
