@@ -14,7 +14,7 @@
     "test:e2e": "playwright test",
     "sim": "node --import tsx/esm scripts/headless-battle.ts",
     "perf": "node scripts/perf.mjs",
-    "check:parity": "node scripts/parity.mjs",
+    "check:parity": "node scripts/parity.mjs && node scripts/eclipse-parity.mjs",
     "check:remaster": "node scripts/remaster-check.mjs",
     "eclipse": "npm run typecheck && node scripts/standalone-build.mjs",
     "play": "vite --host 127.0.0.1 --port 5196 --strictPort --open /?profile=local-gpu",

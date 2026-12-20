@@ -10,7 +10,7 @@ const { buildCustomBattle } = await import(path.join(process.cwd(), 'src/scenari
 const config = buildCustomBattle({ seed: 19, rulesId: 'prime_apex', environment: 'deep_space', startingDistanceKm: 40, maxDuration: 180,
   sideA: { faction: 'alliance', name: 'Alliance line', formation: 'line_abreast', counts: { alliance_dreadnought: 2, alliance_cruiser: 4 } },
   sideB: { faction: 'reaper', name: 'Reapers', formation: 'line_abreast', counts: { reaper_capital: 1, reaper_destroyer: 3 } } });
-const file = path.resolve(process.argv[2] ?? 'dist-standalone/reaperwar-standalone.html');
+const file = path.resolve(process.argv[2] ?? 'dist-standalone/APEX Fleet - Eclipse.html');
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_EXECUTABLE_PATH || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let failed = false;
 for (const thread of ['worker', 'main']) {
