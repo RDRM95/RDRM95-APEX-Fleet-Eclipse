@@ -1,3 +1,4 @@
+import { hullProgramKey } from './eclipseHull';
 import * as THREE from 'three';
 import { PLATING_KEY, applyPlating, platingOf } from './plating';
 import { applySurface } from './finish';
@@ -238,7 +239,8 @@ export function patchHullMaterial<T extends THREE.Material>(material: T, damage:
   // A hull's plating (plating.ts) is part of its material's shader, which a copy of the material does not carry: it is put back here.
   const plating = platingOf(material);
   const surface = material.userData.atlasSurface;
-  material.customProgramCacheKey = () => plating ? `${PROGRAM_KEY}|${PLATING_KEY}` : surface ? `${PROGRAM_KEY}|${surface}` : PROGRAM_KEY;
+  const key = plating ? `${PROGRAM_KEY}|${PLATING_KEY}` : surface ? `${PROGRAM_KEY}|${surface}` : PROGRAM_KEY;
+  material.customProgramCacheKey = () => hullProgramKey(key);
   material.onBeforeCompile = (shader) => {
     if (plating) applyPlating(shader, plating);
     else applySurface(shader, surface);

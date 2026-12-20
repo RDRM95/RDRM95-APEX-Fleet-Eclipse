@@ -1,3 +1,5 @@
+import { applyEclipseHull, hullProgramKey } from './eclipseHull';
+import { eclipseEnabled } from './eclipse';
 import type { Material, Mesh, MeshStandardMaterial, Object3D } from 'three';
 
 /**
@@ -137,6 +139,10 @@ const SEAM = /* glsl */ `
 `;
 type Surface = 'casting' | 'carapace' | 'enamel' | 'lightpipe';
 export function applySurface(shader: Shader & { instancing?: boolean }, surface: Surface = 'casting'): void {
+  if (!shader.instancing && eclipseEnabled() && surface !== 'lightpipe') {
+    applyEclipseHull(shader, surface);
+    return;
+  }
   applyFinish(shader);
   // Three defines USE_INSTANCING only in the vertex stage. Select the
   // close variant here so both stages agree on their varying declarations.
@@ -172,7 +178,7 @@ function coat(material: Material, surface: Surface = 'casting'): void {
   // but drops its shader callbacks, so keep the surface identity with it.
   if (surface !== 'casting') material.userData.atlasSurface = surface;
   material.onBeforeCompile = shader => applySurface(shader, surface);
-  material.customProgramCacheKey = () => surface + '-4';
+  material.customProgramCacheKey = () => hullProgramKey(surface + '-4');
   material.needsUpdate = true;
 }
 

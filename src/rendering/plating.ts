@@ -1,3 +1,5 @@
+import { applyEclipseHull, hullProgramKey } from './eclipseHull';
+import { eclipseEnabled } from './eclipse';
 import * as THREE from 'three';
 import { applyFinish } from './finish';
 
@@ -103,9 +105,13 @@ roughnessFactor = clamp(roughnessFactor + uPlating.z * plTone * plFade, 0.04, 1.
 `;
 
 /** Add plating to a shader that is about to be compiled (a standard material's). Safe to combine with other patches. */
-export function applyPlating(shader: { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string }, plating: Plating): void {
+export function applyPlating(shader: { instancing?: boolean; uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string }, plating: Plating): void {
   if (!shader.fragmentShader.includes('#include <roughnessmap_fragment>')) return;
   shader.uniforms.uPlating = { value: new THREE.Vector3(plating.seam, plating.tone, plating.rough) };
+  if (!shader.instancing && eclipseEnabled()) {
+    applyEclipseHull(shader, 'plates');
+    return;
+  }
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vPlatePos;\nvarying vec3 vPlateNormal;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlatePos = transformed;\nvPlateNormal = objectNormal;');
@@ -124,7 +130,7 @@ export function withPlating<T extends THREE.Material>(material: T, plating: Plat
   if (platingOf(material) || !(material as unknown as THREE.MeshStandardMaterial).isMeshStandardMaterial) return material;
   material.userData.plating = { ...plating };
   material.onBeforeCompile = (shader) => applyPlating(shader, plating);
-  material.customProgramCacheKey = () => PLATING_KEY;
+  material.customProgramCacheKey = () => hullProgramKey(PLATING_KEY);
   material.needsUpdate = true;
   return material;
 }
