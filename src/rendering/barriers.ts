@@ -4,6 +4,7 @@ import type { FactionId } from '@/data/types';
 import { BarrierEnvelope } from './barrierEnvelope';
 import { SCENE_COLOUR_GLSL, sceneDefines } from './sceneColour';
 import { getShipTemplate, type BuiltShip } from './ships';
+import { eclipseEnabled } from './eclipse';
 
 export function buildBarrierGeometry(built: BuiltShip): THREE.BufferGeometry {
   return new BarrierEnvelope(built).geometry;
@@ -19,11 +20,12 @@ const COLOURS: Partial<Record<FactionId, [number, number, number]>> = {
   axiom_guard: [1, .68, .23], skynet: [1, .28, .18], starfleet: [.21, .81, 1],
 };
 
-function shieldMaterial(hdr: boolean): THREE.ShaderMaterial {
+function shieldMaterial(hdr: boolean, eclipse: boolean): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
       colour: { value: new THREE.Color() }, centre: { value: new THREE.Vector3() },
       radii: { value: new THREE.Vector3() }, extent: { value: 1 }, collapse: { value: 0 },
+      flashScale: { value: 1 },
       impact: { value: new THREE.Vector3() }, age: { value: 0 }, opacity: { value: 0 },
       priorImpact: { value: new THREE.Vector3() }, priorAge: { value: 0 }, priorOpacity: { value: 0 },
     },
@@ -33,9 +35,15 @@ function shieldMaterial(hdr: boolean): THREE.ShaderMaterial {
       #include <common>
       #include <logdepthbuf_pars_vertex>
       varying vec3 vP, vN, vV;
+      #ifdef ECLIPSE_FIELD
+        varying vec3 vHullNormal;
+      #endif
       void main() {
         vP = position;
         vN = normalMatrix * normal;
+        #ifdef ECLIPSE_FIELD
+          vHullNormal = normal;
+        #endif
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         vV = -mv.xyz;
         gl_Position = projectionMatrix * mv;
@@ -49,6 +57,37 @@ function shieldMaterial(hdr: boolean): THREE.ShaderMaterial {
 
       float bell(float x) { return exp(-min(x*x, 60.)); }
       vec3 unit(vec3 v) { return v / max(length(v), .00001); }
+
+      #ifdef ECLIPSE_FIELD
+      varying vec3 vHullNormal;
+      uniform float flashScale;
+      // Overlapping triangular lattices. The nearest point owns a hexagonal
+      // cell. Derivatives fade the cell boundaries before they alias.
+      vec2 cells(vec2 p) {
+        const vec2 period = vec2(1.732051, 1.);
+        vec2 a = mod(p + .5 * period, period) - .5 * period;
+        vec2 b = mod(p, period) - .5 * period;
+        vec2 q = dot(a,a) < dot(b,b) ? a : b;
+        vec2 id = floor((p - q) * vec2(1.1547, 2.) + .5);
+        vec3 h = fract(id.xyx * vec3(.1031, .1030, .0973));
+        h += dot(h, h.yzx + 33.33);
+        float seed = fract((h.x + h.y) * h.z);
+        float border = .5 - max(abs(q.y), dot(abs(q), vec2(.866025, .5)));
+        float pixel = max(.005, length(fwidth(p)));
+        float resolved = 1. - smoothstep(.11, .36, pixel);
+        float line = 1. - smoothstep(.0, .025 + pixel * .72, border);
+        return vec2(line * (.38 + .62 * seed), seed - .5) * resolved;
+      }
+      // Blend in the ship's own frame, never screen space. The ripple and
+      // the tear stay on the envelope even as an articulated hull turns.
+      vec2 field(vec3 p) {
+        vec3 w = vHullNormal * vHullNormal;
+        w *= w;
+        w *= w;
+        w /= max(dot(w, vec3(1.)), .00001);
+        return w.x * cells(p.zy) + w.y * cells(p.xz) + w.z * cells(p.xy);
+      }
+      #endif
 
       // The bright contact fades locally. A compression front and its slower
       // afterwave run around the curved field, never through the silhouette.
@@ -82,6 +121,12 @@ function shieldMaterial(hdr: boolean): THREE.ShaderMaterial {
         if (priorOpacity > .001)
           pulseLight += pulse(priorImpact, priorAge, radial, shimmer) * priorOpacity;
         vec3 light = pulseLight.rgb;
+        #ifdef ECLIPSE_FIELD
+          vec2 cell = field((vP - centre) * (38. / extent));
+          float front = clamp(pulseLight.a * 2.4, 0., 1.);
+          light *= 1. + .52 * cell.y;
+          light += mix(colour, vec3(.78, .98, 1.), .38) * cell.x * front * .87;
+        #endif
         // Against the stars the grazing edge reads as one enclosing field.
         // Keep the field face thin so the plating remains legible through it.
         float base = .058 + .27 * f + .5 * rim + .35 * rim * rim;
@@ -94,15 +139,23 @@ function shieldMaterial(hdr: boolean): THREE.ShaderMaterial {
           // Energy runs out from the final contact and the rim tears away.
           float d = .5 * length(radial - unit((impact - centre) / radii));
           float edge = d - 1.46 * age + .05 * shimmer;
+          #ifdef ECLIPSE_FIELD
+            edge += .12 * cell.y;
+            light += colour * cell.x * charge * bell(edge / .085) * 1.8;
+          #endif
           light += vec3(.82, .91, 1.) * (.58 * bell(edge / .058) + .38 * exp(-age * 15.)) * charge;
           float intact = smoothstep(-.17, -.025, edge);
           light *= intact;
           extinction *= intact;
         }
+        #ifdef ECLIPSE_FIELD
+          light *= flashScale;
+          extinction *= flashScale;
+        #endif
         gl_FragColor = additiveOut(min(light, vec3(1.)), 1.);
         gl_FragColor.a = extinction;
       }`,
-    defines: sceneDefines(hdr),
+    defines: eclipse ? { ...sceneDefines(hdr), ECLIPSE_FIELD: '' } : sceneDefines(hdr),
     transparent: true, depthWrite: false, side: THREE.FrontSide,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   });
@@ -126,6 +179,12 @@ const PULSE_SECONDS = .68;
 export class HullBarriers {
   hdr = false;
   readonly group = new THREE.Group();
+  // Stay in the scene even when dark. Changing the scene's light count on
+  // each impact would force Three to compile new hull programs mid-battle.
+  readonly illumination = new THREE.Group();
+  private readonly lights: THREE.PointLight[] = [];
+  private readonly spot = new THREE.Vector3();
+  private readonly previous = new Set<Shell>();
   private cache = new Map<string, BarrierEnvelope>();
   private active = new Map<string, Shell>();
   private pool: BarrierMesh[] = [];
@@ -133,6 +192,16 @@ export class HullBarriers {
   private origin = new THREE.Vector3();
   get activeCount(): number { return this.active.size; }
   get cachedClasses(): number { return this.cache.size; }
+
+  constructor(private readonly eclipse = eclipseEnabled()) {
+    if (!eclipse) return;
+    for (let i = 0; i < 2; ++i) {
+      const light = new THREE.PointLight(0xffffff, 0, 1, 1.5);
+      light.name = 'barrier-contact';
+      this.illumination.add(light);
+      this.lights.push(light);
+    }
+  }
 
   private shape(classId: string): BarrierEnvelope {
     let shape = this.cache.get(classId);
@@ -164,7 +233,7 @@ export class HullBarriers {
     const contact = this.surface(classId, source, position, origin);
     if (!shell) {
       const geometry = this.shape(classId).geometry;
-      const mesh = this.pool.pop() ?? new THREE.Mesh(geometry, shieldMaterial(this.hdr));
+      const mesh = this.pool.pop() ?? new THREE.Mesh(geometry, shieldMaterial(this.hdr, this.eclipse));
       mesh.geometry = geometry; mesh.matrixAutoUpdate = false; mesh.visible = true;
       this.group.add(mesh);
       shell = { mesh, source, life: 0, duration: 0, strength: 0, priorStrength: 0 };
@@ -202,8 +271,10 @@ export class HullBarriers {
     return contact;
   }
 
-  update(dt: number): void {
+  update(dt: number, eye?: THREE.Vector3, flashScale = 1): void {
     const elapsed = Math.max(0, dt);
+    let first: Shell | undefined, second: Shell | undefined;
+    let best = 0, next = 0;
     for (const [id, shell] of this.active) {
       shell.life -= elapsed;
       if (shell.life <= 0 || !shell.source.parent || !shell.source.visible) {
@@ -214,18 +285,46 @@ export class HullBarriers {
       shell.mesh.matrix.copy(shell.source.matrixWorld);
       shell.mesh.matrixWorldNeedsUpdate = true;
       const u = shell.mesh.material.uniforms;
+      u.flashScale.value = flashScale;
       u.age.value = shell.duration - shell.life;
       u.opacity.value = shell.strength * (1 - THREE.MathUtils.smoothstep(u.age.value, .055, shell.duration));
       if (u.priorOpacity.value > 0) {
         u.priorAge.value += elapsed;
         u.priorOpacity.value = shell.priorStrength * (1 - THREE.MathUtils.smoothstep(u.priorAge.value, .055, PULSE_SECONDS));
       }
+      if (this.eclipse && eye && u.age.value < .5) {
+        // Angular size and residual energy. A small bias for retaining a
+        // light stops adjacent, equally large contacts swapping each frame.
+        const size = u.extent.value * shell.mesh.matrix.getMaxScaleOnAxis();
+        this.spot.copy(u.impact.value).applyMatrix4(shell.mesh.matrix);
+        const score = size * u.opacity.value * Math.exp(-7 * u.age.value) *
+          (this.previous.has(shell) ? 1.18 : 1) / Math.max(.01, this.spot.distanceTo(eye));
+        if (score > best) { second = first; next = best; first = shell; best = score; }
+        else if (score > next) { second = shell; next = score; }
+      }
     }
+    if (!this.eclipse) return;
+    this.previous.clear();
+    this.light(this.lights[0], first, flashScale);
+    this.light(this.lights[1], second, flashScale);
+  }
+
+  private light(light: THREE.PointLight, shell: Shell | undefined, flashScale: number): void {
+    if (!shell) { light.intensity = 0; return; }
+    this.previous.add(shell);
+    const u = shell.mesh.material.uniforms;
+    const size = u.extent.value * shell.mesh.matrix.getMaxScaleOnAxis();
+    light.position.copy(u.impact.value).applyMatrix4(shell.mesh.matrix);
+    light.color.copy(u.colour.value);
+    light.distance = size * .34;
+    light.intensity = .041 * size ** 1.5 * u.opacity.value * Math.exp(-7 * u.age.value) * flashScale;
   }
 
   clear(): void {
     for (const shell of this.active.values()) { shell.mesh.visible = false; this.group.remove(shell.mesh); this.pool.push(shell.mesh); }
     this.active.clear();
+    this.previous.clear();
+    for (const light of this.lights) light.intensity = 0;
   }
 
   dispose(): void {

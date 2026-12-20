@@ -8,6 +8,7 @@ import { breakupVelocity } from './breakup';
 import { FragmentBatch, SparkBatch } from './effectBatches';
 import { NuclearDetonations, planDetonation, type DetonationMoment } from './nuclear';
 import { Wrecks } from './wrecks';
+import { eclipseEnabled } from './eclipse';
 
 /**
  * Pooled visual effects: tracer projectiles, beams, impact flashes, barrier
@@ -39,6 +40,7 @@ interface Spark {
   maxLife: number;
   startScale: number;
   endScale: number;
+  profile: 'trail' | 'cloud' | 'glow';
   /** Linear colour. */
   r: number; g: number; b: number;
 }
@@ -84,6 +86,27 @@ export function boltGeometry(): THREE.BufferGeometry {
   return g;
 }
 
+/** Use the existing instanced bolt and its exact simulation-owned tip.
+ * The colour comes from the battery, the hottest part sits just aft of
+ * the tip and the trail cools as it falls behind the round. */
+function burnTracer(shader: {vertexShader: string; fragmentShader: string}): void {
+  const vary = 'varying vec2 vBurn;\n';
+  shader.vertexShader = vary + shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+    mat4 bolt = modelViewMatrix * instanceMatrix;
+    vec3 side = cross(bolt[2].xyz, bolt[3].xyz);
+    vec3 radial = mat3(bolt) * vec3(position.xy, 0.);
+    vBurn = vec2(position.z + .5, dot(side, radial) / max(1.e-8, .05 * length(side) * length(bolt[0].xyz)));
+  `);
+  shader.fragmentShader = vary + shader.fragmentShader.replace('#include <opaque_fragment>', `
+    float hot = smoothstep(.61,.95,vBurn.x);
+    float line = exp2(-7. * vBurn.y * vBurn.y);
+    float body = .23 + 1.43 * line + hot * .83;
+    outgoingLight = mix(outgoingLight, vec3(1.), hot * .46) * body;
+    diffuseColor.a *= smoothstep(.0, .71, vBurn.x);
+    #include <opaque_fragment>
+  `);
+}
+
 /** A missile's point of light: its radius in render units, its scale at a distance, and the widest it is drawn as an angle (radians). */
 const MISSILE_RADIUS = 0.12, MISSILE_SCALE = 2.2, MISSILE_ANGLE = 0.006;
 /** The scale a missile is drawn at from `distance` away (render units): never wider than MISSILE_ANGLE. */
@@ -95,6 +118,7 @@ export function missileScale(distance: number): number {
 export type BeamLook = 'thanix' | 'reaper_beam' | 'collector';
 export class EffectsSystem {
   readonly group = new THREE.Group();
+  private readonly eclipse = eclipseEnabled();
   private readonly rng = new Rng('fx');
   private readonly flashTex = radialTexture('rgba(255,255,255,1)', 'rgba(255,220,160,0.7)', 'rgba(255,120,40,0)');
   private readonly fireTex = radialTexture('rgba(255,250,230,1)', 'rgba(255,150,60,0.8)', 'rgba(120,30,10,0)');
@@ -108,7 +132,9 @@ export class EffectsSystem {
   readonly barriers = new HullBarriers();
   /** One batch per spark texture, then one for the HADES core, which shows through hulls. */
   private readonly sparkTextures = [this.flashTex, this.fireTex, this.smokeTex, this.blueTex, this.redTex];
-  private readonly sparkBatches = [...this.sparkTextures.map(texture => new SparkBatch(texture)), new SparkBatch(this.blueTex, false)];
+  private readonly sparkBatches = [...this.sparkTextures.map(texture => new SparkBatch(texture, true, 1024,
+    this.eclipse && (texture === this.fireTex || texture === this.redTex || texture === this.smokeTex))),
+    new SparkBatch(this.blueTex, false)];
   private readonly sparkColour = new THREE.Color();
   private nuclearRings: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; life: number; size: number; span: number }[] = [];
   private ringPool: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
@@ -173,6 +199,7 @@ export class EffectsSystem {
     const tracerGeo = boltGeometry();
     // White, tinted for each round: amber for a slug, blue to violet for a round with a blast (see tracerColour).
     const tracerMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+    if (this.eclipse) tracerMat.onBeforeCompile = burnTracer;
     this.tracerMesh = new THREE.InstancedMesh(tracerGeo, tracerMat, this.tracerMax);
     this.tracerMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.tracerMesh.frustumCulled = false;
@@ -194,7 +221,7 @@ export class EffectsSystem {
     this.missileMesh.count = 0;
     this.group.add(this.missileMesh);
 
-    this.group.add(this.flashLight, this.barriers.group, this.nuclear.group, this.wrecks.group);
+    this.group.add(this.flashLight, this.barriers.group, this.barriers.illumination, this.nuclear.group, this.wrecks.group);
     this.nuclear.onDetonation = (moment) => this.detonated(moment);
     for (const batch of this.sparkBatches) this.group.add(batch.mesh);
   }
@@ -207,9 +234,13 @@ export class EffectsSystem {
    */
   private addSpark(batch: number, pos: THREE.Vector3, vel: THREE.Vector3, life: number, shownScale: number, startScale: number, endScale: number, color: number): void {
     const c = this.sparkColour.setHex(color);
-    this.sparks.push({ batch, pos: pos.clone(), vel, life, maxLife: life, startScale, endScale, r: c.r, g: c.g, b: c.b });
+    const burning = this.sparkTextures[batch] === this.fireTex || this.sparkTextures[batch] === this.redTex;
+    const profile = this.eclipse && (burning || this.sparkTextures[batch] === this.smokeTex) && life > .32
+      ? (endScale > startScale ? 'cloud' : 'trail') : 'glow';
+    this.sparks.push({ batch, pos: pos.clone(), vel, life, maxLife: life, startScale, endScale, profile, r: c.r, g: c.g, b: c.b });
     const target = this.sparkBatches[batch];
-    target.push(pos.x, pos.y, pos.z, shownScale, c.r, c.g, c.b, 1);
+    target.push(pos.x, pos.y, pos.z, shownScale, c.r, c.g, c.b, this.eclipse ? this.nuclear.flashScale : 1,
+      profile === 'glow' ? undefined : vel, 0, life, profile === 'cloud');
     target.commit();
   }
 
@@ -476,7 +507,17 @@ export class EffectsSystem {
       const delay = this.rng.next() * (big ? 1.4 : 0.4);
       const life = 0.7 + this.rng.next() * 0.7 + delay;
       const s = size * (0.2 + this.rng.next() * 0.35);
-      this.spark(pos.clone().add(off), velocity.clone().multiplyScalar(0.8), life, s * 0.3, s * 1.8, reaper && this.rng.chance(0.5) ? this.redTex : this.fireTex, 0xffffff);
+      // Keep the same particle count and random sequence. Start overlapping
+      // at the breach and carry hot pockets apart with the expansion.
+      const drift = velocity.clone().multiplyScalar(.8);
+      if (this.eclipse) {
+        if (!i) off.set(0, 0, 0);
+        drift.addScaledVector(off, .53);
+        off.multiplyScalar(.2);
+      }
+      const start = this.eclipse ? (i === 0 ? size * .59 : s * .66) : s * .3;
+      const end = this.eclipse ? (i === 0 ? size * 1.87 : s * 2.56) : s * 1.8;
+      this.spark(pos.clone().add(off), drift, life, start, end, reaper && this.rng.chance(0.5) ? this.redTex : this.fireTex, 0xffffff);
     }
     // Core flash.
     this.spark(pos, velocity.clone(), 0.35, size * 0.8, size * 2.2, this.flashTex, 0xffffff);
@@ -661,7 +702,7 @@ export class EffectsSystem {
     (this.pdGeometry.attributes.color as THREE.BufferAttribute).needsUpdate=true;
   }
 
-  update(dt: number): void {
+  update(dt: number, eye?: THREE.Vector3): void {
     const rings = [];
     for (const ring of this.nuclearRings) {
       ring.life -= dt;
@@ -673,6 +714,8 @@ export class EffectsSystem {
     this.nuclearRings = rings;
     // Sparks.
     const keep: Spark[] = [];
+    const brightness = this.eclipse ? this.nuclear.flashScale : 1;
+    if (this.eclipse) (this.tracerMesh.material as THREE.MeshBasicMaterial).opacity = .95 * brightness;
     for (const batch of this.sparkBatches) batch.begin();
     for (const s of this.sparks) {
       s.life -= dt;
@@ -680,10 +723,10 @@ export class EffectsSystem {
       const t = 1 - s.life / s.maxLife;
       s.pos.addScaledVector(s.vel, dt);
       this.sparkBatches[s.batch].push(s.pos.x, s.pos.y, s.pos.z, s.startScale + (s.endScale - s.startScale) * t, s.r, s.g, s.b,
-        t < 0.1 ? t / 0.1 : 1 - (t - 0.1) / 0.9);
+        brightness * (t < 0.1 ? t / 0.1 : 1 - (t - 0.1) / 0.9),
+        s.profile === 'glow' ? undefined : s.vel, s.maxLife - s.life, s.maxLife, s.profile === 'cloud');
       keep.push(s);
     }
-    for (const batch of this.sparkBatches) batch.commit();
     this.sparks = keep;
     // Generic fragments.
     const keepF: Fragment[] = [];
@@ -695,12 +738,20 @@ export class EffectsSystem {
       f.rotation.y += f.spin.y * dt;
       f.rotation.z += f.spin.z * dt;
       if (f.life < 2) f.scale *= Math.max(0.6, 1 - dt * 0.3);
+      if (this.eclipse && f.span - f.life < .74) {
+        // An incandescent wake anchored to each existing piece of metal.
+        // Spent fragments retain their own opaque mesh as the glow cools.
+        const age = f.span - f.life;
+        this.sparkBatches[1].push(f.pos.x, f.pos.y, f.pos.z, f.scale * 1.6, 1, .56, .28,
+          brightness * (1 - age / .74) ** 2, f.vel, age);
+      }
       keepF.push(f);
     }
+    for (const batch of this.sparkBatches) batch.commit();
     this.fragments = keepF;
     this.drawFragments();
     this.wrecks.update(dt);
-    this.barriers.update(dt);
+    this.barriers.update(dt, eye, this.nuclear.flashScale);
     this.nuclear.update(dt);
     if (this.flashLightLife > 0) {
       this.flashLightLife -= dt;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { eclipseEnabled } from './eclipse';
 
 // The simulation owns both endpoints of the material in flight. A single
 // instance carries a ribbon, a hot leading edge and a contact spray.
@@ -45,7 +46,7 @@ varying vec3 packet;
 void main() {
   #include <logdepthbuf_fragment>
   float connected = step(1.5,packet.y);
-  float struck = mod(packet.y,2.);
+  float struck = step(.5, mod(floor(packet.y + .5),2.));
   vec3 light;
   if (local.z < .5) {
     // World-distance texture. Transport the narrow white-gold knots down
@@ -64,6 +65,20 @@ void main() {
           + vec3(1.,.235,.049) * core * 1.46 + vec3(1.,.85,.5) * core * core * .53;
     float fleck = exp2(-58. * abs(local.y - .26 * sin(.1 * wave))) * smoothstep(.63,.98,glints);
     light += vec3(1.,.39,.12) * fleck;
+    #ifdef ECLIPSE_STREAM
+      // Distinct rivulets of shed material, increasingly separated at
+      // the head. Attenuate fine detail once it occupies less than a pixel.
+      float resolve = 1. - smoothstep(.54, 2.73, fwidth(wave));
+      float phase = wave * .35 + .31 * sin(wave * 1.4);
+      float spread = .15 + .23 * local.x;
+      vec2 strands = local.y - spread * vec2(sin(phase), -.71 * cos(phase + .56));
+      vec2 hot = exp2(-385. * strands * strands);
+      float drops = hot.x * smoothstep(.4, .95, glints) + hot.y * knots;
+      light += vec3(1.,.135,.016) * drops * resolve * .93;
+      light += vec3(.49,.033,.005) * exp2(-14. * y * y) * (.4 + .6 * knots);
+      // A subpixel jet should be a steady copper line, not temporal noise.
+      light = mix(vec3(1.48,.26,.075) * exp2(-43. * local.y * local.y), light, .35 + .65 * resolve);
+    #endif
     light *= (.36 + .64 * clump) * mix(.0,1.,max(connected,smoothstep(0.,.083,local.x)));
   } else {
     float r = length(local.xy);
@@ -78,6 +93,13 @@ void main() {
                    * (.5 + .5 * cos(28. * r - seconds * 49. + 3. * theta));
       light = vec3(1.,.105,.017) * halo * (1. + 4. * struck) +
               vec3(1.,.59,.21) * (white + sparks) * struck * 2.4;
+      #ifdef ECLIPSE_STREAM
+        // Only an actual strike throws off a fan of cooling droplets.
+        float ray = theta * 17. + sin(theta * 12. + seconds * 1.7);
+        float spray = smoothstep(.91,1.,cos(ray)) * (1. - smoothstep(.09,.9,r));
+        float ember = smoothstep(.49, .96, sin(r * 24. - seconds * 19. + 2. * theta));
+        light += vec3(1.7,.31,.07) * spray * ember * struck;
+      #endif
     }
   }
   gl_FragColor = vec4(light * strength,1.);
@@ -88,6 +110,7 @@ void main() {
 export class MoltenStreams {
   private readonly geometry = new THREE.InstancedBufferGeometry();
   private readonly material = new THREE.ShaderMaterial({
+    defines: eclipseEnabled() ? { ECLIPSE_STREAM: '' } : {},
     uniforms: { seconds: { value: 0 }, strength: { value: 1 } },
     vertexShader: vertex, fragmentShader: fragment,
     blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,

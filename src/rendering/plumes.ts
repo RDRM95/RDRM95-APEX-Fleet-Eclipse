@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { SCENE_COLOUR_GLSL, sceneDefines } from './sceneColour';
+import { eclipseEnabled } from './eclipse';
 
 /**
  * Drive plumes: the light a ship's drives throw astern of it.
@@ -63,11 +64,14 @@ export function plumeLight(thrust: number): number {
 export function plumeMaterial(colour: number, hdr: boolean): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: { uColour: { value: new THREE.Color(colour) }, uReach: { value: 1 }, uLight: { value: 1 }, uTime: { value: 0 }, uSweep: { value: new THREE.Vector2() } },
-    defines: sceneDefines(hdr),
+    defines: eclipseEnabled() ? { ...sceneDefines(hdr), ECLIPSE_DRIVE: '' } : sceneDefines(hdr),
     vertexShader: `
       attribute vec3 aBase; attribute float aAlong;
       uniform float uReach; uniform float uTime; uniform vec2 uSweep;
       varying float vAlong; varying float vRadial;
+      #ifdef ECLIPSE_DRIVE
+        varying vec2 vDrive;
+      #endif
       #include <common>
       #include <logdepthbuf_pars_vertex>
       void main() {
@@ -80,6 +84,11 @@ export function plumeMaterial(colour: number, hdr: boolean): THREE.ShaderMateria
         vec3 offset = frame * vec3(position.xy,0.);
         float scale = max(length(across)*length(offset),1.e-10);
         vRadial = dot(across,offset)/scale;
+        #ifdef ECLIPSE_DRIVE
+          vec3 axis = (modelViewMatrix*vec4(aBase,1.)).xyz;
+          float projected = length(across) / max(length(frame[2]) * length(axis), .00001);
+          vDrive = vec2(dot(aBase, vec3(3.13, 5.72, 1.37)), smoothstep(.02,.22,projected));
+        #endif
         // Drawn out with thrust, and never quite still: the far end shivers.
         float shiver = 1.0 + 0.05 * aAlong * sin(uTime * 37.0 + aBase.x * 11.0 + aBase.y * 7.0);
         // Older exhaust was emitted before the bow turned. Its centreline
@@ -92,10 +101,40 @@ export function plumeMaterial(colour: number, hdr: boolean): THREE.ShaderMateria
     fragmentShader: `${SCENE_COLOUR_GLSL}
       uniform vec3 uColour; uniform float uLight; uniform float uTime;
       varying float vAlong; varying float vRadial;
+      #ifdef ECLIPSE_DRIVE
+        varying vec2 vDrive;
+      #endif
       #include <logdepthbuf_pars_fragment>
       void main() {
         #include <logdepthbuf_fragment>
         float fade = clamp(1.0 - vAlong, 0.0, 1.0);
+        #ifdef ECLIPSE_DRIVE
+          // Alternating contraction and expansion, bound to the nozzle.
+          // The softer shroud carries two moving, asymmetric filaments.
+          float t = vAlong;
+          float cell = t * (4.4 + t * 2.9);
+          float phase = vDrive.x + t * 23. - uTime * 6.;
+          float resolved = (1. - smoothstep(.11, .44, fwidth(cell))) * vDrive.y;
+          float contraction = abs(sin(cell * 3.14159 + .15 * sin(phase)));
+          float r = mix(fade, abs(vRadial + .05 * t * sin(phase)), vDrive.y);
+          float width = mix(.23, .135 + .2 * contraction, resolved);
+          float core = exp2(-1.7 * r * r / (width * width));
+          float radius = r - (.06 + .36 * contraction);
+          float shock = exp2(-205. * radius * radius) * resolved;
+          float sheath = exp2(-6.6 * r * r) * fade;
+          float stripe = r - .47 - .059 * cos(phase * 1.7 + vRadial * 3.);
+          float filament = exp2(-93. * stripe * stripe) * resolved * (.57 + .42 * sin(phase * .64));
+          float plasma = core * (1.21 + .82 * resolved * (1. - contraction)) + shock * .54;
+          vec3 tint = mix(uColour, vec3(1.), .37 * core * fade);
+          vec3 energy = (tint * plasma + uColour * (.49 * sheath + .13 * filament)) * fade * uLight;
+          // Front and back faces contribute equally. Only the hot axial
+          // column reaches HDR bloom; a drive at idle remains dim.
+          #ifdef HDR_SCENE
+            gl_FragColor = vec4(.87 * energy, 1.);
+          #else
+            gl_FragColor = vec4(.74 * energy, 1.);
+          #endif
+        #else
         // Brightest and whitest at the nozzle, the drive's own colour along its length, nothing at its end.
         float d = vRadial * vRadial;
         float core = exp(-d * (27.0 + vAlong * 96.0));
@@ -105,6 +144,7 @@ export function plumeMaterial(colour: number, hdr: boolean): THREE.ShaderMateria
         float body = uLight * (core*fade*.75*shock + vapour*.32);
         vec3 rgb = mix(uColour, vec3(1.0), core*.52*fade*fade);
         gl_FragColor = additiveOut(rgb,body);
+        #endif
       }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
   });

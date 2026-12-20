@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { eclipseEnabled } from './eclipse';
 
 /**
  * Batched effect primitives. A battle keeps several hundred sparks and debris fragments alive at once; as
@@ -11,6 +12,12 @@ attribute vec4 centre;
 attribute vec4 tint;
 varying vec2 vUv;
 varying vec4 vTint;
+#ifdef ECLIPSE_SPARKS
+  // For a streak xyz is its own short displacement. Expanding fire
+  // pockets use stationary xyz seeds and a negative age code instead.
+  attribute vec4 motion;
+  varying vec3 vShape;
+#endif
 #include <common>
 #include <logdepthbuf_pars_vertex>
 void main() {
@@ -18,7 +25,25 @@ void main() {
   vTint = tint;
   // A camera-facing quad, as THREE.Sprite places it: offset in view space by the sprite's world size.
   vec4 mvPosition = modelViewMatrix * vec4(centre.xyz, 1.0);
-  mvPosition.xy += position.xy * centre.w;
+  #ifdef ECLIPSE_SPARKS
+    vShape = vec3(0., 0., motion.w);
+    if (motion.w > 0.) {
+      vec3 slip = mat3(modelViewMatrix) * motion.xyz;
+      // Project the real displacement into the tangent plane. A particle
+      // travelling straight towards us is a dot, never a sideways streak.
+      vec2 tangent = slip.xy - mvPosition.xy * slip.z / min(-.001, mvPosition.z);
+      float span = length(tangent);
+      vec2 axis = span > .00001 ? tangent / span : vec2(1., 0.);
+      vShape.x = min(3., span / max(.00001, centre.w));
+      vec2 across = vec2(-axis.y, axis.x);
+      mvPosition.xy += centre.w * (axis * (position.x - (1. - uv.x) * vShape.x) + across * position.y);
+    } else {
+      vShape.xy = fract(motion.xy * .157 + motion.z * vec2(.123, .589)) * 53.;
+      mvPosition.xy += position.xy * centre.w;
+    }
+  #else
+    mvPosition.xy += position.xy * centre.w;
+  #endif
   gl_Position = projectionMatrix * mvPosition;
   #include <logdepthbuf_vertex>
 }
@@ -30,9 +55,66 @@ varying vec2 vUv;
 varying vec4 vTint;
 #include <common>
 #include <logdepthbuf_pars_fragment>
+#ifdef ECLIPSE_SPARKS
+  varying vec3 vShape;
+  float seed(vec2 p) {
+    vec3 s = fract(p.xyx * vec3(.1031, .1030, .0973));
+    s += dot(s, s.yzx + 33.33);
+    return fract((s.x + s.y) * s.z);
+  }
+  float plumeNoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3. - 2. * f);
+    return mix(mix(seed(i), seed(i + vec2(1, 0)), f.x),
+               mix(seed(i + vec2(0, 1)), seed(i + vec2(1, 1)), f.x), f.y);
+  }
+  // A hot turbulent interior expands inside a cooler broken envelope.
+  // Its noise rides the puff as it drifts, with no per-pixel frame hash.
+  vec4 fire(vec2 p, float t) {
+    vec2 q = vShape.xy + p * (2.9 - .85 * t);
+    float lobes = plumeNoise(q + vec2(t, -t));
+    vec2 folds = mat2(1.8, 1.2, -1.2, 1.8) * q + lobes * .63;
+    float curls = plumeNoise(folds - t * 1.7);
+    float dust = plumeNoise(folds * 2.42 + curls);
+    float density = (lobes * .53 + curls * .32 + dust * .15) - .5;
+    float radius = length(p);
+    float layer = .65 - radius + density * .6;
+    float hot = smoothstep(.06, .58, layer + .25 * density - .21 * t);
+    float edge = smoothstep(-.12, .15, layer) * (1. - smoothstep(.8, 1., radius));
+    vec3 flame = mix(vec3(.78,.053,.006), vec3(2.6,1.2,.21), hot);
+    flame += vec3(.37,.65,.87) * hot * hot * hot;
+    return vec4(flame, edge * (.27 + .38 * hot) * (1. - .7 * t));
+  }
+  vec4 streak(vec2 uv) {
+    // The head is exactly at the particle, and the incandescent wake
+    // ends behind it. Preserve the head's width as the trail grows.
+    vec2 p = uv - .5;
+    p.x -= (1. - uv.x) * vShape.x;
+    float aa = min(.14, length(fwidth(p)));
+    float headWidth = .028 + .57 * aa;
+    float head = exp2(-dot(p,p) / (headWidth * headWidth));
+    float tail = max(0., -p.x) / (.34 + vShape.x);
+    float cut = .015 + .32 * aa;
+    float line = exp2(-p.y * p.y / (cut * cut) - 1590. * max(0., p.x) * max(0., p.x));
+    float wake = line * (1. - smoothstep(.0, .87, tail));
+    float halo = exp2(-107. * dot(p,p));
+    return vec4(vec3(1.9,.56,.12) * wake + vec3(2.2,1.81,1.4) * head
+              + vec3(.22,.091,.041) * halo, 1.);
+  }
+#endif
 void main() {
   #include <logdepthbuf_fragment>
   gl_FragColor = vTint * texture2D(map, vUv);
+  #ifdef ECLIPSE_SPARKS
+    float resolved = 1. - smoothstep(.042, .14, length(fwidth(vUv)));
+    if (vShape.z < 0. && resolved > 0.) {
+      vec4 pocket = fire(vUv * 2. - 1., -vShape.z - 1.);
+      // Preserve each batch's texture hue, notably the red Reaper debris.
+      vec3 tint = textureLod(map, vec2(.61, .5), 0.).rgb;
+      pocket.rgb = tint.r < .5 ? tint * .31 : pocket.rgb * tint;
+      gl_FragColor = mix(gl_FragColor, pocket * vTint, resolved);
+    } else if (vShape.z > 0.) gl_FragColor = streak(vUv) * vTint;
+  #endif
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
@@ -52,9 +134,10 @@ export class SparkBatch {
   private readonly tints: Float32Array;
   private readonly centreAttribute: THREE.InstancedBufferAttribute;
   private readonly tintAttribute: THREE.InstancedBufferAttribute;
+  private readonly motion?: THREE.InstancedBufferAttribute;
   private used = 0;
 
-  constructor(map: THREE.Texture, depthTest = true, readonly capacity = 1024) {
+  constructor(map: THREE.Texture, depthTest = true, readonly capacity = 1024, enhanced = eclipseEnabled()) {
     this.centres = new Float32Array(capacity * STRIDE);
     this.tints = new Float32Array(capacity * STRIDE);
     const geometry = new THREE.InstancedBufferGeometry();
@@ -65,8 +148,13 @@ export class SparkBatch {
     this.tintAttribute = new THREE.InstancedBufferAttribute(this.tints, STRIDE).setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('centre', this.centreAttribute);
     geometry.setAttribute('tint', this.tintAttribute);
+    if (enhanced && depthTest) {
+      this.motion = new THREE.InstancedBufferAttribute(new Float32Array(capacity * STRIDE), STRIDE).setUsage(THREE.DynamicDrawUsage);
+      geometry.setAttribute('motion', this.motion);
+    }
     geometry.instanceCount = 0;
     const material = new THREE.ShaderMaterial({
+      defines: this.motion ? { ECLIPSE_SPARKS: '' } : {},
       uniforms: { map: { value: map } }, vertexShader: SPARK_VERTEX, fragmentShader: SPARK_FRAGMENT,
       transparent: true, depthWrite: false, depthTest, blending: THREE.AdditiveBlending,
     });
@@ -83,19 +171,36 @@ export class SparkBatch {
   begin(): void { this.used = 0; }
 
   /** Add one spark: world position, world size, linear colour and opacity. Returns false when the batch is full. */
-  push(x: number, y: number, z: number, scale: number, r: number, g: number, b: number, opacity: number): boolean {
+  push(x: number, y: number, z: number, scale: number, r: number, g: number, b: number, opacity: number,
+    motion?: THREE.Vector3, elapsed = 0, life = 1, expanding = false): boolean {
     if (this.used >= this.capacity) return false;
     const o = this.used * STRIDE;
     this.centres[o] = x; this.centres[o + 1] = y; this.centres[o + 2] = z; this.centres[o + 3] = scale;
     this.tints[o] = r; this.tints[o + 1] = g; this.tints[o + 2] = b; this.tints[o + 3] = opacity;
+    if (this.motion) {
+      if (!motion) this.motion.setXYZW(this.used, 0, 0, 0, 0);
+      else if (expanding) this.motion.setXYZW(this.used, x - elapsed * motion.x, y - elapsed * motion.y, z - elapsed * motion.z, -1 - elapsed / life);
+      else {
+        const window = Math.min(.058, elapsed);
+        this.motion.setXYZW(this.used, motion.x * window, motion.y * window, motion.z * window, 1);
+      }
+    }
     this.used++;
     return true;
   }
 
   commit(): void {
     this.mesh.geometry.instanceCount = this.used;
-    this.centreAttribute.needsUpdate = true;
-    this.tintAttribute.needsUpdate = true;
+    if (!this.used) return;
+    this.upload(this.centreAttribute);
+    this.upload(this.tintAttribute);
+    if (this.motion) this.upload(this.motion);
+  }
+
+  private upload(attribute: THREE.InstancedBufferAttribute): void {
+    attribute.clearUpdateRanges();
+    attribute.addUpdateRange(0, this.used * STRIDE);
+    attribute.needsUpdate = true;
   }
 
   /** Geometry and material only: the texture belongs to whoever made it. */
