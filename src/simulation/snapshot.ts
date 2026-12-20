@@ -69,7 +69,7 @@ function storage(buffer: ArrayBuffer | undefined, count: number): Float64Array {
 export function snapshotBuffers(s: SimSnapshot): ArrayBuffer[] {
   return [s.ships.buffer, s.weapons.buffer, s.projectiles.buffer, s.missiles.buffer, s.flashes.buffer, s.details.buffer, s.streams.buffer] as ArrayBuffer[];
 }
-const STREAM_STRIDE = 16;
+const STREAM_STRIDE = 18;
 export const PROJECTILE_STRIDE = 15;
 export const MISSILE_STRIDE = 17;
 export const FLASH_STRIDE = 8;
@@ -242,7 +242,8 @@ export class SnapshotEncoder {
     o = 0;
     for (const row of sim.streams) {
       streams[o++] = this.ref(row.shooterId); streams[o++] = this.ref(row.targetId); streams[o++] = row.weaponIndex;
-      streams[o++] = (row.hit ? 1 : 0) | (row.detached ? 2 : 0);
+      streams[o++] = (row.hit ? 1 : 0) | (row.detached ? 2 : 0) | (row.barriersCollapsed ? 4 : 0);
+      streams[o++] = row.barrierDamage; streams[o++] = row.hullDamage;
       streams[o++] = row.start.x; streams[o++] = row.start.y; streams[o++] = row.start.z;
       streams[o++] = row.end.x; streams[o++] = row.end.y; streams[o++] = row.end.z;
       streams[o++] = row.prevStart.x; streams[o++] = row.prevStart.y; streams[o++] = row.prevStart.z;
@@ -369,7 +370,8 @@ export class SimMirror {
     for (const row of this.streams) {
       row.shooterId = this.id(stream[o++])!; row.targetId = this.id(stream[o++])!; row.weaponIndex = stream[o++];
       const flags = stream[o++];
-      row.hit = !!(flags & 1); row.detached = !!(flags & 2);
+      row.hit = !!(flags & 1); row.detached = !!(flags & 2); row.barriersCollapsed = !!(flags & 4);
+      row.barrierDamage = stream[o++]; row.hullDamage = stream[o++];
       row.start.x = stream[o++]; row.start.y = stream[o++]; row.start.z = stream[o++];
       row.end.x = stream[o++]; row.end.y = stream[o++]; row.end.z = stream[o++];
       row.prevStart.x = stream[o++]; row.prevStart.y = stream[o++]; row.prevStart.z = stream[o++];
@@ -461,6 +463,7 @@ function resize<T>(list: T[], length: number, create: () => T): T[] {
 const zero = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const newStream = (): ReaperStreamView => ({
   shooterId: '', targetId: '', weaponIndex: 0, hit: false, detached: false,
+  barrierDamage: 0, hullDamage: 0, barriersCollapsed: false,
   start: zero(), end: zero(), prevStart: zero(), prevEnd: zero(),
 });
 const newProjectile = (): Projectile => ({ id: 0, shooterId: '', side: 'A', weapon: undefined as unknown as EffectiveWeapon, pos: zero(), prevPos: zero(), vel: zero(), ttl: 0, intendedTargetId: '' });

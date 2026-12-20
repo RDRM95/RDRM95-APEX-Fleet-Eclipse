@@ -1,6 +1,7 @@
 import { addScaled, clone, copy, cross, distance, interceptPoint, lengthSq, normalize, scale, set, sub, v3, type Vec3 } from '@/core/vec3';
 import { inWeaponArc, weaponWorldOffset } from './fireControl';
 import { glanceMultiplier, impactPattern, segmentSphere } from './impactGeometry';
+import type { DamageOutcome } from './damage';
 import type { ProjectileBroadphase } from './projectileBroadphase';
 import type { ShipState, WeaponState } from './types';
 
@@ -16,10 +17,14 @@ export interface ReaperStreamView {
   prevEnd: Vec3;
   hit: boolean;
   detached: boolean;
+  /** Contact resolved on this tick, before any other gun or later worker step. */
+  barrierDamage: number;
+  hullDamage: number;
+  barriersCollapsed: boolean;
 }
 
 interface Packet { pos: Vec3; axis: Vec3; left: number; seconds: number }
-type Strike = (source: ShipState, victim: ShipState, weapon: WeaponState, dose: number) => void;
+type Strike = (source: ShipState, victim: ShipState, weapon: WeaponState, dose: number, point: Vec3, from: Vec3) => DamageOutcome;
 
 /**
  * A burst commits to a predicted crossing at release. The launch solution
@@ -63,6 +68,7 @@ export class ReaperDischarge {
     this.axis = normalize(sub(this.initial, origin));
     this.view = {
       shooterId: shooter.id, targetId: target.id, weaponIndex: mount.index, hit: false, detached: false,
+      barrierDamage: 0, hullDamage: 0, barriersCollapsed: false,
       start: clone(origin), end: clone(origin), prevStart: clone(origin), prevEnd: clone(origin),
     };
     mount.beamHit = false;
@@ -124,6 +130,8 @@ export class ReaperDischarge {
     copy(view.prevEnd, view.end);
     copy(view.start, packets[packets.length - 1].pos);
     view.hit = false;
+    view.barrierDamage = view.hullDamage = 0;
+    view.barriersCollapsed = false;
     let keep = 0;
     for (let i = 0; i < packets.length; i++) {
       const packet = packets[i];
@@ -137,11 +145,20 @@ export class ReaperDischarge {
       if (victim) {
         const point = addScaled(from, packet.axis, d * this.first);
         copy(view.end, point);
+        // Two packets can cross the same moving hull in one step. Sum
+        // only consecutive contacts belonging to this visible endpoint.
+        if (view.hit && view.targetId !== victim.id) {
+          view.barrierDamage = view.hullDamage = 0;
+          view.barriersCollapsed = false;
+        }
         view.hit = true;
         view.targetId = victim.id;
         const glance = glanceMultiplier(packet.axis, point, victim);
         if (!this.scored) { this.scored = true; shooter.stats.hits++; }
-        strike(shooter, victim, mount, mount.def.damage * packet.seconds * glance);
+        const out = strike(shooter, victim, mount, mount.def.damage * packet.seconds * glance, point, from);
+        view.barrierDamage += out.barrierDamage;
+        view.hullDamage += out.hullDamage;
+        view.barriersCollapsed ||= out.barriersCollapsed;
       } else {
         if (i === 0) copy(view.end, to);
         packet.left -= d;

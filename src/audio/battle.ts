@@ -1,7 +1,7 @@
 import { KM } from '@/rendering/geometry';
 import type { Vec3 } from '@/core/vec3';
 import type { MetalStream } from './stream';
-import type { ShipState } from '@/simulation/types';
+import type { BattleEvent, ShipState } from '@/simulation/types';
 import { panOf, type AudioEngine, type SoundId } from './engine';
 
 type Listener = { position: Vec3; matrixWorld: { elements: ArrayLike<number> } };
@@ -16,20 +16,22 @@ class Contact {
   private pan = 0;
   private range = 0;
   private aboard = false;
+  private accent?: SoundId;
 
   constructor(private readonly exterior: SoundId, private readonly interior: SoundId) {}
 
-  offer(camera: Listener, position: Vec3, worldUnits: number, strength: number, aboard: boolean) {
+  offer(camera: Listener, position: Vec3, worldUnits: number, strength: number, aboard: boolean, accent?: SoundId) {
     if (!(strength > 0)) return;
     const x = position.x / worldUnits - camera.position.x / KM;
     const y = position.y / worldUnits - camera.position.y / KM;
     const z = position.z / worldUnits - camera.position.z / KM;
     const d2 = x * x + y * y + z * z;
-    const score = aboard ? 1 + strength : strength / (1 + d2 / 144);
+    const score = aboard ? 2 + strength : strength * (accent ? 1.18 : 1) / (1 + d2 / 144);
     if (score <= this.priority || score < 0.02) return;
     this.priority = score;
     this.level = strength;
     this.aboard = aboard;
+    this.accent = accent;
     this.range = Math.sqrt(d2);
     const right = camera.matrixWorld.elements;
     this.pan = panOf(x * right[0] + y * right[1] + z * right[2], this.range);
@@ -38,7 +40,7 @@ class Contact {
   flush(audio: Pick<AudioEngine, 'play'>) {
     if (!this.priority) return;
     if (this.aboard) audio.play(this.interior, 0, this.level, this.pan * 0.35);
-    else audio.play(this.exterior, this.range, this.level, this.pan);
+    else audio.play(this.accent ?? this.exterior, this.range, this.level, this.pan);
     this.priority = 0;
   }
 }
@@ -140,8 +142,24 @@ export class BattleAcoustics {
     if (hull > 0) this.plate.offer(this.camera, position, scale, Math.min(1, Math.sqrt(hull / 600)), aboard);
   }
 
-  overload(position: Vec3, strength: number, aboard: boolean) {
-    this.collapse.offer(this.camera, position, 1, strength, aboard);
+  /** Use the state at this hit. By the next render the target may have
+   * taken an entire salvo. A reserved charge alone never implies entry. */
+  projectile(e: Extract<BattleEvent, { type: 'projectile_impact' }>, aboard: boolean) {
+    if (e.barriersCollapsed) {
+      const energy = Math.max(e.damage, e.barrierDamage);
+      this.overload(e.pos, aboard ? 1 : Math.min(1, Math.sqrt(energy / 1800)), aboard, energy);
+    } else if (e.barrierDamage > 0) {
+      this.impact(e.pos, e.barrierDamage, 0, aboard);
+    }
+    // Klendagon already has a dedicated exterior impact at the strike point.
+    if (!(e.hullDamage > 0) || (!aboard && e.weaponId === 'klendagon_rift')) return;
+    const accent = e.internalDamage !== undefined ? 'hades_entry'
+      : e.hullDamage >= 1600 ? 'hull_rupture' : undefined;
+    this.plate.offer(this.camera, e.pos, 1, Math.min(1, Math.sqrt(e.hullDamage / 600)), aboard, accent);
+  }
+
+  overload(position: Vec3, strength: number, aboard: boolean, damage = 0) {
+    this.collapse.offer(this.camera, position, 1, strength, aboard, damage >= 1200 ? 'field_rupture' : undefined);
   }
 
   flush(speed = 1) {

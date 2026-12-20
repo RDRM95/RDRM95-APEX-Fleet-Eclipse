@@ -42,6 +42,37 @@ describe('kinetic field envelope', () => {
       geometry.dispose();
     });
 
+  it('follows an inset waist between two broad sections and covers long unsplit faces', () => {
+    const group = new THREE.Group();
+    const bridge = new THREE.BoxGeometry(.32, .2, 8), bank = new THREE.BoxGeometry(2, .6, .8);
+    const material = new THREE.MeshBasicMaterial();
+    group.add(new THREE.Mesh(bridge, material));
+    for (const z of [-3.5, 3.5]) {
+      const m = new THREE.Mesh(bank, material);
+      m.position.z = z;
+      group.add(m);
+    }
+    // There are no authored vertices in the middle six units. A single
+    // convex envelope bridges both banks and misses this recess entirely.
+    const shell = new BarrierEnvelope({ ...getShipTemplate('alliance_dreadnought'), group });
+    const flank = (z: number) => shell.project(new THREE.Vector3(0, 0, z), new THREE.Vector3(5, 0, z)).x;
+    expect(flank(0)).toBeGreaterThan(.16);
+    expect(flank(0)).toBeLessThan(.23);
+    for (const z of [-3.5, 3.5]) {
+      expect(flank(z)).toBeGreaterThan(1);
+      expect(flank(z)).toBeLessThan(1.1);
+    }
+    // A shallow incoming path crosses the forward bank before the waist.
+    const surface = new THREE.Mesh(shell.geometry, material);
+    const start = new THREE.Vector3(1.3, 0, 6), point = new THREE.Vector3();
+    const ray = new THREE.Raycaster(start, point.clone().sub(start).normalize());
+    const first = ray.intersectObject(surface)[0];
+    const hit = shell.project(point, start);
+    expect(hit.z).toBeGreaterThan(3);
+    expect(hit.distanceTo(first.point)).toBeLessThan(1e-5);
+    shell.geometry.dispose(); bank.dispose(); bridge.dispose(); material.dispose();
+  });
+
   it('terminates a beam on the near surface of a moving ship and keeps its world-space aim', () => {
     const field = new HullBarriers();
     const scene = new THREE.Scene();

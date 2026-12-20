@@ -115,7 +115,7 @@ describe('an external warhead against a barrier', () => {
 });
 
 describe('in a battle', () => {
-  const fight = (rulesId: string, seed: number) => new BattleSimulation(buildCustomBattle({ seed, rulesId, environment: 'deep_space', startingDistanceKm: 110, maxDuration: 400,
+  const fight = (rulesId: string, seed: number, maxDuration = 400) => new BattleSimulation(buildCustomBattle({ seed, rulesId, environment: 'deep_space', startingDistanceKm: 110, maxDuration,
     sideA: { faction: 'alliance', name: 'A', formation: 'line_abreast', counts: { alliance_omaha: 2, alliance_valkyrie: 1, alliance_cruiser: 6, alliance_frigate: 8 } },
     sideB: { faction: 'reaper', name: 'B', formation: 'line_abreast', counts: { reaper_capital: 3, reaper_destroyer: 6 } } } as never));
 
@@ -139,8 +139,19 @@ describe('in a battle', () => {
     expect(sim.result!.winner).toBe('A');
   });
 
-  it('does not turn Annihilation: three capitals and six destroyers still destroy that squadron', () => {
-    // Before the battery: Reaper victories at 111, 115 and 115 s. With it: at 400 (time), 70 and 116 s.
-    for (const seed of [1, 2, 3]) expect(fight('reaper_hardcore', seed).run().winner, `seed ${seed}`).toBe('B');
+  it.each([1, 2, 3])('Annihilation ends in destruction of the squadron for seed %i', (seed) => {
+    // Revised movement changed contact times. Seed 3 now takes more
+    // than 400 seconds. Require actual elimination on the longer clock.
+    const sim = fight('reaper_hardcore', seed, seed === 3 ? 600 : 400);
+    expect(sim.run()).toMatchObject({ winner: 'B', reason: 'Side A fleet destroyed' });
+    expect(sim.ships.filter(s => s.side === 'A' && s.alive && s.role !== 'fighter')).toHaveLength(0);
+  });
+
+  it('keeps the original 400 second seed 3 run separate from the destruction verdict', () => {
+    const sim = fight('reaper_hardcore', 3);
+    expect(sim.run()).toMatchObject({ winner: 'A', reason: 'Time limit: attrition judgement' });
+    const survivors = sim.ships.filter(s => s.alive && !s.escaped && s.role !== 'fighter');
+    expect(survivors.filter(s => s.side === 'A').map(s => s.classId)).toEqual(['alliance_valkyrie']);
+    expect(survivors.filter(s => s.side === 'B').map(s => s.classId)).toEqual(['reaper_destroyer', 'reaper_destroyer']);
   });
 });

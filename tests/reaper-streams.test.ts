@@ -96,3 +96,24 @@ describe('Reaper kinetic stream travel and contact', () => {
     expect(sim.streams).toHaveLength(0);
   });
 });
+
+it('keeps one immutable stream rupture contact even when the burst ends between worker frames', () => {
+  const { sim, target } = burst();
+  target.barriers = 10;
+  target.barrierRegen = 0;
+  const encoder = new SnapshotEncoder(sim), mirror = new SimMirror(sim.config);
+  mirror.apply(structuredClone(encoder.encode()));
+  for (let i = 0; i < 4; i++) sim.step();
+  const row = sim.streams[0];
+  expect(row).toMatchObject({ barriersCollapsed: true, barrierDamage: 10, hit: true });
+  expect(row.hullDamage).toBeGreaterThan(0);
+  const contact = { ...row.end };
+  for (let i = 0; i < 12; i++) sim.step();
+  mirror.apply(structuredClone(encoder.encode()));
+  expect(mirror.streams).toHaveLength(0);
+  const drops = mirror.events.filter(e => e.type === 'barriers_down');
+  expect(drops).toHaveLength(1);
+  expect(drops[0]).toMatchObject({ shipId: target.id, pos: contact, damage: 10 });
+  expect(drops[0].from).toBeDefined();
+  expect(drops[0].located).toBeUndefined();
+});

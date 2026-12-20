@@ -25,8 +25,10 @@ try {
     };
     const barrage = ['ma_large', 'reaper_beam', 'rail_fire', 'ma_small', 'thanix', 'torpedo', 'gardian',
       'impact_barrier', 'impact_hull', 'barrier_down', 'explosion_large', 'reaper_death', 'fighter_pass', 'nuclear_external'];
+    const penetration = ['field_rupture', 'hades_entry', 'nuclear_internal'];
     const results = {};
     for (const cue of ['impact_barrier', 'impact_hull', 'barrier_down', 'deck_strike', 'deck_field', 'deck_collapse',
+      'field_rupture', 'hades_entry', 'hull_rupture', 'penetration',
       'fighter_pass', 'reaper_death', 'explosion_large', 'salvo', 'maximum', 'vacuum', 'muted', 'aboard']) {
       // Only this empty test page gets the deterministic noise source and offline clock.
       let seed = 1764;
@@ -36,9 +38,13 @@ try {
       const engine = new window.battleAudio.AudioEngine();
       engine.settings.vacuum = cue === 'vacuum' || cue === 'aboard';
       engine.settings.muted = cue === 'muted';
-      if (cue === 'maximum') engine.settings.master = engine.settings.sfx = 1;
+      if (cue === 'maximum' || cue === 'penetration') engine.settings.master = engine.settings.sfx = 1;
       engine.init();
-      if (['salvo', 'maximum', 'vacuum', 'muted'].includes(cue)) {
+      if (cue === 'penetration') {
+        // Stack the stages in a single render quantum at maximum volume.
+        for (const id of penetration) engine.play(id, 0, 1, 0.8);
+      } else if (['salvo', 'maximum', 'vacuum', 'muted'].includes(cue)) {
+        if (cue === 'vacuum') for (const id of [...penetration, 'hull_rupture']) engine.play(id);
         for (let i = 0; i < 1000; i++) {
           for (const id of barrage) engine.play(id, i * 0.001, 1, (i % 5 - 2) * 0.4);
         }
@@ -69,6 +75,8 @@ try {
       assert.equal(result.peakDBFS, -120);
     } else assert.ok(result.peakDBFS > -48, cue + ' was inaudible');
   }
+  assert.equal(renders.penetration.voices, 3);
+  assert.ok(renders.hull_rupture.peakDBFS > renders.impact_hull.peakDBFS);
   assert.equal(renders.aboard.peakDBFS, renders.deck_strike.peakDBFS);
   assert.ok(renders.fighter_pass.leftLeadDB > 3 && renders.fighter_pass.rightLeadDB > 3);
   for (const result of [renders.salvo, renders.maximum]) assert.ok(result.voices > 1 && result.voices <= 12);

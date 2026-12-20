@@ -6,7 +6,7 @@
 
 ## Lineage and isolation
 
-The source snapshot comes from [feature/atlas-overhaul at bd80e28](https://github.com/RDRM95/APEX-Fleet-NextGen/tree/bd80e28f052fd0bcf9b330e4af25bd63bc32d5a4). The older [Atlas live release](https://github.com/RDRM95/APEX-Fleet-NextGen/tree/56f9bde8fc11c60187add89557f61e9aed0b032c) identifies Build 14 source as `192f989290a70ed81e9cd560cef2fb71be77cd8c`. Eclipse uses the later authored simulation and roster, including the Sovereign and Klendagon changes. It retains 110 ship classes, the 63-operation menu and builder, all modes, camera controls, audio, worker and timeline rules.
+The original snapshot comes from [feature/atlas-overhaul at bd80e28](https://github.com/RDRM95/APEX-Fleet-NextGen/tree/bd80e28f052fd0bcf9b330e4af25bd63bc32d5a4). The older [Atlas live release](https://github.com/RDRM95/APEX-Fleet-NextGen/tree/56f9bde8fc11c60187add89557f61e9aed0b032c) identifies Build 14 source as `192f989290a70ed81e9cd560cef2fb71be77cd8c`. Atlas subsequently published Build 16 (2f53a96). Eclipse follows the later [source revision d3b1bc2](https://github.com/RDRM95/APEX-Fleet-NextGen/tree/d3b1bc2e229b29a218f593b4776bb434bc60014c), including local field contacts, staged hull breach, audio and snapshot changes as well as the Sovereign and Klendagon duel. It retains 110 ship classes, the 63-operation menu and builder, all modes, camera controls, audio, worker and timeline rules.
 
 Eclipse has an independent Git history. The import excludes the original deployment workflow and player launcher. Historical Atlas launcher code is kept as text in docs/atlas/archive. The player never contacts a release channel. Its IndexedDB name is `apex-eclipse` and its fallback storage keys start with `apex-eclipse:`. Localhost uses 5196. Existing save JSON can be imported manually, including its graphics preferences.
 
@@ -50,7 +50,7 @@ node --import tsx/esm scripts/eclipse-smoke.mjs
 node --import tsx/esm scripts/eclipse-capture.mjs http://127.0.0.1:5196/ e2e-screenshots/eclipse 1280 menu reaper titan battle cockpit
 ```
 
-The art command regenerates the Earth mission still from procedural APEX models, using scripts/stage-operation.ts. Run it in a working copy before committing if a new still is desired. The capture harness uses a seeded running simulation, holds a specified tick for each shot and places the test camera for matched comparisons. Run it against an independently built bd80e28 server for the baseline. The player uses the original live camera controls.
+The art command regenerates the Earth mission still from procedural APEX models, using scripts/stage-operation.ts. Run it in a working copy before committing if a new still is desired. The capture harness uses a seeded running simulation, holds a specified tick for each shot and places the test camera for matched comparisons. Run it against an independently built d3b1bc2 server for the baseline. The player uses the original live camera controls.
 
 `npm run check:parity` checks the historical Codex manifest with one explicitly pinned storage change, then verifies 124 Atlas simulation, data, scenario, timeline, campaign, civilisation, reference, codex, audio, model and refit files against a separate SHA-256 manifest. The inherited test suite contains older seeded outcome assumptions. Keep those tests intact and compare failures with the same revision in isolation before making balance changes.
 

@@ -62,6 +62,9 @@ test('a shared Harbinger view opens directly and remains an ordinary editable Sh
   const search = page.getByRole('searchbox', { name: 'Search ships' });
   await expect(search).toHaveValue('harbinger');
   await search.fill('Sovereign');
+  await expect(yard).toHaveAttribute('data-ship', 'sovereign');
+  await expect(yard).toHaveAttribute('data-pose', 'static');
+  await search.fill('reaper_capital');
   await expect(yard).toHaveAttribute('data-ship', 'reaper_capital');
   await expect(yard).toHaveAttribute('data-pose', 'static');
   await page.getByRole('button', { name: /Main menu/ }).click();

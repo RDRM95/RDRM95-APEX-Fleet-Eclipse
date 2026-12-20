@@ -14,6 +14,8 @@ export interface DamageOutcome {
   /** Subsystem knocked down (if any). */
   subsystem?: { name: keyof Subsystems; level: number };
   destroyed: boolean;
+  /** Yield reserved for the internal stage even when the round fails to enter. */
+  payloadDamage?: number;
   internalDetonated?: boolean;
   internalWarheadDamage?: number;
 }
@@ -99,14 +101,16 @@ export function applyProjectileDamage(target: ShipState, raw: number, weapon: Ef
   const fraction = weapon.kind === 'mass_accelerator' ? Math.max(0, Math.min(0.8, weapon.internalWarheadFraction ?? 0)) : 0;
   if (fraction === 0) return applyDamage(target, raw, weapon, rng, now);
   const kinetic = applyDamage(target, raw * (1 - fraction), weapon, rng, now);
+  kinetic.payloadDamage = raw * fraction;
   if (kinetic.hullDamage <= 0) return kinetic;
-  const internal = applyDamage(target, raw * fraction, { ...weapon, damageType: 'warhead', armourBypass: 1, barrierEfficiencyMultiplier: 0 }, rng, now);
+  const internal = applyDamage(target, kinetic.payloadDamage, { ...weapon, damageType: 'warhead', armourBypass: 1, barrierEfficiencyMultiplier: 0 }, rng, now);
   return {
     hullDamage: kinetic.hullDamage + internal.hullDamage,
     barrierDamage: kinetic.barrierDamage,
     barriersCollapsed: kinetic.barriersCollapsed,
     destroyed: kinetic.destroyed || internal.destroyed,
     subsystem: internal.subsystem ?? kinetic.subsystem,
+    payloadDamage: kinetic.payloadDamage,
     internalDetonated: true,
     internalWarheadDamage: internal.hullDamage,
   };

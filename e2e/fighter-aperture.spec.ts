@@ -8,7 +8,7 @@ declare global { interface Window { reaperwar: any } }
 test('the fighter canopy leaves the view through the glass unobstructed', async ({ page }) => {
   test.slow();
   const config = buildCustomBattle({
-    seed: 5, rulesId: 'multiverse_crossover', environment: 'earth_orbit', startingDistanceKm: 10, maxDuration: 300,
+    seed: 5, rulesId: 'multiverse_crossover', environment: 'earth_orbit', startingDistanceKm: 35, maxDuration: 300,
     sideA: { faction: 'alliance', name: 'Alliance', formation: 'line_abreast', counts: { alliance_fighter: 3, alliance_cruiser: 1 } },
     sideB: { faction: 'reaper', name: 'Reapers', formation: 'line_abreast', counts: { reaper_destroyer: 4, reaper_capital: 1 } },
   });
@@ -25,10 +25,16 @@ test('the fighter canopy leaves the view through the glass unobstructed', async 
     b.paused = true;
     cancelAnimationFrame(b.raf);
     while (b.hudLevel !== 'none') b.toggleHud();
-    // At tick 50 this pilot has just released a torpedo. Cut from the
-    // tactical camera and record the first frame, with no settling time.
-    for (let i = 0; i < 50; i++) { b.sim.step(); b.view.update(.05, 1); }
-    b.view.followId = b.sim.ships.find((s: {classId: string}) => s.classId === 'alliance_fighter').id;
+    // Give the wing room for an inbound pass. Cut on the first live
+    // launch by the lead pilot, before the camera has settled. A bounded
+    // wait keeps a missed launch or a destroyed pilot a test failure.
+    const pilot = b.sim.ships.find((s: {classId: string}) => s.classId === 'alliance_fighter');
+    for (let i = 0; i < 200 && !b.sim.finished; i++) {
+      b.sim.step();
+      b.view.update(.05, 1);
+      if (b.sim.missiles.some((m: { shooterId: string; alive: boolean }) => m.shooterId === pilot.id && m.alive)) break;
+    }
+    b.view.followId = pilot.id;
     b.setCamera('cockpit');
     b.loop(performance.now());
     cancelAnimationFrame(b.raf);

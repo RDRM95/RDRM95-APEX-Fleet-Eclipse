@@ -358,9 +358,15 @@ export type BattleEvent =
   | { t: number; type: 'primary_volley_issued'; fleetId: string; side: Side }
   | { t: number; type: 'weapon_fired'; shipId: string; weaponId: string; targetId: string; weaponIndex: number; kind: string }
   | { t: number; type: 'projectile_impact'; shipId: string; targetId: string; damage: number; damageType: DamageType; barrierDamage: number; hullDamage: number; pos: Vec3; glancing?: boolean; weaponId?: string;
+      /** Immediate post-impact state. A worker frame may contain later hits on the same ship. */
+      barriersAfter?: number; barriersCollapsed?: boolean;
+      /** Reserved HADES yield. Internal damage is present only for a confirmed detonation and is included in hullDamage. */
+      payloadDamage?: number; internalDamage?: number;
       /** A piercing round's strike: how many hulls it had already gone through (0 for the first it met). */ through?: number }
   | { t: number; type: 'barrier_damaged'; shipId: string; remaining: number }
-  | { t: number; type: 'barriers_down'; shipId: string }
+  | { t: number; type: 'barriers_down'; shipId: string;
+      /** A projectile_impact already carries this rupture. Other sources include a contact directly. */
+      located?: true; pos?: Vec3; from?: Vec3; damage?: number }
   | { t: number; type: 'subsystem_disabled'; shipId: string; subsystem: keyof Subsystems; level: number }
   | { t: number; type: 'ship_destroyed'; shipId: string; killerId?: string; classId: string; faction: FactionId; side: Side; name: string; pos: Vec3; role: ShipRole }
   | { t: number; type: 'missile_intercepted'; missileId: number; interceptorId: string; pos: Vec3 }

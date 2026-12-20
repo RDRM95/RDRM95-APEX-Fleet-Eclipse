@@ -807,10 +807,10 @@ export class BattleController {
         this.view.gunnerySignalUntilMs=performance.now()+1150;
         audio.play('gunner_signal',0,.7);
       } else if (e.type === 'projectile_impact' && e.targetId === id) {
-        this.acoustics.impact(e.pos, e.barrierDamage, e.hullDamage, true);
+        this.acoustics.projectile(e, true);
       } else if (e.type === 'barriers_down' && e.shipId === id) {
         const own = this.sim.getShip(e.shipId);
-        if (own) this.acoustics.overload(own.pos, 1, true);
+        if (!e.located && own) this.acoustics.overload(e.pos ?? own.pos, 1, true, e.damage);
       }
       if(e.type==='battle_end')this.ended=true;
       return;
@@ -845,7 +845,7 @@ export class BattleController {
       }
       case 'barriers_down': {
         const s = this.sim.getShip(e.shipId), aboard = this.listeningAboard(e.shipId);
-        if (s && (aboard || s.role !== 'fighter')) this.acoustics.overload(s.pos, aboard ? 1 : s.role === 'frigate' ? 0.45 : 0.8, aboard);
+        if (!e.located && s && (aboard || s.role !== 'fighter')) this.acoustics.overload(e.pos ?? s.pos, aboard ? 1 : s.role === 'frigate' ? 0.45 : 0.8, aboard, e.damage);
         break;
       }
       case 'fighters_launched': {
@@ -859,7 +859,7 @@ export class BattleController {
         if (detonationTier(e.payloadDamage) < 2) audio.play('hades_internal', dist(e.pos), Math.min(1, Math.sqrt(e.payloadDamage / 1000)), side(e.pos));
         break;
       case 'projectile_impact': {
-        this.acoustics.impact(e.pos, e.barrierDamage, e.hullDamage, this.listeningAboard(e.targetId));
+        this.acoustics.projectile(e, this.listeningAboard(e.targetId));
         break;
       }
       case 'ship_destroyed': {

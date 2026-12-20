@@ -26,6 +26,7 @@ function shieldMaterial(hdr: boolean, eclipse: boolean): THREE.ShaderMaterial {
       colour: { value: new THREE.Color() }, centre: { value: new THREE.Vector3() },
       radii: { value: new THREE.Vector3() }, extent: { value: 1 }, collapse: { value: 0 },
       flashScale: { value: 1 },
+      spread: { value: 0 }, priorSpread: { value: 0 },
       impact: { value: new THREE.Vector3() }, age: { value: 0 }, opacity: { value: 0 },
       priorImpact: { value: new THREE.Vector3() }, priorAge: { value: 0 }, priorOpacity: { value: 0 },
     },
@@ -52,7 +53,7 @@ function shieldMaterial(hdr: boolean, eclipse: boolean): THREE.ShaderMaterial {
     fragmentShader: `${SCENE_COLOUR_GLSL}
       #include <logdepthbuf_pars_fragment>
       uniform vec3 colour, centre, radii, impact, priorImpact;
-      uniform float extent, collapse, age, opacity, priorAge, priorOpacity;
+      uniform float extent, collapse, age, opacity, priorAge, priorOpacity, spread, priorSpread;
       varying vec3 vP, vN, vV;
 
       float bell(float x) { return exp(-min(x*x, 60.)); }
@@ -89,66 +90,59 @@ function shieldMaterial(hdr: boolean, eclipse: boolean): THREE.ShaderMaterial {
       }
       #endif
 
-      // The bright contact fades locally. A compression front and its slower
-      // afterwave run around the curved field, never through the silhouette.
-      vec4 pulse(vec3 at, float time, vec3 radial, float shimmer) {
+      // Measure radial distance from a strike in hull units. A second,
+      // transverse test keeps a hit on the far flank from painting this one.
+      vec4 pulse(vec3 at, float time, float width, float broken, vec3 radial, float rim) {
+        vec3 offset = (vP - at) / extent;
         float arc = .5 * length(radial - unit((at - centre) / radii));
-        float d = mix(length(vP - at) / extent, arc, .4);
-        float travel = time * 1.78;
-        float delta = d - travel + .006 * shimmer;
-        float aa = clamp(fwidth(d), .001, .045);
-        float leading = bell(delta / (.008 + aa));
-        float halo = bell(delta / (.043 + aa));
-        float echo = bell((d - travel * .8 + .008 * shimmer) / (.009 + aa));
-        float core = bell(d / (.039 + aa)) * exp(-time * 6.);
-        float spill = bell(d / .15) * exp(-time * 5.);
-        float energy = (.45 * leading + .30 * halo + .28 * echo) * (1. + .27 * shimmer);
-        vec3 hot = mix(colour, vec3(.84, .96, 1.), .82);
-        vec3 glow = colour * (energy + spill * .57) + hot * (core * 1.9 + leading * .48);
-        // The brief compression band occludes a little reflected light.
-        // Additive light alone washes away on sunlit, white armour.
-        float shadow = .40 * bell((delta + .012) / (.018 + aa)) + .23 * echo + .24 * spill;
-        return vec4(glow, shadow);
+        float d = (length(offset) + arc * .077) / max(width, .001);
+        float aa = clamp(fwidth(d), .003, .14);
+        // The unstruck surface contributes exactly zero colour and opacity.
+        if (d >= 1.0 || arc > .91) return vec4(0.);
+        float mask = (1. - smoothstep(.48,1.,d)) * (1. - smoothstep(.62,.91,arc));
+        float grain = sin(dot(offset,vec3(97.,-134.,241.)) + time*11.) *
+                      sin(dot(offset,vec3(143.,203.,-86.)) - time*7.);
+        float tear = sin(dot(offset,vec3(-386.,218.,319.)) - grain * 3.);
+        float front = .06 + (1. - exp(-time * 5.2)) * .77;
+        float phase = d - front + .023 * grain + broken * (.066 * grain + .018 * tear);
+        float arcLight = bell(phase / (.019 + aa));
+        float haze = bell(phase / (.097 + aa));
+        float wake = bell((phase + .13 + grain * .032) / (.028 + aa));
+        float flash = bell(d / (.16 + aa)) * exp(-time * 10.);
+        float surface = bell(d / .59) * exp(-time * 4.);
+        vec3 cold = mix(colour, vec3(.79,.94,1.), .69);
+        vec3 light = colour * (.42 * haze + .31 * wake + (.54 + rim * .62) * surface)
+                   + cold * (1.65 * flash + .88 * arcLight);
+        float dim = .42 * bell((phase + .046) / (.056 + aa)) + .22 * wake + .18 * surface;
+        if (broken > .5) {
+          // The centre is punched out first. A short ragged edge runs off
+          // the surface, revealing the live armour under the fracture.
+          float edge = d - time * 4.55 + .061 * grain + .025 * tear;
+          float seam = bell(edge / (.047 + aa));
+          light += vec3(.89,.89,1.) * seam * (.98 + .36 * tear);
+          mask *= smoothstep(-.095,.005,edge);
+        }
+        return vec4(light * (1. + grain * .14), dim) * mask;
       }
       void main() {
         #include <logdepthbuf_fragment>
         vec3 radial = unit((vP - centre) / radii);
-        float f = clamp(1. - abs(dot(unit(vN), unit(vV))), 0., 1.);
-        float rim = f * f;
-        float shimmer = sin(17.*radial.z - 11.*radial.y + 6.*age) *
-                        sin(24.*radial.x + 13.*radial.y - 8.*age);
-        vec4 pulseLight = pulse(impact, age, radial, shimmer) * opacity;
-        if (priorOpacity > .001)
-          pulseLight += pulse(priorImpact, priorAge, radial, shimmer) * priorOpacity;
-        vec3 light = pulseLight.rgb;
+        float rim = clamp(1. - abs(dot(unit(vN),unit(vV))),0.,1.);
         #ifdef ECLIPSE_FIELD
-          vec2 cell = field((vP - centre) * (38. / extent));
-          float front = clamp(pulseLight.a * 2.4, 0., 1.);
+          // Evaluate derivatives before any non-uniform discard. These cells
+          // can only modulate the local energy that survives the contact mask.
+          vec2 cell = field((vP - centre) * (64. / extent));
+        #endif
+        vec4 result = pulse(impact,age,spread,collapse,radial,rim*rim) * opacity;
+        if (priorOpacity > .001)
+          result += pulse(priorImpact,priorAge,priorSpread,0.,radial,rim*rim) * priorOpacity;
+        if (max(max(result.r,result.g),max(result.b,result.a)) < .0001) discard;
+        float extinction = min(.6, result.a);
+        vec3 light = result.rgb;
+        #ifdef ECLIPSE_FIELD
+          float front = clamp(result.a * 2.4 + collapse * result.b * .55, 0., 1.);
           light *= 1. + .52 * cell.y;
           light += mix(colour, vec3(.78, .98, 1.), .38) * cell.x * front * .87;
-        #endif
-        // Against the stars the grazing edge reads as one enclosing field.
-        // Keep the field face thin so the plating remains legible through it.
-        float base = .058 + .27 * f + .5 * rim + .35 * rim * rim;
-        float charge = max(opacity, priorOpacity);
-        float grazing = smoothstep(.74, .99, f);
-        light += colour * base * charge * (1. + .10 * shimmer);
-        light += vec3(.25, .41, .54) * grazing * charge;
-        float extinction = min(.54, pulseLight.a);
-        if (collapse > .5) {
-          // Energy runs out from the final contact and the rim tears away.
-          float d = .5 * length(radial - unit((impact - centre) / radii));
-          float edge = d - 1.46 * age + .05 * shimmer;
-          #ifdef ECLIPSE_FIELD
-            edge += .12 * cell.y;
-            light += colour * cell.x * charge * bell(edge / .085) * 1.8;
-          #endif
-          light += vec3(.82, .91, 1.) * (.58 * bell(edge / .058) + .38 * exp(-age * 15.)) * charge;
-          float intact = smoothstep(-.17, -.025, edge);
-          light *= intact;
-          extinction *= intact;
-        }
-        #ifdef ECLIPSE_FIELD
           light *= flashScale;
           extinction *= flashScale;
         #endif
@@ -172,7 +166,15 @@ interface Shell {
 }
 
 const MAX_SHELLS = 40;
-const PULSE_SECONDS = .68;
+const PULSE_SECONDS = .41;
+const TEAR_SECONDS = .23;
+
+/** Radius of the response as a fraction of envelope length. No fleet-wide
+ * flash, even for the largest AU impact. */
+export function fieldReach(drain: number, failed: boolean): number {
+  const yieldScale = Math.log2(1 + Math.max(0, drain)) / 16;
+  return Math.min(.39, .085 + .225 * yieldScale * yieldScale + (failed ? .078 : 0));
+}
 
 /** One mesh per affected ship. A second pulse can finish travelling while the
  * next hit lights up another part of the same shell. Only hits reveal it. */
@@ -248,10 +250,13 @@ export class HullBarriers {
       u.age.value = 0;
     }
     const u = shell.mesh.material.uniforms;
-    const reuse = collapse && shell.life > 0;
+    const reuse = collapse && damage === 0 && shell.life > 0;
     // Hold the first front until it has actually travelled. A volley of hits
     // within one tick should not erase the wave started by the previous tick.
-    if (shell.life > 0 && u.age.value > .055) {
+    if (collapse) {
+      u.priorOpacity.value = 0;
+    } else if (shell.life > 0 && u.age.value > .055 && !u.collapse.value) {
+      u.priorSpread.value = u.spread.value;
       u.priorImpact.value.copy(u.impact.value);
       u.priorAge.value = u.age.value;
       u.priorOpacity.value = u.opacity.value;
@@ -260,7 +265,8 @@ export class HullBarriers {
     if (reuse) contact.copy(u.impact.value).applyMatrix4(source.matrixWorld);
     else u.impact.value.copy(contact).applyMatrix4(this.inverse);
     shell.source = source;
-    shell.duration = collapse ? .8 : PULSE_SECONDS;
+    u.spread.value = fieldReach(damage, collapse);
+    shell.duration = collapse ? TEAR_SECONDS : PULSE_SECONDS;
     shell.life = shell.duration;
     shell.strength = collapse ? .98 : Math.min(.98, .56 + Math.sqrt(damage) / 68);
     u.collapse.value = collapse ? 1 : 0;
@@ -269,6 +275,17 @@ export class HullBarriers {
     shell.mesh.matrix.copy(source.matrixWorld);
     shell.mesh.matrixWorldNeedsUpdate = true;
     return contact;
+  }
+
+  /** A direct hull strike must not relight a field or extend its lifetime.
+   * Let the final outward fracture finish. Extinguish any stale normal pulse. */
+  exposed(id: string): void {
+    const shell = this.active.get(id);
+    if (!shell || shell.mesh.material.uniforms.collapse.value > .5) return;
+    shell.mesh.visible = false;
+    this.group.remove(shell.mesh);
+    this.pool.push(shell.mesh);
+    this.active.delete(id);
   }
 
   update(dt: number, eye?: THREE.Vector3, flashScale = 1): void {
@@ -292,12 +309,12 @@ export class HullBarriers {
         u.priorAge.value += elapsed;
         u.priorOpacity.value = shell.priorStrength * (1 - THREE.MathUtils.smoothstep(u.priorAge.value, .055, PULSE_SECONDS));
       }
-      if (this.eclipse && eye && u.age.value < .5) {
+      if (this.eclipse && eye) {
         // Angular size and residual energy. A small bias for retaining a
         // light stops adjacent, equally large contacts swapping each frame.
-        const size = u.extent.value * shell.mesh.matrix.getMaxScaleOnAxis();
+        const reach = u.spread.value * u.extent.value * shell.mesh.matrix.getMaxScaleOnAxis();
         this.spot.copy(u.impact.value).applyMatrix4(shell.mesh.matrix);
-        const score = size * u.opacity.value * Math.exp(-7 * u.age.value) *
+        const score = reach * u.opacity.value * Math.exp(-7 * u.age.value) *
           (this.previous.has(shell) ? 1.18 : 1) / Math.max(.01, this.spot.distanceTo(eye));
         if (score > best) { second = first; next = best; first = shell; best = score; }
         else if (score > next) { second = shell; next = score; }
@@ -313,11 +330,11 @@ export class HullBarriers {
     if (!shell) { light.intensity = 0; return; }
     this.previous.add(shell);
     const u = shell.mesh.material.uniforms;
-    const size = u.extent.value * shell.mesh.matrix.getMaxScaleOnAxis();
+    const reach = u.spread.value * u.extent.value * shell.mesh.matrix.getMaxScaleOnAxis();
     light.position.copy(u.impact.value).applyMatrix4(shell.mesh.matrix);
     light.color.copy(u.colour.value);
-    light.distance = size * .34;
-    light.intensity = .041 * size ** 1.5 * u.opacity.value * Math.exp(-7 * u.age.value) * flashScale;
+    light.distance = reach;
+    light.intensity = .22 * reach ** 1.5 * u.opacity.value * Math.exp(-7 * u.age.value) * flashScale;
   }
 
   clear(): void {

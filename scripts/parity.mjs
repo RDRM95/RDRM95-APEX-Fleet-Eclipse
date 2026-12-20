@@ -17,14 +17,14 @@ const entries = manifest.trimEnd().split('\n')
 // Both further edits and a silent reversion to the baseline must fail.
 const revised = new Map([
   ['src/simulation/ai.ts', 'e7197415e80f0b84f2ea900ac4f95aca3804e69eeb7f17fb1a803238c3c5e804'],
-  ['src/simulation/battle.ts', '0daeb5ae235bd68536b9db098d00c476c0e41b768c55de081db99472abcc2cdb'],
+  ['src/simulation/battle.ts', 'ac8addcfef471ae5646a075773a97c9bb526840156f4d65688b35b2883d09d70'],
   ['src/simulation/fireControl.ts', '9cb612c9b482db59b55fa2e5dda31a70347a79f463c7df53ddf19f2c75f5699f'],
   ['src/simulation/projectileBroadphase.ts', 'd712f782befbd74b644f53f65e9d8c70de9e633c1d9afc804f3484fcecb3136d'],
   ['src/simulation/remoteBattle.ts', 'ce7f0571ce76776dc576f421b0d56b6ce2acbe946212e4c81a8eb88f77cfda32'],
   ['src/simulation/separation.ts', '2c5a27a82a0c899c11863e85dc294cf9c3152b72782a31bd77f633ccfe728555'],
   ['src/simulation/simWorker.ts', '14c47c2b999303ce2edc9a4cf4de243a076fefe081330852b2af287e04fc55ea'],
   ['src/simulation/simWorkerCore.ts', '1d136394aa255a7e00d4953dc5d9b2b7f4566315278cde6cb1ced248e5508562'],
-  ['src/simulation/snapshot.ts', 'd63d5835d031045bc1500482b475d8d92724f9e71fa7bf562599d2cad6ef5945'],
+  ['src/simulation/snapshot.ts', '6ef45722f6e594132d7ac9079b3ef55d9442ece33c91b89ed602591dd4c4737a'],
   ['src/simulation/weaponTargetField.ts', '01306aa3fdd5d2abf58aa59ed439a1b64f990ace103a07af6e173adfe4212463'],
 ])
 // Changes to the crossover catalogue, roster, mission registration and callsigns.
@@ -41,6 +41,8 @@ const convergence = new Map([
 ])
 // Atlas also changes geometry, fleet rendering, deployment, seed controls and tests.
 const atlas = new Map([
+  // Preserve both the 400-second attrition verdict and the later end by elimination.
+  ['tests/nuclear-battery.test.ts', 'cb3c161e3f8291554fedf84938ca8c867af60d14a33def817a58fb146653f314'],
   ['tests/visual-weight.test.ts', '7ff181d97e9694c482fe9df25d37d63d3514add56b4d5835ef9eea0444ab74f7'],
   ['tests/snapshot-mirror.test.ts', 'd7661aa62776a337e16c06a6ec4dfbe87ea1c7cd1dc7095e13cffe836eeb8389'],
   ['tests/ship-reference.test.ts', '6b16d011c91cc0de08ae6cddfd675a79484cbb6038f744acb485732d62e26ce5'],
@@ -56,7 +58,7 @@ const atlas = new Map([
   ['src/timelines/rules.ts', 'bcd73bf2fc12d9c56211ddde8ba2ffb859b7c6a85bdf66cf4f2b1433eecd0974'],
   ['src/simulation/quickBattle.ts', 'b69845436d80994cce3d707ea89734f39a3b5b6d838b6fcf03de510d87cb2519'],
   ['src/simulation/impactGeometry.ts', 'd64ab093e75b1a4a35b1bbf1b3da69b69839df130f682f4415efa8d84f9556fc'],
-  ['src/simulation/damage.ts', '5e899536c529584109514174abcff65482163dce3731b069cb8c4adffdabab57'],
+  ['src/simulation/damage.ts', 'b30ccf8673413b5d815eb1950bba563f1512cf47cc62664eb6854bc015e0d8e4'],
   ['src/simulation/battleLike.ts', '96a5a0a304218aa6ff93e2e6b12926d7bad178b083ee665f15bfb18f345c5565'],
   ['src/references/shipQA.ts', 'a1fa73e05233995d73ae52eb8509604497a0a4bc83fa3a69fa145602d44c8950'],
   ['src/references/ShipReferenceRegistry.ts', '69d19de1994de6f273aef2e30c8a00dcb661109fc4e0a3e02ce7788518d662a2'],
@@ -84,7 +86,7 @@ const atlas = new Map([
   ['src/rendering/ships/turian.ts', '2132a82146faf515bc4454286ea53e07d851188a25b59a1463b1df8964323dde'],
   ['src/simulation/constants.ts', '9f136eb682029bdc72af436ce412ce6a0b3c53e0062c32cfa1204a29dbf9b957'],
   ['src/simulation/formations.ts', '2fce810d808cbaabef728271f18725d0bd8e52e5445c0be1a47667db82c38aa2'],
-  ['src/simulation/types.ts', '0cce4265b4ecc6414dade58829d3bd51fe66ef3b3de7253ec4057baf394dea88'],
+  ['src/simulation/types.ts', '25ea7b8f2de51a59265c6e5b6b62c894f0d47590a74ea8ffc867250a48e91123'],
   ['tests/alliance-hulls.test.ts', 'd2b7f83f47074b72714ef0a9b9632a008d208ff93706f77a13b0f76fd05a6a07'],
   ['tests/apex-dual-omaha.test.ts', '6c0c9e1f98a5d51ec4b5b865ae20376eb3cdaeb91f8e2861988866a5c758a243'],
   ['tests/breakup.test.ts', '5f6894a3dd7ccf7d52c8341d3f4ab1a83b58e7c0cdfd0e5e410ef4c2d0d96783'],

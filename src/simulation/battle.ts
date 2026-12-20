@@ -1044,14 +1044,19 @@ export class BattleSimulation implements AiContext {
     return inWeaponArc(ship, w, target);
   }
 
-  private readonly beamDamage = (ship: ShipState, target: ShipState, w: WeaponState, dmg: number): void => {
+  private readonly beamDamage = (ship: ShipState, target: ShipState, w: WeaponState, dmg: number,
+                                 pos = w.beamEnd, from = w.beamStart) => {
     const impact = hardcoreReaperBeamDamage(this.rules, ship, target, w.def, dmg);
     const out = applyDamage(target, impact, w.def, this.rng, this.time);
     this.struck(target);
     ship.stats.damageDealt += out.hullDamage + out.barrierDamage;
-    if (out.barriersCollapsed) this.emit({ t: this.time, type: 'barriers_down', shipId: target.id });
+    // A stream can end before the next displayed frame. Keep only its
+    // rupture contact, independently of the pooled live stream geometry.
+    if (out.barriersCollapsed) this.emit({ t: this.time, type: 'barriers_down', shipId: target.id,
+      pos: pos && clone(pos), from: from && clone(from), damage: out.barrierDamage });
     if (out.subsystem) this.emit({ t: this.time, type: 'subsystem_disabled', shipId: target.id, subsystem: out.subsystem.name, level: out.subsystem.level });
     if (out.destroyed) this.destroyShip(target, ship);
+    return out;
   };
 
   private updateWeapons(ship: ShipState, fleet: FleetState, dt: number): void {
@@ -1412,14 +1417,18 @@ export class BattleSimulation implements AiContext {
       damageType: weapon.damageType,
       barrierDamage: out.barrierDamage,
       hullDamage: out.hullDamage,
+      barriersAfter: target.barriers,
+      barriersCollapsed: out.barriersCollapsed,
+      ...(out.payloadDamage === undefined ? {} : { payloadDamage: out.payloadDamage }),
+      ...(out.internalDetonated ? { internalDamage: out.internalWarheadDamage ?? 0 } : {}),
       pos,
       glancing,
       weaponId: weapon.id,
       ...(through === undefined ? {} : { through }),
     });
     if (out.internalDetonated) this.emit({ t: this.time, type: 'hades_detonation', shipId: shooter.id, targetId: target.id, weaponId: weapon.id,
-      internalDamage: out.internalWarheadDamage ?? 0, payloadDamage: damage * (weapon.internalWarheadFraction ?? 0), pos: clone(target.pos), entry: clone(pos) });
-    if (out.barriersCollapsed) this.emit({ t: this.time, type: 'barriers_down', shipId: target.id });
+      internalDamage: out.internalWarheadDamage ?? 0, payloadDamage: out.payloadDamage ?? 0, pos: clone(target.pos), entry: clone(pos) });
+    if (out.barriersCollapsed) this.emit({ t: this.time, type: 'barriers_down', shipId: target.id, located: true });
     if (out.subsystem) this.emit({ t: this.time, type: 'subsystem_disabled', shipId: target.id, subsystem: out.subsystem.name, level: out.subsystem.level });
     if (out.destroyed) this.destroyShip(target, shooter);
     if (weapon.blast && weapon.damage > 0) this.detonate(shooter, target, weapon, damage / weapon.damage, pos);
@@ -1452,7 +1461,10 @@ export class BattleSimulation implements AiContext {
       ship.armour = Math.max(0, ship.armour * (1 - blast.armourShred * reach));
       const out = applyDamage(ship, blast.damage * reach, weapon, this.rng, this.time);
       shooter.stats.damageDealt += out.hullDamage + out.barrierDamage;
-      if (out.barriersCollapsed) this.emit({ t: this.time, type: 'barriers_down', shipId: ship.id });
+      if (out.barriersCollapsed) {
+        const surface = addScaled(ship.pos, normalize(sub(pos, ship.pos)), ship.radiusKm);
+        this.emit({ t: this.time, type: 'barriers_down', shipId: ship.id, pos: surface, from: clone(pos), damage: out.barrierDamage });
+      }
       if (out.destroyed) { destroyed++; this.destroyShip(ship, shooter); }
     }
     this.emit({ t: this.time, type: 'blast', shipId: shooter.id, weaponId: weapon.id, pos: clone(pos), radius: blast.radius, caught: caught.length, destroyed });

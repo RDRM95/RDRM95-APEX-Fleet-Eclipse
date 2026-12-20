@@ -137,3 +137,56 @@ describe('molten stream sound', () => {
     expect(stop).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('field rupture and internal impacts', () => {
+  type Hit = Parameters<BattleAcoustics['projectile']>[0];
+  const hit: Hit = {
+    type: 'projectile_impact', t: 0, pos: v3(2, 0, 0), shipId: 'a', targetId: 'b',
+    damageType: 'kinetic', damage: 2000, barrierDamage: 2000, hullDamage: 0, barriersAfter: 20,
+  };
+
+  it('never sounds a reserved HADES charge that failed to enter', () => {
+    const { mix, play } = rig();
+    mix.projectile({ ...hit, payloadDamage: 5000 }, false);
+    mix.flush();
+    expect(play.mock.calls).toEqual([['impact_barrier', 2, 1, 0.8]]);
+  });
+
+  it('replaces a generic impact with a single rupture and a confirmed entry at the contact', () => {
+    const { mix, play } = rig();
+    const split = { ...hit, barriersCollapsed: true, barriersAfter: 0, hullDamage: 3200, internalDamage: 3000 };
+    mix.projectile({ ...hit, barrierDamage: 0, hullDamage: 900 }, false);
+    for (let i = 0; i < 1000; i++) mix.projectile(split, false);
+    mix.flush();
+    mix.projectile({ ...hit, barrierDamage: 0, hullDamage: 4000, barriersAfter: 0 }, false);
+    mix.flush();
+    mix.projectile({ ...hit, barrierDamage: 0, hullDamage: 600, barriersAfter: 0 }, false);
+    mix.flush();
+    expect(play.mock.calls).toEqual([
+      ['field_rupture', 2, 1, 0.8],
+      ['hades_entry', 2, 1, 0.8],
+      ['hull_rupture', 2, 1, 0.8],
+      ['impact_hull', 2, 1, 0.8],
+    ]);
+  });
+
+  it('sounds a light collapse without inventing any hull contact', () => {
+    const { mix, play } = rig();
+    mix.projectile({ ...hit, damage: 72, barrierDamage: 72, barriersCollapsed: true, barriersAfter: 0 }, false);
+    mix.flush();
+    expect(play.mock.calls).toEqual([['barrier_down', 2, 0.2, 0.8]]);
+  });
+
+  it('keeps an occupied hull audible and avoids doubling the dedicated Klendagon strike', () => {
+    const { mix, play } = rig();
+    const direct = { ...hit, weaponId: 'klendagon_rift', barrierDamage: 0, hullDamage: 20000, barriersAfter: 0 };
+    mix.projectile(direct, false);
+    mix.flush();
+    expect(play).not.toHaveBeenCalled();
+    mix.projectile({ ...direct, barrierDamage: 18, barriersCollapsed: true }, true);
+    mix.flush();
+    mix.overload(v3(-1, 0, 0), 1, false, 2400);
+    mix.flush();
+    expect(play.mock.calls.map(([kind]) => kind)).toEqual(['deck_collapse', 'deck_strike', 'field_rupture']);
+  });
+});

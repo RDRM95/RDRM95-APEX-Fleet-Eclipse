@@ -30,6 +30,9 @@ export type SoundId =
   | 'nuclear_external'
   | 'thanix'
   | 'reaper_beam'
+  | 'field_rupture'
+  | 'hades_entry'
+  | 'hull_rupture'
   | 'impact_barrier'
   | 'impact_hull'
   | 'deck_field'
@@ -68,6 +71,7 @@ export interface AudioSettings {
 
 /** Sounds made outside the listener's own ship: silent with `vacuum` on. */
 const OUTSIDE: ReadonlySet<SoundId> = new Set<SoundId>(['oculus_pulse', 'ma_small', 'ma_large', 'hades_internal', 'nuclear_internal', 'nuclear_external', 'thanix', 'reaper_beam',
+  'field_rupture', 'hades_entry', 'hull_rupture',
   'impact_barrier', 'impact_hull', 'explosion_small', 'explosion_large', 'reaper_death', 'reaper_death_small', 'gardian', 'torpedo', 'rail_fire', 'barrier_down', 'fighter_launch', 'fighter_pass',
   'klendagon_charge', 'klendagon_release', 'klendagon_contact']);
 
@@ -75,6 +79,7 @@ const OUTSIDE: ReadonlySet<SoundId> = new Set<SoundId>(['oculus_pulse', 'ma_smal
 // Longer voices need time to decay before another can start.
 const MIN_INTERVAL: Partial<Record<SoundId, number>> = {
   klendagon_charge: 0.18, klendagon_release: 0.65, klendagon_contact: 0.58,
+  field_rupture: 0.24, hades_entry: 0.145, hull_rupture: 0.205,
   impact_hull: 0.088, impact_barrier: 0.092, barrier_down: 0.31,
   deck_strike: 0.14, deck_field: 0.14, deck_collapse: 0.43, fighter_pass: 0.52,
   explosion_large: 0.26, explosion_small: 0.105, reaper_death: 1.3, reaper_death_small: 0.68,
@@ -82,6 +87,7 @@ const MIN_INTERVAL: Partial<Record<SoundId, number>> = {
 };
 const FOREGROUND: ReadonlySet<SoundId> = new Set<SoundId>([
   'klendagon_charge', 'klendagon_release', 'klendagon_contact',
+  'field_rupture', 'hades_entry', 'hull_rupture',
   'impact_hull', 'impact_barrier', 'barrier_down', 'explosion_large', 'reaper_death', 'reaper_death_small', 'fighter_pass',
 ]);
 
@@ -92,6 +98,8 @@ const FOREGROUND: ReadonlySet<SoundId> = new Set<SoundId>([
  */
 export function spaceOf(id: SoundId): number {
   if (id.startsWith('ui') || id === 'alert' || id === 'target_lock' || id === 'battery_ready' || id === 'gunner_glance' || id === 'gunner_warning' || id === 'console_blip') return 0;
+  if (id === 'field_rupture' || id === 'hull_rupture') return 0.41;
+  if (id === 'hades_entry') return 0.24;
   if (id.startsWith('deck_')) return 0.09;
   if (id.startsWith('klendagon_')) return id === 'klendagon_charge' ? 0.26 : 0.5;
   if (id.startsWith('nuclear_') || id === 'explosion_large' || id === 'reaper_death' || id === 'rail_fire') return 0.5;
@@ -559,6 +567,29 @@ export class AudioEngine {
         }
         break;
       }
+      case 'field_rupture':
+        // The familiar paired overtones tear apart abruptly, then the pressure drops.
+        this.sweep(bus, 1210 * j, 176, 0.015, 0.165, 0.103 * att, 'triangle');
+        this.sweep(bus, 1810 * j, 2820, 0.024, 0.10, 0.043 * att);
+        this.noise(0.19, 'bandpass', 3560 * j, 3, 0.19 * att, bus, 0.013);
+        this.sweep(bus, 126 * j, 32, 0.026, 0.43, 0.36 * att, 'sine', 0.028);
+        break;
+      case 'hades_entry':
+        // A short metallic shear in the gap before the separate internal thud.
+        this.noise(0.105, 'bandpass', 1430 * j, 3, 0.28 * att, bus);
+        this.sweep(bus, 602 * j, 127, 0.014, 0.105, 0.098 * att, 'triangle');
+        this.sweep(bus, 142 * j, 49, 0.022, 0.103, 0.19 * att, 'sine', 0.013);
+        this.noise(0.055, 'bandpass', 810 * j, 5, 0.17 * att, bus, 0.061);
+        break;
+      case 'hull_rupture':
+        // Two failing layers of plating over a slower, low-frequency frame flex.
+        this.noise(0.063, 'highpass', 2960 * j, 1, 0.15 * att, bus);
+        this.tone('triangle', 179 * j, 46, 0.33, 0.24 * att, bus);
+        this.noise(0.52, 'lowpass', 520 * j, 1, 0.55 * att, bus, 0.021);
+        this.sweep(bus, 91 * j, 30, 0.05, 0.77, 0.27 * att, 'sine', 0.039);
+        this.noise(0.16, 'bandpass', 1750 * j, 3, 0.22 * att, bus, 0.086);
+        this.sweep(bus, 358 * j, 173, 0.09, 0.54, 0.064 * att, 'triangle', 0.093);
+        break;
       case 'impact_barrier':
         // A low pressure impulse and a glassy pair that spreads across the
         // field, cresting just behind the point of contact.

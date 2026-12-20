@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { HullBarriers } from '@/rendering/barriers';
+import { fieldReach, HullBarriers } from '@/rendering/barriers';
 import { SparkBatch } from '@/rendering/effectBatches';
 import { configureEclipse } from '@/rendering/eclipse';
 import { MoltenStreams } from '@/rendering/moltenStream';
@@ -24,6 +24,8 @@ describe('Eclipse battle effects', () => {
     expect(barriers.activeCount).toBe(3);
     expect(lights[0].position).toEqual(hits[1].contact);
     expect(lights[1].position).toEqual(hits[2].contact);
+    const patch = barriers.group.children[1] as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+    expect(lights[0].distance).toBeCloseTo(fieldReach(500, false) * patch.material.uniforms.extent.value, 6);
     const intensity = lights[0].intensity;
     expect(intensity).toBeGreaterThan(0);
     const { ship, contact } = hits[1];
@@ -33,7 +35,11 @@ describe('Eclipse battle effects', () => {
     barriers.update(0, eye, .3);
     expect(lights[0].position.distanceTo(ship.localToWorld(surface))).toBeLessThan(1e-5);
     expect(lights[0].intensity).toBeCloseTo(intensity * .3, 6);
-    barriers.update(.53, eye);
+    barriers.exposed('10');
+    barriers.update(0, eye);
+    expect(lights[0].position).toEqual(hits[2].contact);
+    barriers.update(.38, eye);
+    expect(barriers.activeCount).toBe(0);
     expect(lights.every(light => light.intensity === 0)).toBe(true);
     expect(lights).toHaveLength(2);
     barriers.dispose();
