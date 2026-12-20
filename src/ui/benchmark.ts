@@ -1,3 +1,5 @@
+import type { GpuCoverage } from './gpuTimer';
+
 /**
  * The in-game benchmark: a fixed battle, measured on the machine it runs on.
  *
@@ -15,10 +17,19 @@ export interface FrameSample {
   overlay: number;
   hud: number;
   drawCalls: number;
+  /** Elapsed WebGL query for this render. Absent for unmeasured frames. */
+  gpuMs?: number;
+  tick?: number;
+  camera?: string;
+  triangles?: number;
 }
 
 export interface BenchmarkContext {
   scene: string;
+  build?: { version: string; source: string; capturedUTC: string };
+  scenario?: { benchmark: BenchmarkScene; seed: number; rules: string; environment: string };
+  gpuCoverage?: GpuCoverage;
+  renderSettings?: { eclipse: boolean; shadows: boolean; lod: boolean; engineGlow: boolean; reducedFlash: boolean };
   ships: number;
   seconds: number;
   /** Advancement actually shown by the client over this wall-clock interval. */
@@ -39,6 +50,8 @@ export interface BenchmarkReport extends BenchmarkContext {
   frames: number;
   fps: { average: number; onePercentLow: number; pointOnePercentLow: number };
   frameMs: { median: number; p95: number; p99: number; worst: number };
+  /** Missing if the browser supplied no valid hardware intervals. */
+  gpuMs?: { samples: number; median: number; p95: number; p99: number; worst: number };
   /** Mean main-thread milliseconds a frame, by part, and their sum. */
   workMs: { sim: number; update: number; render: number; overlay: number; hud: number; total: number };
   /** Share of frames in which the main thread's own work took longer than the median frame: these are hitches. */
@@ -64,10 +77,12 @@ function lowFps(sortedDescending: readonly number[], share: number): number {
   return worst > 0 ? 1000 / worst : 0;
 }
 
-export const isSoftwareRenderer = (renderer: string): boolean => /swiftshader|llvmpipe|software|basic render/i.test(renderer);
+export const isSoftwareRenderer = (renderer: string): boolean => /swiftshader|llvmpipe|softpipe|software|basic render|\bwarp\b/i.test(renderer);
 
 export function summariseBenchmark(samples: readonly FrameSample[], context: BenchmarkContext): BenchmarkReport {
   const frameTimes = samples.map((s) => s.frame);
+  const gpu = isSoftwareRenderer(context.renderer) ? [] :
+    samples.map(s => s.gpuMs).filter((n): n is number => n !== undefined && n > 0 && Number.isFinite(n)).sort((a, b) => a - b);
   const ascending = [...frameTimes].sort((a, b) => a - b);
   const descending = [...ascending].reverse();
   const part = (key: 'sim' | 'update' | 'render' | 'overlay' | 'hud'): number => mean(samples.map((s) => s[key]));
@@ -84,6 +99,10 @@ export function summariseBenchmark(samples: readonly FrameSample[], context: Ben
       pointOnePercentLow: round(lowFps(descending, 0.001)),
     },
     frameMs: { median: round(median, 2), p95: round(quantile(ascending, 0.95), 2), p99: round(quantile(ascending, 0.99), 2), worst: round(descending[0] ?? 0, 2) },
+    gpuMs: gpu.length ? {
+      samples: gpu.length, median: round(quantile(gpu, 0.5), 3), p95: round(quantile(gpu, 0.95), 3),
+      p99: round(quantile(gpu, 0.99), 3), worst: round(gpu[gpu.length - 1], 3),
+    } : undefined,
     workMs: {
       sim: round(work.sim, 2), update: round(work.update, 2), render: round(work.render, 2), overlay: round(work.overlay, 2), hud: round(work.hud, 2),
       total: round(work.sim + work.update + work.render + work.overlay + work.hud, 2),
@@ -97,17 +116,30 @@ export function summariseBenchmark(samples: readonly FrameSample[], context: Ben
 /** The report as plain text, to be read on screen and pasted elsewhere. */
 export function formatBenchmark(r: BenchmarkReport): string {
   const lines = [
-    `REAPER WAR BENCHMARK — ${r.scene}`,
+    `APEX FLEET · ECLIPSE — ${r.scene}`,
+    ...(r.build ? [`${r.build.version} · ${r.build.source} · ${r.build.capturedUTC}`] : []),
     `${r.ships} ships, ${round(r.seconds, 3)} s measured, ${r.frames} frames`,
     ...(r.simulation ? [
-      'Strict Lore · Deep Space 3D · 24 km · seed 42 · 2,048 per side',
+      r.scenario && r.scenario.benchmark !== 'armada'
+        ? `${r.scenario.rules} · ${r.scenario.environment} · seed ${r.scenario.seed}`
+        : 'Strict Lore · Deep Space 3D · 24 km · seed 42 · 2,048 per side',
       `Simulation at 1× requested · ${r.simulation.ticks} ticks · ${round(r.simulation.seconds, 3)} simulated seconds · ${round(r.simulation.pace, 4)}× real time`,
     ] : []),
     `Renderer: ${r.renderer}${r.software ? '  (SOFTWARE RENDERER: these are not GPU figures)' : ''}`,
     `Drawing ${r.width} x ${r.height} (pixel ratio ${round(r.pixelRatio, 2)}), quality ${r.quality}, bloom ${r.bloom}, simulation on ${r.simulationThread}`,
+    ...(r.renderSettings ? [
+      `Eclipse effects ${r.renderSettings.eclipse ? 'on' : 'off'} · shadow maps ${r.renderSettings.shadows ? 'on' : 'off'} · LOD ${r.renderSettings.lod ? 'on' : 'off'}`,
+    ] : []),
     '',
     `Frames a second: average ${r.fps.average}, 1% low ${r.fps.onePercentLow}, 0.1% low ${r.fps.pointOnePercentLow}`,
     `Frame time, ms: median ${r.frameMs.median}, 95th ${r.frameMs.p95}, 99th ${r.frameMs.p99}, worst ${r.frameMs.worst}`,
+    '',
+    r.gpuMs
+      ? `GPU render, ms · ${r.gpuMs.samples}/${r.frames} frames · median ${r.gpuMs.median}, p95 ${r.gpuMs.p95}, p99 ${r.gpuMs.p99}, worst ${r.gpuMs.worst}`
+      : `GPU render time unavailable · ${r.software ? 'software renderer' : r.gpuCoverage?.status === 'supported' ? 'no valid samples' : r.gpuCoverage?.status ?? 'no timer'}`,
+    ...(r.gpuCoverage?.status === 'supported' ? [
+      `WebGL scene and effects only · ${r.gpuCoverage.disjoint} discarded after clock changes · ${r.gpuCoverage.pending} pending at finish`,
+    ] : []),
     '',
     `Main-thread work a frame, ms: ${r.workMs.total} in all`,
     `  simulation ${r.workMs.sim}, scene update ${r.workMs.update}, draw submission ${r.workMs.render}, tactical overlay ${r.workMs.overlay}, interface ${r.workMs.hud}`,
@@ -165,10 +197,29 @@ export class BenchmarkRun {
     return done ? 'report' : 'wait';
   }
 
+  /** Preserve the historical rounded summary API, but capture the exact duration and pace in new reports. */
   timing(now: number, sim: BattleClock): Pick<BenchmarkContext, 'seconds' | 'simulation'> {
+    const timing = this.measuredTime(now, sim);
+    return this.scene === 'armada' ? timing : { seconds: Math.round(timing.seconds) };
+  }
+
+  measuredTime(now: number, sim: BattleClock) {
     const seconds = (now - this.startedAt) / 1000;
-    if (this.scene !== 'armada') return { seconds: Math.round(seconds) };
     const simulated = sim.time - this.startTime;
     return { seconds, simulation: { ticks: sim.tick - this.startTick, seconds: simulated, pace: seconds > 0 ? simulated / seconds : 0 } };
   }
+}
+
+/** Store raw intervals for hitch analysis without copying a trace into the live UI or the clipboard. */
+export function benchmarkJson(report: BenchmarkReport, trace: readonly FrameSample[]): string {
+  return JSON.stringify({
+    format: 'apex-eclipse-benchmark-v1',
+    report,
+    units: {
+      frame: 'ms since preceding animation frame', sim: 'ms on main thread including worker snapshot handling',
+      update: 'ms', render: 'ms of CPU draw submission', overlay: 'ms', hud: 'ms',
+      gpuMs: 'WebGL elapsed query in ms, omitted when unavailable',
+    },
+    trace,
+  });
 }

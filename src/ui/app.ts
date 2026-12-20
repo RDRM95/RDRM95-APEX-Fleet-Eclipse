@@ -1,4 +1,4 @@
-import { configureEclipse } from '@/rendering/eclipse';
+import { configureEclipse, eclipseEnabled } from '@/rendering/eclipse';
 import { isReaperStream } from '@/data/weapons';
 import { CONVERGENCE } from '@/scenarios/convergence';
 import { isFixedDefence } from '@/simulation/defence';
@@ -28,7 +28,8 @@ import { buildScenario } from '@/scenarios';
 import { assignAreaTargets, isArea, meanLevel, rectBetween, type ScreenRect } from './areaOrders';
 import { clear, el } from './dom';
 import { armadaBenchmarkConfig } from './screens/fleetSize';
-import { ARMADA_MEASURE_SECONDS, BENCHMARK_SCENES, BenchmarkRun, formatBenchmark, summariseBenchmark, type BenchmarkReport, type BenchmarkScene, type FrameSample } from './benchmark';
+import { GpuTimer } from './gpuTimer';
+import { ARMADA_MEASURE_SECONDS, BENCHMARK_SCENES, BenchmarkRun, benchmarkJson, formatBenchmark, isSoftwareRenderer, summariseBenchmark, type BenchmarkReport, type BenchmarkScene, type FrameSample } from './benchmark';
 import { applyUiScale, normaliseUiScale } from './tvDisplay';
 import { helmDue, helmSent, steerHelm, takeHelm, type Helm } from './helm';
 import { TacticalOverlay, type OrderMark } from './overlay';
@@ -150,6 +151,8 @@ export class BattleController {
   private pendingEvents: BattleEvent[] = [];
   /** Set while this battle is a benchmark run (see benchmark.ts). */
   benchmark?: BenchmarkRun;
+  private benchmarkGpu?: GpuTimer;
+  private benchmarkRenderer = '';
   readonly isReplay: boolean;
   /** Set when this battle resolves a campaign engagement. */
   campaignLink?: CampaignBattleLink;
@@ -923,6 +926,9 @@ export class BattleController {
     this.hoverAt = undefined;
     // A benchmark run times the parts of the frame. Six clock reads a frame; nothing when no benchmark is running.
     const probe = this.benchmark;
+    const timer = probe?.phase === 'measure' ? this.benchmarkGpu : undefined;
+    // Batch asynchronous reads outside the timed CPU sections.
+    if (probe && timer && probe.samples.length % 4 === 0) timer.poll(probe.samples);
     if (probe?.scene === 'armada') {
       // Only the benchmark controls time during a timed Armada run.
       this.paused = probe.phase !== 'measure';
@@ -977,7 +983,11 @@ export class BattleController {
       this.acoustics.flyby(this.sim.ships, this.sim.time, attached ? this.view.followId : undefined);
     }
     if (probe) updateMs = lap();
-    this.view.render();
+    const camera = this.view.rig.mode;
+    if (probe && timer) {
+      timer.begin(probe.samples.length);
+      try { this.view.render(); } finally { timer.end(); }
+    } else this.view.render();
     if (probe) renderMs = lap();
     if (this.view.rig.mode === 'cockpit') this.cockpitOverlay.root.dataset.interior = this.view.interiorActive ? 'modelled' : 'flat';
     if (this.view.rig.mode === 'cockpit') this.cockpitOverlay.clearOf(this.hudLevel === 'full' ? this.hud.root.style.getPropertyValue('--hud-notice-top') : '');
@@ -1028,7 +1038,10 @@ export class BattleController {
       }
       this.hud.refresh();
     }
-    if (probe) this.benchmarkFrame(probe, now, { frame: frameMs, sim: simMs, update: updateMs, render: renderMs, overlay: overlayMs, hud: lap(), drawCalls: this.view.drawCalls });
+    if (probe) this.benchmarkFrame(probe, now, {
+      frame: frameMs, sim: simMs, update: updateMs, render: renderMs, overlay: overlayMs, hud: lap(),
+      drawCalls: this.view.drawCalls, triangles: this.view.triangles, camera, tick: this.sim.tick,
+    });
     if (this.disposed) return;
     if (this.ended && this.sim.result) {
       this.ended = false;
@@ -1364,6 +1377,10 @@ export class BattleController {
     const armada = scene === 'armada';
     const run = new BenchmarkRun(scene, armada && !!this.worker);
     this.benchmark = run;
+    this.benchmarkGpu?.dispose();
+    const gl = this.view.renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
+    this.benchmarkRenderer = String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+    this.benchmarkGpu = new GpuTimer(gl, isSoftwareRenderer(this.benchmarkRenderer));
     if (armada) this.worker?.addEventListener('message', () => { run.workerPending = false; }, { once: true });
     this.paused = armada;
     this.setSpeed(armada ? SPEEDS.indexOf(1) : SPEEDS.length - 1);
@@ -1384,26 +1401,44 @@ export class BattleController {
     if (step !== 'report') return;
     this.benchmark = undefined;
     this.paused = true;
-    const renderer = this.view.renderer, gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
-    const bloom = this.app.prefs.graphics.bloom;
+    const renderer = this.view.renderer;
+    this.benchmarkGpu?.poll(run.samples);
+    const gpuCoverage = this.benchmarkGpu?.finish();
+    this.benchmarkGpu = undefined;
+    const graphics = this.app.prefs.graphics;
+    const { bloom } = graphics;
+    const gl = renderer.getContext();
     this.app.showBenchmarkReport(summariseBenchmark(run.samples, {
       scene: BENCHMARK_SCENES[run.scene].label,
       ships: run.ships,
-      ...run.timing(now, this.sim),
-      quality: this.app.prefs.graphics.quality,
+      ...run.measuredTime(now, this.sim),
+      build: {
+        version: __APP_VERSION__,
+        source: document.querySelector<HTMLMetaElement>('meta[name="eclipse-source"]')?.content || 'unversioned',
+        capturedUTC: new Date().toISOString(),
+      },
+      scenario: { benchmark: run.scene, seed: this.config.seed, rules: this.config.rules.id, environment: this.config.environment },
+      gpuCoverage,
+      renderSettings: {
+        eclipse: eclipseEnabled(), shadows: renderer.shadowMap.enabled, lod: graphics.lod !== false,
+        engineGlow: graphics.showEngineGlow, reducedFlash: !!graphics.reducedFlash,
+      },
+      quality: graphics.quality,
       bloom: bloom === undefined ? 'auto' : bloom ? 'on' : 'off',
       simulationThread: this.remote ? 'its own thread' : 'the main thread',
-      width: renderer.domElement.width,
-      height: renderer.domElement.height,
+      width: gl.drawingBufferWidth,
+      height: gl.drawingBufferHeight,
       pixelRatio: renderer.getPixelRatio(),
-      renderer: String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)),
+      renderer: this.benchmarkRenderer,
       triangles: this.view.triangles,
-    }), run.scene);
+    }), run.scene, run.samples);
   }
 
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.benchmarkGpu?.dispose();
+    this.benchmarkGpu = undefined;
     document.removeEventListener('visibilitychange', this.resetWorkerClock);
     cancelAnimationFrame(this.raf);
     window.removeEventListener('keydown', this.onKeyDown);
@@ -1777,7 +1812,7 @@ export class App {
   /** The last benchmark report, for anything that drives the page from outside. */
   benchmarkReport?: BenchmarkReport;
 
-  showBenchmarkReport(report: BenchmarkReport, scene: BenchmarkScene): void {
+  showBenchmarkReport(report: BenchmarkReport, scene: BenchmarkScene, trace: readonly FrameSample[]): void {
     this.benchmarkReport = report;
     const text = formatBenchmark(report);
     const copied = el('span', { class: 'dim', style: { marginLeft: '10px' } });
@@ -1795,7 +1830,7 @@ export class App {
         el('div', { class: 'panel-title' }, 'BENCHMARK RESULT'),
         el('h2', {}, report.scene),
         el('p', { class: 'dim' }, [
-          rate ? 'Strict Lore · Deep space · 3D · 24 km · Seed 42 · ' : '',
+          scene === 'armada' ? 'Strict Lore · Deep space · 3D · 24 km · Seed 42 · ' : `${report.ships.toLocaleString('en-US')} active · Seed ${report.scenario?.seed} · `,
           `${report.width} × ${report.height} · ${report.quality.toUpperCase()} · ${report.seconds.toFixed(2)} s measured`,
         ]),
         el('div', { class: 'pace-metrics' }, [
@@ -1804,6 +1839,8 @@ export class App {
           stat('Average FPS', String(report.fps.average), `1% low · ${report.fps.onePercentLow} FPS`),
           stat('Frame time · p95', `${report.frameMs.p95} ms`, `Median · ${report.frameMs.median} ms`),
         ]),
+        report.gpuMs ? el('p', { class: 'dim' },
+          `GPU render · ${report.gpuMs.median} ms median · ${report.gpuMs.p95} ms p95 · ${report.gpuMs.samples} of ${report.frames} frames`) : null,
         report.software ? el('p', { class: 'pace-warning' }, 'Software rendering detected. Check browser graphics acceleration before comparing GPU performance.') : null,
         el('details', {}, [
           el('summary', {}, 'Full report and renderer details'),
@@ -1818,6 +1855,14 @@ export class App {
             if (!navigator.clipboard) return fallback();
             void navigator.clipboard.writeText(text).then(() => { copied.textContent = 'Copied.'; }, fallback);
           } }, 'Copy result'),
+          el('button', { class: 'btn', 'data-action': 'benchmark-json', onclick: () => {
+            const url = URL.createObjectURL(new Blob([benchmarkJson(report, trace)], { type: 'application/json' }));
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `eclipse-${scene}-${Date.now()}.json`;
+            link.click();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          } }, 'Save JSON'),
           el('button', { class: 'btn', 'data-action': 'benchmark-again', onclick: () => this.runBenchmark(scene) }, 'Run again'),
           el('button', { class: 'btn', 'data-action': 'benchmark-close', onclick: () => this.show('settings') }, 'Close'),
           copied,
