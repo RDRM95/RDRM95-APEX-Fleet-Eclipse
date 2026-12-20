@@ -1,0 +1,212 @@
+import * as T from 'three'
+import { SCENE_COLOUR_GLSL, sceneDefines } from '../sceneColour'
+import type { EnvironmentBuild, PlanetStyle } from '../environment'
+import { makeField, sequence } from './field'
+import { chartUniforms, earthFrame, lunarFrame, moonPosition, moonRadius, secondaryMoonPosition, secondaryRadius } from './globe'
+import { globeVertex, skyVertex, skyFragment } from './sky'
+
+export type OrbitQuality = 'low' | 'medium' | 'high' | 'ultra'
+const unit = (x: number, y: number, z: number) => new T.Vector3(x, y, z).normalize()
+const rgb = (v: [number, number, number]) => new T.Vector3(...v).multiplyScalar(1 / 255)
+
+function starfield(uniforms: Record<string, T.IUniform>, count: number, hdr: boolean) {
+  const random = sequence(404)
+  const outside = uniforms.region.value === 8
+  if (outside) count = Math.round(.075 * count)
+  const pos = new Float32Array(count * 3)
+  const info = new Float32Array(count * 2)
+  const tilt = new T.Quaternion().setFromUnitVectors(unit(0, 1, 0), unit(0.17, 0.976, -0.125))
+  const tmp = new T.Vector3()
+  for (let k = 0; k < count; ++k) {
+    const theta = random() * 2 * Math.PI,
+      diffuse = outside || k < count * .648
+    const y = diffuse ? random() * 2 - 1 : (random() + random() + random() - 1.5) * 0.194
+    const r = Math.sqrt(1 - y * y)
+    tmp
+      .set(r * Math.cos(theta), y, r * Math.sin(theta))
+      .applyQuaternion(tilt)
+      .toArray(pos, k * 3)
+    info[k * 2] = Math.pow(random(), 6) * (diffuse ? 1 : 0.32)
+    info[k * 2 + 1] = random()
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.BufferAttribute(pos, 3))
+  geo.setAttribute('luminosity', new T.BufferAttribute(info, 2))
+  const material = new T.ShaderMaterial({
+    uniforms,
+    defines: sceneDefines(hdr),
+    vertexShader: /* glsl */ `
+      attribute vec2 luminosity;
+      uniform vec3 planet, moon, sun, companion;
+      uniform int region;
+      uniform mat3 toSky;
+      uniform float radius, moonRadius, companionRadius, screen;
+      varying vec3 tint;
+      varying float light;
+      void main() {
+        vec3 v = mat3(viewMatrix)*transpose(toSky)*position;
+        if(v.z>=0. || dot(position,planet)>sqrt(max(0.,1.-radius*radius))
+          || (region==1 && dot(position,companion)>sqrt(max(0.,1.-companionRadius*companionRadius)))
+          || dot(position,moon)>sqrt(max(0.,1.-moonRadius*moonRadius))) {
+          gl_Position = vec4(2.,2.,2.,1.);
+          gl_PointSize = 1.;
+          return;
+        }
+        vec4 clip = projectionMatrix*vec4(v,1.);
+        gl_Position = clip.xyww;
+        light = luminosity.x;
+        float m = luminosity.y;
+        tint = mix(vec3(.455,.661,1.),vec3(.89,.97,1.),m);
+        tint = mix(tint,vec3(1.,.713,.41),smoothstep(.807,1.,m));
+        tint *= (.212+light*.875)*(region==8 || region==9 ? 1. : smoothstep(.03,.21,distance(position,sun)));
+        gl_PointSize = (2.6+light*3.6+pow(max(0.,light),12.)*7.)*screen;
+      }`,
+    fragmentShader: /* glsl */ `
+      ${SCENE_COLOUR_GLSL}
+      varying vec3 tint;
+      varying float light;
+      void main() {
+        vec2 p = gl_PointCoord-.5;
+        float d = length(p);
+        float val = exp(-d*d*91.) + .18*exp(-d*8.);
+        val += pow(max(0.,light),7.)*.145*exp(-abs(p.x*p.y)*230.)*(1.-smoothstep(.08,.5,d));
+        gl_FragColor = additiveOut(tint*val,1.);
+      }`,
+    blending: T.AdditiveBlending,
+    transparent: true,
+    depthTest: true,
+    depthWrite: false,
+  })
+  const points = new T.Points(geo, material)
+  points.name = 'starfield'
+  points.renderOrder = -100
+  points.frustumCulled = false
+  const screen = new T.Vector2()
+  points.onBeforeRender = (renderer) => {
+    renderer.getDrawingBufferSize(screen)
+    uniforms.screen.value = Math.max(0.72, screen.y / 910)
+  }
+  return points
+}
+
+export interface Orbit {
+  name: string
+  region: number
+  style: PlanetStyle
+  radius: number
+  position: T.Vector3
+  moon?: boolean
+}
+
+/**
+ * The battle's globe is a finite depth-writing mesh. Cloud cover, sunset and
+ * the sky's halo share the same angular boundary, even under free flight.
+ * The optional portrait camera sets the orientation once for a menu render.
+ */
+export function orbitalVista(profile: Orbit, hdr: boolean, quality: OrbitQuality, portrait?: T.PerspectiveCamera): EnvironmentBuild {
+  const { style, region, name } = profile
+  const group = new T.Group()
+  const lite = quality === 'low'
+  const defines = sceneDefines(hdr)
+  if (lite) defines.ORBIT_LITE = ''
+
+  const toWorld = new T.Quaternion()
+  const centre = profile.position.clone()
+  const sun = unit(.55, .35, -.75)
+  const moonCentre = moonPosition(region)
+  const moon = moonCentre.clone().normalize()
+  const companionCentre = secondaryMoonPosition()
+  let globeRadius = profile.radius
+  if (portrait) {
+    // Frame the right-hand limb relative to the supplied portrait lens.
+    // No absolute camera coordinates or near/far settings are required.
+    const reference = new T.Quaternion().setFromRotationMatrix(
+      new T.Matrix4().lookAt(new T.Vector3(-.62, .38, 1.05), new T.Vector3(), new T.Vector3(0, 1, 0)),
+    )
+    portrait.getWorldQuaternion(toWorld).multiply(reference.invert())
+    const distance = portrait.far * .44
+    globeRadius = profile.radius === 0 ? 0 : distance * (region === 0 ? .634 : region === 1 ? .228 : .177)
+    const direction = region === 0 ? unit(.764,-.613,-.201)
+      : region === 1 ? unit(.79,-.096,-.59) : unit(.77,-.112,-.65)
+    centre.copy(direction).applyQuaternion(toWorld).multiplyScalar(distance)
+      .add(portrait.getWorldPosition(new T.Vector3()))
+    sun.copy(region === 0 ? unit(.764,-.095,-.638) : region === 1 ? unit(.67,-.095,-1) : unit(.4,-.1,-.93))
+    moon.copy(region === 0 ? unit(-.302,.144,-1) : unit(.28,-.037,-1))
+  }
+  const toSky = new T.Matrix3().setFromMatrix4(new T.Matrix4().makeRotationFromQuaternion(toWorld)).transpose()
+  const sunDirection = sun.clone().applyQuaternion(toWorld)
+  const planetDirection = new T.Vector3()
+  const moonDirection = moon.clone()
+  const drawMoon = !!profile.moon
+  const air = new T.Color(style.atmosphere).convertLinearToSRGB()
+  const tint = region === 0 ? new T.Vector3(.055,.346,.835)
+    : region === 1 ? new T.Vector3(.84,.343,.141)
+    : region === 2 ? new T.Vector3(.102,.557,.713)
+    : new T.Vector3(air.r, air.g, air.b).multiplyScalar(.72)
+  const uniforms = {
+    ...chartUniforms(region === 0),
+    terrestrial: { value: earthFrame(!!portrait) },
+    lunar: { value: lunarFrame(centre,moonCentre) },
+    noiseMap: { value: makeField() }, screen: { value: 1 }, spin: { value: 0 },
+    sun: { value: sun }, planet: { value: planetDirection }, radius: { value: 0 },
+    moon: { value: moonDirection }, companion: { value: companionCentre.clone().normalize() }, companionRadius: { value: .033 },
+    moonRadius: { value: drawMoon ? .062 : 0 }, region: { value: region }, toSky: { value: toSky },
+    axisOfGlobe: { value: new T.Vector3() }, air: { value: tint },
+    shore: { value: rgb(style.land) }, terrain: { value: rgb(style.landHigh) },
+    water: { value: rgb(style.ocean) }, ice: { value: rgb(style.ice) },
+    sea: { value: style.seaLevel + .024 }, clouds: { value: Math.min(1.12, style.cloudiness / .38) },
+    seed: { value: (style.seed - 7) * .0381 },
+  }
+  let planet: T.Mesh | undefined
+  const eye = new T.Vector3()
+  const update = (_r: T.WebGLRenderer, _s: T.Scene, c: T.Camera) => {
+    c.getWorldPosition(eye)
+    if (planet) {
+      uniforms.spin.value = planet.rotation.y
+      planetDirection.copy(centre).sub(eye).applyMatrix3(toSky)
+      uniforms.radius.value = Math.min(.999, globeRadius / Math.max(1.e-6, planetDirection.length()))
+      planetDirection.normalize()
+    }
+    if (drawMoon && !portrait) {
+      moonDirection.copy(moonCentre).sub(eye)
+      uniforms.moonRadius.value = Math.min(.99, moonRadius / Math.max(1, moonDirection.length()))
+      moonDirection.normalize()
+      if (region === 1) {
+        const other = uniforms.companion.value.copy(companionCentre).sub(eye)
+        uniforms.companionRadius.value = Math.min(.99, secondaryRadius / Math.max(1, other.length()))
+        other.normalize()
+      }
+    }
+  }
+  if (portrait) portrait.getWorldPosition(eye)
+  uniforms.axisOfGlobe.value.copy(centre).sub(eye).applyMatrix3(toSky).normalize()
+
+  const material = new T.ShaderMaterial({
+    vertexShader: skyVertex, fragmentShader: skyFragment,
+    uniforms, defines, side: T.BackSide, depthWrite: false, depthTest: true,
+  })
+  const backdrop = new T.Mesh(new T.BoxGeometry(2, 2, 2), material)
+  // The solar source is integrated in the sky shader. Keep the same world
+  // anchor as the old sprite for the camera-follow loop and directional key.
+  backdrop.name = 'sun'
+  backdrop.position.copy(sunDirection).multiplyScalar(150000)
+  backdrop.frustumCulled = false
+  backdrop.onBeforeRender = update
+  backdrop.renderOrder = 1000
+  const stars = starfield(uniforms, { low: 12500, medium: 25000, high: 42000, ultra: 61000 }[quality], hdr)
+  group.add(backdrop, stars)
+
+  if (globeRadius > 0) {
+    const rings = { low: 48, medium: 64, high: 80, ultra: 112 }[quality]
+    const sphere = new T.SphereGeometry(globeRadius, rings * 2, rings)
+    planet = new T.Mesh(sphere, new T.ShaderMaterial({
+      uniforms, defines: { ...defines, ORBIT_GLOBE: '' },
+      vertexShader: globeVertex, fragmentShader: skyFragment,
+    }))
+    planet.name = 'planet'
+    planet.position.copy(centre)
+    planet.onBeforeRender = update
+    group.add(planet)
+  }
+  return { group, sunDirection, skyObjects: [backdrop, stars], planet, name }
+}

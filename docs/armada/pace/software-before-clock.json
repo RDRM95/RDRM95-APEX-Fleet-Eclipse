@@ -1,0 +1,44 @@
+{
+  "scene": "Armada (4,096 ships)",
+  "ships": 4096,
+  "seconds": 61.84750000000001,
+  "simulation": {
+    "ticks": 45,
+    "seconds": 2.25,
+    "pace": 0.036379805165932325
+  },
+  "quality": "ultra",
+  "bloom": "auto",
+  "simulationThread": "its own thread",
+  "width": 1280,
+  "height": 720,
+  "pixelRatio": 1,
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "triangles": 482437,
+  "frames": 24,
+  "fps": {
+    "average": 0.4,
+    "onePercentLow": 0.2,
+    "pointOnePercentLow": 0.2
+  },
+  "frameMs": {
+    "median": 2449.9,
+    "p95": 3433.2,
+    "p99": 6383,
+    "worst": 6383
+  },
+  "workMs": {
+    "sim": 33.48,
+    "update": 8.23,
+    "render": 266.46,
+    "overlay": 2.64,
+    "hud": 4.91,
+    "total": 315.71
+  },
+  "longFrames": 0.042,
+  "drawCalls": {
+    "mean": 34,
+    "most": 52
+  },
+  "software": true
+}

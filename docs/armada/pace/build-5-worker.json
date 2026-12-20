@@ -1,0 +1,46 @@
+{
+  "host": {
+    "chromium": "156.0.8078.79",
+    "platform": "linux",
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "availableParallelism": 2
+  },
+  "workerPath": "/assets/simWorker-DMrUGf6T.js",
+  "source": "66f8e0323fc9f7e485d9a0322eac2efdf8e41f66",
+  "rendered": false,
+  "rules": "strict_lore",
+  "seed": 42,
+  "layout": "three_dimensional",
+  "startingDistanceKm": 24,
+  "deployed": [
+    2048,
+    2048
+  ],
+  "setupMs": 8969.6,
+  "ticks": 1200,
+  "snapshots": 1200,
+  "simulatedSeconds": 60,
+  "wallMs": 91783.6,
+  "pace": 0.654,
+  "roundTrip": {
+    "meanMs": 76.486,
+    "p50Ms": 70.5,
+    "p95Ms": 118.4,
+    "worstMs": 361.4,
+    "over50ms": 1145
+  },
+  "mirrorAndRequest": {
+    "meanMs": 4.327,
+    "p50Ms": 3.2,
+    "p95Ms": 9.8,
+    "worstMs": 52.9,
+    "over50ms": 1
+  },
+  "snapshotArrayBytes": 6480655536,
+  "aliveAtEnd": [
+    1650,
+    1912
+  ],
+  "fired": 26111,
+  "events": 42143
+}

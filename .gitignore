@@ -1,0 +1,26 @@
+node_modules/
+dist/
+dist-ssr/
+*.local
+.DS_Store
+coverage/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+e2e-screenshots/
+*.log
+.vite/
+
+# Scratch analysis scripts written by audit agents are never committed.
+scripts/_*
+
+# The one-file build (scripts/standalone-build.mjs).
+dist-standalone/
+
+# Parallel work checkouts.
+.claude/worktrees/
+
+# Ready-to-play package and local game updates.
+windows-build/
+.apex-updates/

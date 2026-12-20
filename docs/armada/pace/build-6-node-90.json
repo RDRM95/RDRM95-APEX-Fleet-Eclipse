@@ -1,0 +1,36 @@
+{
+  "host": {
+    "node": "v24.22.3",
+    "platform": "linux",
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "availableParallelism": 2
+  },
+  "rules": "strict_lore",
+  "seed": 42,
+  "layout": "three_dimensional",
+  "startingDistanceKm": 24,
+  "results": [
+    {
+      "stateSha256": "8f1dc34003c5c6fedf949b6d844afa50f32bcebcfbce6a0807e1f66848bdbe63",
+      "deployed": [
+        2048,
+        2048
+      ],
+      "setupMs": 190.51,
+      "ticks": 1800,
+      "simulatedSeconds": 90,
+      "wallMs": 63345.04,
+      "meanMs": 35.19,
+      "p50Ms": 32.06,
+      "p95Ms": 59.26,
+      "worstMs": 164.5,
+      "over50ms": 151,
+      "aliveAtEnd": [
+        1259,
+        1781
+      ],
+      "fired": 48543,
+      "events": 75343
+    }
+  ]
+}

@@ -1,0 +1,600 @@
+/* Mass Effect-inspired tactical interface. Dark backgrounds, blue holographic
+   panels, orange highlights, sharp geometric shapes. Fonts: system technical
+   stack (no proprietary game fonts are distributed). */
+
+:root {
+  --bg: #06090f;
+  --panel: rgba(8, 18, 32, 0.78);
+  --panel-solid: #0b1626;
+  --line: rgba(79, 163, 255, 0.45);
+  --line-strong: rgba(120, 190, 255, 0.85);
+  --blue: #4fa3ff;
+  --blue-dim: #2d6fb8;
+  --cyan: #8fd3ff;
+  --orange: #ff8a1f;
+  --orange-dim: #b45c12;
+  --red: #ff3b2f;
+  --text: #dbe7f5;
+  --text-dim: #8aa3c0;
+  --mono: 'Consolas', 'SF Mono', 'Roboto Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace;
+  --sans: 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Noto Sans', 'Liberation Sans', Arial, sans-serif;
+  --cut: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  /* Buttons, as colours a faction's console can replace (src/ui/factionTheme.ts). */
+  --btn: rgba(20, 50, 90, 0.55);
+  --btn-hover: rgba(79, 163, 255, 0.28);
+  --btn-press: rgba(79, 163, 255, 0.45);
+  --btn-on: rgba(79, 163, 255, 0.4);
+  --btn-on-edge: rgba(143, 211, 255, 0.4);
+  --btn-cut: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); overflow: hidden; }
+button, input, select, textarea { font-family: inherit; }
+/* The interface is a game display, not a document. Left selectable, a click on any label put a text caret
+   there: invisible in most browsers, a blinking bar wherever one clicked with caret browsing on (F7 in Chrome
+   and Edge). Fields that are typed into keep their caret and selection. */
+html, body { -webkit-user-select: none; user-select: none; caret-color: transparent; }
+input, textarea, [contenteditable='true'] { -webkit-user-select: text; user-select: text; caret-color: auto; }
+/* Text meant to be copied out (the benchmark result). */
+.selectable { -webkit-user-select: text; user-select: text; }
+#app { position: fixed; inset: 0; }
+#battle-canvas, #overlay-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#overlay-canvas { pointer-events: none; }
+#ui { position: absolute; inset: 0; pointer-events: none; }
+#ui > * { pointer-events: auto; }
+
+#boot { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--bg); z-index: 50; transition: opacity 0.6s; }
+#boot.hidden { opacity: 0; pointer-events: none; }
+.boot-title { font-size: 42px; letter-spacing: 0.3em; text-align: center; color: var(--text); font-weight: 300; }
+.boot-title span { color: var(--blue); font-size: 24px; letter-spacing: 0.5em; }
+.boot-sub { margin-top: 24px; font-family: var(--mono); font-size: 12px; letter-spacing: 0.3em; color: var(--text-dim); animation: pulse 1.4s infinite; }
+@keyframes pulse { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
+
+/* ---------- generic panels ---------- */
+.panel { background: var(--panel); border: 1px solid var(--line); clip-path: var(--cut); backdrop-filter: blur(6px); padding: 14px 16px; position: relative; }
+.panel::before { content: ''; position: absolute; left: 0; top: 0; width: 100%; height: 2px; background: linear-gradient(90deg, var(--blue), transparent 60%); opacity: 0.8; }
+.panel.orange::before { background: linear-gradient(90deg, var(--orange), transparent 60%); }
+.panel.red::before { background: linear-gradient(90deg, var(--red), transparent 60%); }
+.panel-title { font-family: var(--mono); font-size: 11px; letter-spacing: 0.3em; color: var(--blue); text-transform: uppercase; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; }
+.panel.orange .panel-title { color: var(--orange); }
+.panel.red .panel-title { color: var(--red); }
+h1, h2, h3 { font-weight: 300; letter-spacing: 0.15em; margin: 0 0 12px; }
+h1 { font-size: 34px; } h2 { font-size: 22px; } h3 { font-size: 16px; color: var(--cyan); }
+p { line-height: 1.5; margin: 0 0 10px; }
+small, .dim { color: var(--text-dim); }
+.mono { font-family: var(--mono); }
+a { color: var(--blue); }
+
+.btn { background: var(--btn); color: var(--text); border: 1px solid var(--line); padding: 9px 16px; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer; clip-path: var(--btn-cut); transition: background 0.15s, border-color 0.15s; text-align: left; position: relative; }
+.btn:hover { background: var(--btn-hover); border-color: var(--line-strong); }
+.btn:active { background: var(--btn-press); }
+.btn.primary { background: rgba(255, 138, 31, 0.22); border-color: rgba(255, 138, 31, 0.6); }
+.btn.primary:hover { background: rgba(255, 138, 31, 0.4); }
+.btn.danger { border-color: rgba(255, 59, 47, 0.6); background: rgba(255, 59, 47, 0.15); }
+.btn.active { background: var(--btn-on); border-color: var(--line-strong); box-shadow: inset 0 0 0 1px var(--btn-on-edge); }
+.btn.small { padding: 5px 9px; font-size: 11px; letter-spacing: 0.1em; }
+.btn:disabled, .btn.disabled { opacity: 0.45; cursor: not-allowed; }
+.btn .tag { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-family: var(--mono); font-size: 9px; color: var(--orange); letter-spacing: 0.15em; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.col { display: flex; flex-direction: column; gap: 8px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.spacer { flex: 1; }
+label.field { display: flex; flex-direction: column; gap: 4px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.15em; color: var(--text-dim); text-transform: uppercase; }
+select, input[type='number'], input[type='text'], textarea { background: rgba(5, 12, 24, 0.9); color: var(--text); border: 1px solid var(--line); padding: 7px 9px; font-size: 13px; outline: none; }
+select:focus, input:focus, textarea:focus { border-color: var(--line-strong); }
+input[type='range'] { accent-color: var(--blue); width: 100%; }
+.badge { display: inline-block; font-family: var(--mono); font-size: 9px; letter-spacing: 0.15em; padding: 2px 6px; border: 1px solid; text-transform: uppercase; vertical-align: middle; }
+.badge.canon { color: #7fe0a0; border-color: #7fe0a0; }
+.badge.inferred { color: var(--cyan); border-color: var(--cyan); }
+.badge.estimate { color: #ffd47f; border-color: #ffd47f; }
+.badge.au { color: var(--orange); border-color: var(--orange); }
+.badge.custom { color: #d8b4ff; border-color: #d8b4ff; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid rgba(79, 163, 255, 0.15); }
+th { font-family: var(--mono); font-size: 10px; letter-spacing: 0.2em; color: var(--blue); text-transform: uppercase; }
+td.num { font-family: var(--mono); text-align: right; }
+.scroll { overflow: auto; }
+.scroll::-webkit-scrollbar { width: 6px; }
+.scroll::-webkit-scrollbar-thumb { background: var(--blue-dim); }
+
+/* ---------- full screens ---------- */
+.screen { position: absolute; inset: 0; display: flex; flex-direction: column; background: radial-gradient(ellipse at 30% 20%, rgba(30, 70, 130, 0.35), transparent 60%), radial-gradient(ellipse at 80% 90%, rgba(255, 120, 30, 0.12), transparent 50%), var(--bg); overflow: hidden; animation: fadein 0.2s; }
+.screen.transparent { background: transparent; }
+@keyframes fadein { from { transform: translateY(6px); } to { transform: none; } }
+.screen-header { display: flex; align-items: center; gap: 18px; padding: 18px 28px; border-bottom: 1px solid var(--line); }
+.screen-header h1 { margin: 0; font-size: 22px; letter-spacing: 0.3em; }
+.screen-header .sub { font-family: var(--mono); font-size: 11px; letter-spacing: 0.25em; color: var(--orange); }
+.screen-body { flex: 1; overflow: auto; padding: 22px 28px; }
+.screen-footer { display: flex; gap: 10px; padding: 14px 28px; border-top: 1px solid var(--line); align-items: center; }
+.grid-bg { position: absolute; inset: 0; background-image: linear-gradient(rgba(79, 163, 255, 0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(79, 163, 255, 0.06) 1px, transparent 1px); background-size: 48px 48px; pointer-events: none; mask-image: radial-gradient(ellipse at center, black 30%, transparent 80%); }
+
+/* ---------- main menu ---------- */
+.menu { position: absolute; inset: 0; display: flex; }
+.menu-left { width: 480px; padding: 60px 48px; display: flex; flex-direction: column; gap: 8px; background: linear-gradient(90deg, rgba(6, 9, 15, 0.96), rgba(6, 9, 15, 0.7) 85%, transparent); z-index: 2; }
+.menu-title { font-size: 40px; letter-spacing: 0.28em; font-weight: 300; line-height: 1.05; margin-bottom: 4px; }
+.menu-title span { display: block; color: var(--blue); font-size: 22px; letter-spacing: 0.45em; margin-top: 6px; }
+.menu-tagline { font-family: var(--mono); color: var(--orange); font-size: 11px; letter-spacing: 0.3em; margin-bottom: 28px; }
+.menu .btn { font-size: 14px; padding: 11px 18px; }
+.menu-foot { margin-top: auto; font-size: 11px; color: var(--text-dim); line-height: 1.5; }
+.menu-right { flex: 1; position: relative; }
+.menu-info { position: absolute; right: 36px; bottom: 36px; width: 380px; }
+
+/* ---------- battle HUD ---------- */
+.hud { position: absolute; inset: 0; pointer-events: none; }
+/* The HUD root is a child of #ui, whose `#ui > *` rule (an id selector) outranks `.hud`: without this the full-screen
+   HUD layer took every pointer and wheel event over the battle, so no drag, wheel or click ever reached the camera
+   or a ship. */
+#ui > .hud { pointer-events: none; }
+.hud > * { pointer-events: auto; }
+.hud-top { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; gap: 10px; align-items: flex-start; pointer-events: none; }
+.hud-top > * { pointer-events: auto; }
+.hud-clock { font-family: var(--mono); font-size: 22px; letter-spacing: 0.1em; color: var(--cyan); }
+.hud-clock small { font-size: 11px; color: var(--text-dim); letter-spacing: 0.2em; display: block; }
+.hud-speed .btn { min-width: 38px; text-align: center; }
+.hud-left { position: absolute; left: 12px; top: var(--hud-left-top, 118px); bottom: 190px; width: 300px; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+.hud-left > * { pointer-events: auto; }
+.hud-right { position: absolute; right: 12px; top: var(--hud-right-top, 118px); bottom: 190px; width: 320px; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+.hud-right > * { pointer-events: auto; }
+.hud-bottom { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; gap: 10px; align-items: flex-end; pointer-events: none; }
+.hud-bottom > * { pointer-events: auto; }
+.hud.hidden > *:not(.hud-top):not(.hud-menu) { display: none; }
+.hud.none > *:not(.hud-menu) { display: none !important; }
+.hud.none { cursor: none; }
+/* The clean frame has no pointer over the battle either (in theatre mode it comes and goes with the controls). */
+body.hud-none:not(.theatre-on) #battle-canvas { cursor: none !important; }
+.ship-list { flex: 1; overflow: auto; font-size: 12px; }
+.ship-row { display: grid; grid-template-columns: 1fr 70px; gap: 6px; padding: 4px 6px; cursor: pointer; border-left: 2px solid transparent; }
+.ship-row:hover { background: rgba(79, 163, 255, 0.12); }
+.ship-row.selected { border-left-color: var(--orange); background: rgba(255, 138, 31, 0.12); }
+.ship-row.dead { opacity: 0.35; text-decoration: line-through; }
+.ship-row .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fleet-row { display: grid; grid-template-columns: minmax(0, 1fr) 62px; gap: 6px; padding: 6px; cursor: pointer; border-left: 2px solid transparent; }
+.fleet-row:hover, .fleet-row:focus-visible { background: rgba(79, 163, 255, 0.12); }
+.fleet-row.selected { border-left-color: var(--orange); background: rgba(255, 138, 31, 0.12); }
+.fleet-row .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bars { display: flex; flex-direction: column; gap: 2px; justify-content: center; }
+.bar { height: 4px; background: rgba(255, 255, 255, 0.08); position: relative; }
+.bar i { position: absolute; left: 0; top: 0; bottom: 0; }
+.bar.hull i { background: var(--orange); }
+.bar.barrier i { background: var(--blue); }
+.comms { font-family: var(--mono); font-size: 11px; line-height: 1.5; max-height: 120px; overflow: hidden; }
+.comms .line { opacity: 0; animation: commsin 0.4s forwards; }
+@keyframes commsin { to { opacity: 1; } }
+.comms .who { color: var(--orange); }
+.comms .reaper .who { color: var(--red); }
+.comms .reaper { color: #ffb0a8; }
+.orders { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.orders .btn { padding: 6px 8px; font-size: 10px; letter-spacing: 0.08em; }
+.target-panel .stat { display: grid; grid-template-columns: 110px 1fr; gap: 6px; font-size: 12px; margin-bottom: 3px; }
+.target-panel .stat b { font-family: var(--mono); font-weight: normal; color: var(--text-dim); font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; }
+.target-panel .stat span { overflow-wrap: anywhere; }
+.hud-right { overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; pointer-events: auto; }
+.hud-right > .panel { flex-shrink: 0; }
+.spinal-fire-controls { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; }
+.spinal-fire-controls select { width: 100%; min-width: 0; }
+.battery-readiness { color: var(--cyan); font-size: 10px; line-height: 1.6; margin: 6px 0; }
+.intel { font-family: var(--mono); font-size: 11px; line-height: 1.6; }
+.intel .headline { color: var(--red); letter-spacing: 0.15em; margin-bottom: 6px; }
+.intel .level { float: right; }
+.toast { position: absolute; top: var(--hud-notice-top, 90px); left: 50%; transform: translateX(-50%); font-family: var(--mono); letter-spacing: 0.3em; font-size: 14px; color: var(--orange); background: rgba(6, 9, 15, 0.7); padding: 8px 18px; border: 1px solid rgba(255, 138, 31, 0.4); animation: noticein 0.3s; pointer-events: none; }
+/* The notice keeps its centring while it rises: the shared fade-in replaces the transform, so the notice was drawn
+   starting at the middle of the screen for its first 0.3 s and then jumped half its width to the left. */
+@keyframes noticein { from { transform: translate(-50%, 6px); } to { transform: translate(-50%, 0); } }
+.subtitle { position: absolute; bottom: 160px; left: 50%; transform: translateX(-50%); font-size: 15px; background: rgba(0, 0, 0, 0.55); padding: 6px 14px; max-width: 70%; text-align: center; pointer-events: none; }
+.subtitle .who { color: var(--orange); font-family: var(--mono); font-size: 11px; letter-spacing: 0.2em; margin-right: 8px; }
+
+/* ---------- results ---------- */
+.result-banner { font-size: 44px; letter-spacing: 0.4em; text-align: center; padding: 22px; font-weight: 300; }
+.result-banner.victory { color: #7fe0a0; }
+.result-banner.defeat { color: var(--red); }
+.result-banner.draw { color: var(--orange); }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; font-size: 13px; }
+.kv .v { font-family: var(--mono); text-align: right; color: var(--cyan); }
+
+/* ---------- comparison ---------- */
+.compare-table td.better { color: #7fe0a0; }
+.compare-table td.worse { color: #ff8a80; }
+
+/* ---------- codex ---------- */
+.codex { display: grid; grid-template-columns: 260px 1fr; gap: 18px; height: 100%; }
+.codex-nav { overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+.codex-nav .btn { font-size: 12px; padding: 7px 10px; text-transform: none; letter-spacing: 0.05em; }
+.codex-nav .cat { font-family: var(--mono); font-size: 10px; letter-spacing: 0.25em; color: var(--orange); margin: 10px 0 4px; }
+.codex-body { overflow: auto; }
+.entry-block { margin-bottom: 14px; padding: 10px 14px; border-left: 2px solid var(--line); }
+.entry-block.au { border-left-color: var(--orange); background: rgba(255, 138, 31, 0.06); }
+
+/* ---------- small screens ---------- */
+@media (max-width: 1100px) {
+  .hud-right { width: 260px; }
+  .hud-left { width: 240px; }
+  .menu-left { width: 100%; background: rgba(6, 9, 15, 0.85); }
+  .menu-info { display: none; }
+  .grid3 { grid-template-columns: 1fr; }
+  .grid2 { grid-template-columns: 1fr; }
+  .codex { grid-template-columns: 1fr; }
+}
+.hud-panels-toggle { display: none; }
+.campaign-layout { display: grid; grid-template-columns: 1fr 360px; gap: 12px; margin-top: 10px; }
+@media (max-width: 900px) {
+  .campaign-layout { grid-template-columns: 1fr; }
+  .screen-body { padding: 14px 16px; }
+  .screen-footer { padding: 10px 16px; flex-wrap: wrap; }
+  .screen-header { padding: 12px 16px; }
+}
+@media (max-width: 760px) {
+  /* Phones: the top bar wraps, side panels become bottom sheets behind a toggle. */
+  .hud-top { flex-wrap: wrap; gap: 6px; }
+  .hud-top .panel { padding: 8px 10px; min-width: 0; }
+  .hud-clock { font-size: 16px; }
+  .hud-panels-toggle { display: inline-block; }
+  .hud-timeline { display: none; }
+  .hud-left, .hud-right { display: none; top: auto; bottom: 0; height: 42vh; width: 50%; background: rgba(6, 9, 15, 0.85); overflow: auto; padding: 6px; }
+  .hud-left { left: 0; }
+  .hud-right { right: 0; }
+  .hud.panels-open .hud-left, .hud.panels-open .hud-right { display: flex; }
+  .hud.panels-open .hud-bottom { display: none; }
+  .hud-bottom { left: 6px; right: 6px; bottom: 6px; flex-wrap: wrap; }
+  .menu-title { font-size: 28px; }
+  .menu-left { padding: 32px 20px; }
+  .toast { top: 140px; }
+}
+
+/* ---------- campaign map ---------- */
+.galaxy-map { width: 100%; height: auto; display: block; background: #06090f; border: 1px solid var(--line); cursor: pointer; }
+
+
+/* Live, event-sourced kill scoreboard by actual destroyed ship class. */
+.kill-scoreboard{width:350px;max-width:38vw;flex:0 0 auto;max-height:250px;overflow:hidden}
+.kill-scoreboard .panel-title{display:flex;justify-content:space-between;align-items:center}
+.kill-score-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-height:0}
+.kill-score-columns[hidden]{display:none}
+.kill-score-columns>div>strong{display:block;color:var(--text-dim,#94b5cb);font:10px ui-monospace,monospace;margin:0 0 6px}
+.kill-type-list{max-height:170px;overflow:auto;scrollbar-width:thin}
+.kill-type-row{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #284056;padding:4px 0;font:10px ui-monospace,monospace}
+.kill-type-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.kill-type-row b{color:#d1e9fa;font-variant-numeric:tabular-nums}
+@media(max-width:900px){.kill-scoreboard{width:245px;max-width:42vw}}
+
+
+/* Codex: fire-control camera suppresses panels, not tactical controls. */
+.hud.gunnery-mode .hud-left,.hud.gunnery-mode .hud-right,.hud.gunnery-mode .hud-bottom{display:none}
+.hud.gunnery-mode .hud-top{opacity:.7}
+.hud.gunnery-mode .hud-top:hover{opacity:1}
+#ui>.target-telemetry{position:absolute;inset:0;z-index:14;pointer-events:none;
+  color:#9dcae0;font:11px ui-monospace,monospace;text-shadow:0 1px 8px #000}
+#ui>.target-telemetry[hidden]{display:none!important}
+.target-telemetry .target-scope{position:absolute;inset:0}
+/* The sight's captions begin under the interface's top bar, wherever that ends (--gunnery-top, from the HUD's own
+   layout): at fixed heights they were printed across the camera panel's buttons. */
+.target-telemetry .scope-top{position:absolute;top:calc(var(--gunnery-top, 112px) + 12px);left:50%;transform:translateX(-50%);
+  color:#a2cbdc;font-size:10px;letter-spacing:.1em}
+.target-telemetry .scope-center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  font-size:38px;opacity:.78;color:#a3d6ec}
+.target-telemetry .scope-center:before{content:'';position:absolute;left:50%;top:50%;
+  transform:translate(-50%,-50%);width:118px;height:118px;border:1px solid #81b9d244;border-radius:50%}
+.target-telemetry .scope-bottom{position:absolute;left:50%;bottom:55px;transform:translateX(-50%);
+  color:#89abbf;font-size:10px;letter-spacing:.05em}
+.target-telemetry .gunnery-line{position:absolute;top:calc(var(--gunnery-top, 112px) + 30px);left:50%;transform:translateX(-50%);
+  white-space:nowrap;font-size:10px;color:#b0d0de;letter-spacing:.07em}
+.target-telemetry .target-marker{position:absolute;width:55px;height:55px;
+  transform:translate(-50%,-50%);border:1px solid #8ab8d488}
+.target-telemetry .target-marker:before,.target-telemetry .target-marker:after{
+  content:'';position:absolute;background:#a1d0e1;left:50%;top:50%;transform:translate(-50%,-50%)}
+.target-telemetry .target-marker:before{width:12px;height:1px}
+.target-telemetry .target-marker:after{width:1px;height:12px}
+.target-telemetry .target-marker[hidden]{display:none}
+.target-telemetry .gunner-readout-panel,.target-telemetry .fire-readout{
+  position:absolute;bottom:80px;min-width:215px;max-width:30%;padding:10px;
+  background:#04111dc4;border:1px solid #43687b77;line-height:1.7;font-size:10px
+}
+.target-telemetry .gunner-readout-panel{left:16px}
+.target-telemetry .fire-readout{right:16px}
+.target-telemetry .gunner-readout-panel strong,.target-telemetry .gunner-readout-panel small{display:block}
+.target-telemetry .gunner-readout-panel strong{font-size:12px;color:#d5ecf6}
+.target-telemetry .gunner-readout-panel small{color:#91b4c9}
+.target-telemetry .gunner-readout-panel b,.target-telemetry .fire-readout b{color:#d9e9f3}
+.target-telemetry .gunner-readout-panel div,.target-telemetry .fire-readout div{display:flex;gap:12px;justify-content:space-between}
+/* Above the caption, not through it. */
+.target-telemetry .charge-track{position:absolute;bottom:76px;left:calc(50% - 100px);
+  width:200px;height:3px;background:#2c435566;border:1px solid #8cb3c277}
+.target-telemetry .charge-fill{display:block;width:0;height:100%;background:#85bdcf}
+.target-telemetry.cerberus-hud .scope-center{color:#e0b589}
+.target-telemetry.reaper-hud .scope-center{color:#bf7179}
+@media(max-width:800px){
+  .target-telemetry .gunner-readout-panel,.target-telemetry .fire-readout{
+    max-width:47%;min-width:0;font-size:9px;bottom:65px}
+  .target-telemetry .scope-bottom{display:none}
+}
+
+
+/* Diegetic optical cues: restrained, no flashing or full-screen whiteout. */
+.target-telemetry .gunnery-warning{
+  position:absolute;left:50%;top:calc(var(--gunnery-top, 112px) + 48px);transform:translateX(-50%);
+  color:#ddb988;letter-spacing:.1em;font:10px ui-monospace,monospace;
+  text-shadow:0 1px 5px #000;white-space:nowrap;opacity:.86
+}
+.target-telemetry .gunnery-warning:empty{display:none}
+.target-telemetry.signal-lost{
+  background:rgba(2,6,11,.86);
+  color:#9aafbf;
+  transition:background .17s ease-out;
+}
+.target-telemetry.signal-lost .target-scope .scope-center,
+.target-telemetry.signal-lost .target-scope .scope-bottom,
+.target-telemetry.signal-lost .target-marker,
+.target-telemetry.signal-lost .target-panel,
+.target-telemetry.signal-lost .fire-readout,
+.target-telemetry.signal-lost .charge-track{visibility:hidden}
+.target-telemetry.signal-lost .gunnery-line{
+  top:50%;color:#c5d5df;font-size:14px;letter-spacing:.18em
+}
+
+
+/* Optical tracking is four quiet open corners, never a coloured box painted
+   over the target. No artificial glow, centred square or full-screen flash. */
+.target-telemetry .target-marker{
+  width:60px;height:60px;border:0;box-shadow:none;background:transparent;
+  color:rgba(150,209,235,.65);opacity:.80;
+}
+.target-telemetry .target-marker:before,
+.target-telemetry .target-marker:after,
+.target-telemetry .target-marker span:before,
+.target-telemetry .target-marker span:after{
+  content:'';position:absolute;width:11px;height:11px;
+  background:none;transform:none;
+  box-shadow:none;
+}
+.target-telemetry .target-marker:before{
+  left:0;top:0;right:auto;bottom:auto;
+  border-top:1px solid currentColor;border-left:1px solid currentColor;
+}
+.target-telemetry .target-marker:after{
+  left:auto;top:0;right:0;bottom:auto;
+  border-top:1px solid currentColor;border-right:1px solid currentColor;
+}
+.target-telemetry .target-marker span:before{
+  left:0;top:auto;right:auto;bottom:0;
+  border-bottom:1px solid currentColor;border-left:1px solid currentColor;
+}
+.target-telemetry .target-marker span:after{
+  left:auto;top:auto;right:0;bottom:0;
+  border-bottom:1px solid currentColor;border-right:1px solid currentColor;
+}
+.target-telemetry.impact .target-marker,
+.stage.gunnery-active .target-telemetry.impact .target-marker{
+  animation:none;filter:brightness(1.12);
+}
+.target-telemetry .gunner-readout-panel{pointer-events:none}
+
+
+/* 4K / TV-safe interface: no controls may be stranded beyond a clipped screen.
+   The renderer canvases remain native resolution; only #ui scales independently. */
+.screen { min-width: 0; min-height: 0; }
+.screen-header, .screen-footer { flex: 0 0 auto; flex-wrap: wrap; min-width: 0; }
+.screen-body { min-height: 0; min-width: 0; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--blue-dim) transparent; }
+.screen-body .grid2, .screen-body .grid3 { min-width: 0; }
+.screen-body .grid2 > *, .screen-body .grid3 > * { min-width: 0; }
+.screen-footer { position: relative; z-index: 2; background: rgba(5, 12, 24, .98); }
+.screen-footer .btn { min-height: 40px; }
+.menu { min-height: 0; min-width: 0; }
+.menu-left { box-sizing: border-box; min-width: 0; max-width: 100%; max-height: 100%; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--blue-dim) transparent; }
+.menu .btn { flex: 0 0 auto; min-height: 40px; }
+.menu-info { max-width: calc(100% - 24px); max-height: calc(100% - 24px); overflow-y: auto; }
+.hud-left, .hud-right { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: var(--blue-dim) transparent; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid #bceaff; outline-offset: 3px;
+}
+.screen .panel { box-shadow: inset 0 1px 0 rgba(157, 212, 255, .09); }
+.screen .btn { transition: background .16s ease, border-color .16s ease, filter .16s ease; }
+.screen .btn:hover { filter: brightness(1.14); }
+.screen-header { background: linear-gradient(90deg, rgba(14,38,66,.72), rgba(4,12,22,.65)); }
+@media (max-width: 1350px) {
+  .screen-body .grid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .menu-left { width: min(480px, 100%); }
+}
+@media (max-width: 850px) {
+  .screen-body .grid2, .screen-body .grid3 { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-height: 750px) {
+  .menu-left { gap: 6px; padding-top: 14px; padding-bottom: 14px; }
+  .menu-tagline { margin-bottom: 5px; }
+  .menu .btn { padding-block: 7px; min-height: 36px; }
+  .screen-header { padding-top: 10px; padding-bottom: 10px; }
+  .screen-footer { padding-top: 8px; padding-bottom: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .screen, .screen .btn, .panel { animation: none !important; transition: none !important; }
+}
+
+
+/* Original command-interface finishing: restrained military holography, no
+   copyrighted game assets and no battle-scene postprocessing cost. */
+.menu-right {
+  background: radial-gradient(ellipse at 72% 36%, rgba(31, 97, 142, .16), transparent 54%),
+              linear-gradient(125deg, rgba(4, 19, 35, .2), rgba(2, 8, 16, .6));
+}
+.menu-right .grid-bg { animation: rw-grid-drift 34s linear infinite; }
+@keyframes rw-grid-drift { to { background-position: 96px 48px; } }
+.menu-title { text-shadow: 0 0 24px rgba(85, 172, 239, .18); }
+.menu-title span { text-shadow: 0 0 14px rgba(70, 168, 240, .24); }
+.menu .btn { border-left: 2px solid rgba(106, 185, 241, .46); }
+.menu .btn.primary { border-left: 3px solid var(--orange); }
+.screen-header { position: relative; }
+.screen-header::after {
+  content: ''; position: absolute; bottom: 0; left: 0; height: 1px;
+  width: min(520px, 60%); pointer-events: none;
+  background: linear-gradient(90deg, var(--cyan), rgba(79,163,255,.15), transparent);
+}
+.screen:not(.transparent) .panel-title { text-shadow: 0 0 12px rgba(88, 167, 233, .18); }
+.screen:not(.transparent) .panel::before { opacity: .7; }
+.menu-left > .btn { animation: rw-menu-arrive .28s ease-out backwards; }
+@keyframes rw-menu-arrive { from { opacity: .6; translate: -8px 0; } to { opacity: 1; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .menu-right .grid-bg, .menu-left > .btn { animation: none !important; }
+}
+
+/* Unobstructed optical gunnery: faint hairlines and compact target corners. */
+.target-telemetry .scope-center,
+.stage.gunnery-active .target-telemetry .scope-center {
+  font-size:13px; font-weight:300; opacity:.32; text-shadow:none;
+}
+.target-telemetry .scope-center:before,
+.stage.gunnery-active .target-telemetry .scope-center::before {
+  width:44px; height:44px; border:1px solid rgba(160,210,230,.13);
+  box-shadow:none; background:transparent;
+}
+.target-telemetry .target-marker,
+.stage.gunnery-active .target-telemetry .target-marker {
+  width:38px; height:38px; border:0; box-shadow:none;
+  color:rgba(155,205,227,.5); opacity:.40; background:transparent;
+}
+.target-telemetry .target-marker:before,
+.target-telemetry .target-marker:after,
+.target-telemetry .target-marker span:before,
+.target-telemetry .target-marker span:after {
+  width:7px; height:7px; border-width:1px; background:transparent;
+}
+.target-telemetry .gunnery-zoom {
+  position:absolute; right:22px; top:108px; z-index:3;
+  pointer-events:auto; cursor:pointer; padding:7px 10px;
+  background:rgba(6,18,28,.67); color:#a6c5d5;
+  border:1px solid rgba(143,189,212,.24);
+  font:10px ui-monospace,monospace; letter-spacing:.06em;
+}
+.target-telemetry .gunnery-zoom:hover,.target-telemetry .gunnery-zoom:focus-visible {
+  color:#edf9ff; border-color:rgba(173,212,232,.75);
+}
+
+/* Theatre mode: the battle and nothing else (src/ui/screens/theatre.ts). */
+/* `#ui > *` takes the pointer; the theatre must let the battle under it have the mouse. */
+#ui > .theatre { position: absolute; inset: 0; pointer-events: none; z-index: 40; }
+#ui > .theatre[hidden] { display: none; }
+.theatre-bar, .theatre-hint { pointer-events: none; }
+.theatre-bar { position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height 0.5s ease; }
+.theatre-bar.top { top: 0; }
+.theatre-bar.bottom { bottom: 0; }
+/* Cinema bars frame the picture at 2.39 to 1; on a window already that wide they have no height. */
+.theatre.bars .theatre-bar { height: max(0px, calc((100vh - 100vw / 2.39) / 2)); }
+.theatre-strip { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 6px; align-items: center; padding: 8px 12px; background: rgba(6, 9, 15, 0.78); border: 1px solid rgba(79, 163, 255, 0.28); border-radius: 4px; pointer-events: auto; opacity: 1; white-space: nowrap; }
+.theatre-speed { min-width: 44px; text-align: center; color: var(--cyan); font-size: 13px; }
+.theatre-gap { width: 10px; }
+.theatre-hint { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); font-family: var(--mono); font-size: 11px; letter-spacing: 0.22em; color: var(--text-dim); opacity: 0; white-space: nowrap; }
+.theatre-hint.shown { animation: theatrehint 5s ease 1 forwards; }
+@keyframes theatrehint { 0% { opacity: 0; } 10% { opacity: 0.9; } 75% { opacity: 0.9; } 100% { opacity: 0; } }
+/* The mouse has been still: put the strip and the pointer away. */
+/* It fades out and comes back at once: a control that fades in is late when frames are slow. */
+body.theatre-idle .theatre-strip { opacity: 0; pointer-events: none; transition: opacity 0.35s ease; }
+body.theatre-idle, body.theatre-idle * { cursor: none !important; }
+
+/* ---------- a console for each faction (src/ui/factionTheme.ts) ----------
+   The colours come from custom properties set on the interface. These rules are the shapes: the cut of the panels and
+   buttons, the lettering of the headings, and the banner. The layout is the same for every faction. */
+.hud { color: var(--text); }
+.faction-banner { font-family: var(--mono); padding: 2px 4px 0; line-height: 1.25; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); pointer-events: none; }
+.faction-banner b { display: block; font-size: 13px; font-weight: 600; letter-spacing: 0.32em; color: var(--blue); }
+.faction-banner small { display: block; font-size: 9px; letter-spacing: 0.28em; color: var(--text-dim); }
+/* Turian: hard symmetric chamfers, rank bars. */
+.hud[data-faction='turian'] { --cut: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%, 0 14px); --btn-cut: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%, 0 6px); }
+.hud[data-faction='turian'] .panel-title { letter-spacing: 0.36em; border-bottom: 1px solid var(--line); padding-bottom: 5px; }
+/* Asari: no corners at all. */
+.hud[data-faction='asari'] { --cut: none; --btn-cut: none; }
+.hud[data-faction='asari'] .panel { border-radius: 16px; }
+.hud[data-faction='asari'] .btn { border-radius: 999px; text-align: center; }
+.hud[data-faction='asari'] .panel::before { left: 16px; width: calc(100% - 32px); background: linear-gradient(90deg, transparent, var(--blue), transparent); }
+.hud[data-faction='asari'] .panel-title { letter-spacing: 0.22em; font-family: var(--sans); font-size: 12px; }
+/* Salarian: one clipped corner each way, fine print. */
+.hud[data-faction='salarian'] { --cut: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px)); --btn-cut: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 7px 100%, 0 calc(100% - 7px)); }
+.hud[data-faction='salarian'] .panel-title { letter-spacing: 0.18em; font-size: 10px; }
+.hud[data-faction='salarian'] .panel-title::before { content: '\25B8'; margin-right: 6px; color: var(--cyan); }
+/* Quarian: salvaged and patched: a heavier frame and a doubled top line. */
+.hud[data-faction='quarian'] .panel { border-width: 2px; border-style: double; border-color: var(--line-strong); }
+.hud[data-faction='quarian'] .panel::before { height: 3px; background: repeating-linear-gradient(90deg, var(--blue) 0 14px, transparent 14px 20px); }
+/* Geth: square, dashed, evenly spaced. */
+.hud[data-faction='geth'] { --cut: none; --btn-cut: none; }
+.hud[data-faction='geth'] .panel { border-style: dashed; backdrop-filter: none; }
+.hud[data-faction='geth'] .panel::before { background: var(--blue); opacity: 0.35; height: 1px; }
+.hud[data-faction='geth'] .panel-title { letter-spacing: 0.5em; font-size: 10px; }
+/* Cerberus: black and white with a hazard stripe. */
+.hud[data-faction='cerberus'] .panel::before { height: 4px; opacity: 1; background: repeating-linear-gradient(-45deg, var(--blue) 0 8px, #0e0c0a 8px 16px); }
+.hud[data-faction='cerberus'] .panel-title { color: var(--cyan); letter-spacing: 0.34em; }
+.hud[data-faction='cerberus'] .faction-banner b { color: var(--cyan); }
+/* Reaper: long diagonal cuts, nothing soft. */
+.hud[data-faction='reaper'] { --cut: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px)); --btn-cut: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px)); }
+.hud[data-faction='reaper'] .panel::before { height: 3px; background: linear-gradient(90deg, var(--red), var(--blue) 30%, transparent 85%); opacity: 1; }
+.hud[data-faction='reaper'] .panel-title { letter-spacing: 0.44em; }
+.hud[data-faction='reaper'] .hud-clock { color: var(--blue); }
+
+
+/* An area dragged on the battle (src/ui/areaOrders.ts): a frame, and a ring where an order lands. Neither takes the
+   pointer: `#ui > *` would otherwise put them between the mouse and the battle. */
+#ui > .select-box, #ui > .order-ping { pointer-events: none; }
+.select-box { position: absolute; z-index: 6; border: 1px solid var(--cyan, #4fa3ff); background: color-mix(in srgb, var(--cyan, #4fa3ff) 12%, transparent); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45) inset; }
+.select-box.attack { border-color: #ff5a4a; background: rgba(255, 90, 74, 0.12); }
+.order-ping { position: absolute; z-index: 6; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 2px solid var(--cyan, #4fa3ff); animation: order-ping 0.7s ease-out forwards; }
+.order-ping.attack { border-color: #ff5a4a; }
+@keyframes order-ping { from { transform: scale(0.6); opacity: 1; } to { transform: scale(4.5); opacity: 0; } }
+
+/* The first-person view (src/ui/screens/cockpitOverlay.ts). `#ui > *` takes the pointer; this must not. */
+#ui > .cockpit { pointer-events: none; }
+.cockpit { position: absolute; inset: 0; z-index: 4; overflow: hidden; --cockpit: #6fc2ff; color: var(--cockpit); font-family: var(--mono, monospace); font-size: 12px; letter-spacing: 0.08em; text-shadow: 0 0 6px rgba(0, 0, 0, 0.9); }
+.cockpit[data-faction="turian"] { --cockpit: #9fe0ff; }
+.cockpit[data-faction="cerberus"] { --cockpit: #ffb14a; }
+.cockpit[data-faction="geth"] { --cockpit: #8fffd0; }
+.cockpit[data-faction="quarian"] { --cockpit: #c9a6ff; }
+.cockpit[data-faction="salarian"] { --cockpit: #7fffa8; }
+.cockpit[data-faction="asari"] { --cockpit: #b9a8ff; }
+.cockpit[data-style="optic"] { --cockpit: #ff5a4a; }
+.cockpit-read { position: absolute; white-space: pre; line-height: 1.5; }
+.cockpit-read.left { left: 9%; bottom: 17%; }
+.cockpit-read.right { right: 9%; bottom: 17%; text-align: right; }
+.cockpit-read.target { left: 50%; bottom: 8%; transform: translateX(-50%); text-align: center; }
+.cockpit-title { position: absolute; left: 50%; top: var(--cockpit-top, 9%); transform: translateX(-50%); font-size: 11px; opacity: 0.8; }
+.cockpit-reticle { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border: 1px solid var(--cockpit); border-radius: 50%; opacity: 0.75; }
+.cockpit-reticle::before, .cockpit-reticle::after { content: ''; position: absolute; background: var(--cockpit); }
+.cockpit-reticle::before { left: 50%; top: -9px; bottom: -9px; width: 1px; }
+.cockpit-reticle::after { top: 50%; left: -9px; right: -9px; height: 1px; }
+.cockpit-bracket { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 1px solid var(--cockpit); clip-path: polygon(0 0, 30% 0, 30% 8%, 8% 8%, 8% 30%, 0 30%, 0 70%, 8% 70%, 8% 92%, 30% 92%, 30% 100%, 0 100%, 0 0, 100% 0, 100% 30%, 92% 30%, 92% 8%, 70% 8%, 70% 0, 100% 0, 100% 100%, 70% 100%, 70% 92%, 92% 92%, 92% 70%, 100% 70%, 100% 100%, 0 100%); }
+/* A canopy: two struts from the sill to the top of the frame, and the sill itself. */
+.cockpit[data-style="canopy"] .cockpit-frame { position: absolute; inset: 0; background:
+  linear-gradient(104deg, transparent 0 19.2%, rgba(8, 12, 18, 0.94) 19.4% 21.2%, transparent 21.4%),
+  linear-gradient(-104deg, transparent 0 19.2%, rgba(8, 12, 18, 0.94) 19.4% 21.2%, transparent 21.4%),
+  radial-gradient(120% 34% at 50% 108%, rgba(8, 12, 18, 0.96) 0 72%, transparent 73%); }
+.cockpit[data-style="canopy"] .cockpit-frame::after { content: ''; position: absolute; left: 12%; right: 12%; bottom: 11.5%; height: 1px; background: var(--cockpit); opacity: 0.35; }
+/* A bridge: a deep sill, a brow, and two mullions. */
+.cockpit[data-style="bridge"] .cockpit-frame { position: absolute; inset: 0; background:
+  linear-gradient(to bottom, rgba(8, 12, 18, 0.95) 0 5.5%, transparent 5.7% 86%, rgba(8, 12, 18, 0.95) 86.2%),
+  linear-gradient(to right, transparent 0 27.6%, rgba(8, 12, 18, 0.9) 27.8% 28.6%, transparent 28.8% 71.2%, rgba(8, 12, 18, 0.9) 71.4% 72.2%, transparent 72.4%); }
+.cockpit[data-style="bridge"] .cockpit-read.left, .cockpit[data-style="bridge"] .cockpit-read.right { bottom: 3%; }
+.cockpit[data-style="bridge"] .cockpit-read.target { bottom: auto; top: calc(var(--cockpit-top, 9%) + 26px); }
+/* A modelled bridge is drawn round the camera (src/rendering/interior): its windows are its own, and the words
+   stand clear of its instruments. */
+.cockpit[data-style="bridge"][data-interior="modelled"] .cockpit-frame { background: none; }
+/* The glass across the bow carries the boresight (the tactical display): a second one drawn over it would double it. */
+.cockpit[data-style="bridge"][data-interior="modelled"] .cockpit-reticle { display: none; }
+/* The ship's state, its name and its target are on the rail's own displays. */
+.cockpit[data-style="bridge"][data-interior="modelled"] .cockpit-read.left, .cockpit[data-style="bridge"][data-interior="modelled"] .cockpit-read.right,
+.cockpit[data-style="bridge"][data-interior="modelled"] .cockpit-read.target, .cockpit[data-style="bridge"][data-interior="modelled"] .cockpit-title { display: none; }
+/* An optic: the eye's own round field, red, with a slow sweep. */
+.cockpit[data-style="optic"] .cockpit-frame { position: absolute; inset: 0; background:
+  radial-gradient(circle at 50% 50%, transparent 0 34vh, rgba(120, 12, 6, 0.22) 44vh, rgba(10, 2, 2, 0.93) 52vh),
+  repeating-linear-gradient(to bottom, rgba(255, 60, 40, 0.05) 0 1px, transparent 1px 4px); }
+.cockpit[data-style="optic"] .cockpit-reticle { width: 120px; height: 120px; margin: -60px 0 0 -60px; border-style: dashed; animation: cockpit-sweep 14s linear infinite; }
+.cockpit[data-style="optic"] .cockpit-read.left { left: 50%; bottom: auto; top: 24%; transform: translateX(-34vh); }
+.cockpit[data-style="optic"] .cockpit-read.right { right: 50%; bottom: auto; top: 24%; transform: translateX(34vh); }
+.cockpit[data-style="optic"] .cockpit-read.target { bottom: 22%; }
+.cockpit[data-style="optic"] .cockpit-title { top: 20%; }
+@keyframes cockpit-sweep { to { transform: rotate(360deg); } }
+
+/* Interference across the picture while its exposure recovers from a detonation's flash (src/ui/app.ts). */
+#ui > .sensor-interference { pointer-events: none; }
+.sensor-interference { position: absolute; inset: 0; z-index: 3; opacity: 0; mix-blend-mode: screen;
+  background: repeating-linear-gradient(to bottom, rgba(210, 228, 255, 0.5) 0 1px, transparent 1px 3px), linear-gradient(to bottom, transparent 0 38%, rgba(220, 235, 255, 0.35) 40% 41%, transparent 43% 71%, rgba(220, 235, 255, 0.25) 72% 72.6%, transparent 74%); }
+@media (prefers-reduced-motion: reduce) { .sensor-interference { display: none; } }
+
+/* The helm's readout, while the player has a ship's helm: one line at the foot of the picture, over the battle. */
+.helm-readout { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 6; padding: 6px 14px; pointer-events: none; white-space: nowrap;
+  font: 600 12px/1.2 Consolas, "Roboto Mono", monospace; letter-spacing: 0.08em; color: #eaf6ff; background: rgba(4, 14, 26, 0.78); border: 1px solid rgba(157, 255, 214, 0.55); border-radius: 3px;
+  text-shadow: 0 0 6px rgba(120, 200, 255, 0.5); }

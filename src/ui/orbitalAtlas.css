@@ -1,0 +1,130 @@
+.orbital-atlas {
+  width: 100vw;
+  height: 100dvh;
+  max-height: none;
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+  margin: 0;
+  color: var(--text);
+  background: #030811;
+  border: none;
+  font: 500 clamp(14px, min(1.2vw, 2vh), 36px)/1.3 var(--sans);
+}
+.orbital-atlas[open] { display: grid; grid-template-columns: clamp(190px, 21vw, 520px) minmax(0, 1fr); }
+.orbital-atlas::backdrop { background: #030811; }
+.orbital-atlas button {
+  font: 600 1em var(--head);
+  text-transform: uppercase;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  letter-spacing: .1em;
+}
+.orbital-atlas button:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.orbital-atlas button:hover { color: var(--orange); background: #458ac91f; }
+.orbital-atlas aside {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 1.3em 0 .95em;
+  background: linear-gradient(150deg,#11253a,#07101b 57%,#030914);
+  border-right: 1px solid var(--line);
+}
+.orbital-atlas aside > button { padding: .4em 1.7em; align-self: start; color: var(--text-dim); }
+.orbital-atlas h1 { font: 600 1.85em var(--head); text-transform: uppercase; letter-spacing: .035em; margin: .4em .85em .65em; }
+.orbital-atlas nav { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--blue-dim) transparent; }
+.orbital-atlas nav button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  min-height: max(2.36em, 5.07vh);
+  gap: 1em;
+  padding: .42em 1.3em;
+  border-left: .18em solid transparent;
+  border-bottom: 1px solid #abceff17;
+  font: 500 1em var(--sans);
+  text-transform: none;
+  letter-spacing: .01em;
+}
+.orbital-atlas nav button span { color: #8ca2be; font: 500 .76em var(--mono); }
+.orbital-atlas nav [aria-pressed=true] {
+  border-left-color: var(--orange);
+  background: linear-gradient(90deg,#dc9b393b,#ec9a2012);
+  color: #ffe0a6;
+}
+.orbital-atlas nav [aria-pressed=true] span { color: var(--orange); }
+.orbital-atlas main { min-height: 0; display: grid; grid-template-rows: minmax(0,1fr) auto; }
+.atlas-view { position: relative; }
+.atlas-view canvas { display: block; height: 100%; width: 100%; cursor: grab; touch-action: none; }
+.atlas-view canvas:active { cursor: grabbing; }
+.atlas-view small, .atlas-system, .atlas-status {
+  font: 500 .76em var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .15em;
+}
+.atlas-view small { position: absolute; left: 2.5vw; bottom: 1.7em; pointer-events: none; color: #c3d4eb; text-shadow: 0 1px 3px #010715; }
+.atlas-status { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); }
+.atlas-focus, .atlas-tools { position: absolute; top: 1.6em; display: flex; align-items: center; }
+.atlas-focus { left: 2.5vw; }
+.atlas-tools { right: 2.5vw; }
+.atlas-view button, .atlas-view output {
+  display: grid;
+  place-items: center;
+  height: 2.45em;
+  min-width: 2.45em;
+  font-size: .93em;
+  background: #051222df;
+  padding: 0 .88em;
+  border: 1px solid #9abae55c;
+}
+.atlas-view output { font-family: var(--mono); color: var(--blue); letter-spacing: .04em; }
+.atlas-view button[aria-pressed=true] { color: var(--orange); border-color: var(--orange); }
+.orbital-atlas section {
+  background: linear-gradient(105deg,#0c1928,#060e19);
+  border-top: 1px solid var(--line);
+  padding: 1.6em 2.5vw;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2em;
+}
+.atlas-system { color: var(--orange); white-space: pre-wrap; }
+.orbital-atlas h2 { font: 600 2.8em/1.12 var(--head); margin: .09em 0 .12em; letter-spacing: .012em; text-transform: uppercase; }
+.orbital-atlas p { max-width: 48em; margin: 0; color: #cbd9ea; line-height: 1.36; }
+.orbital-atlas .atlas-use, .orbital-atlas .atlas-use:hover {
+  flex: none;
+  background: linear-gradient(115deg,#ffb14b,#ffd592);
+  padding: 1em 1.34em;
+  color: #1b1000;
+}
+.orbital-atlas .atlas-use::after { content: '  ›'; margin-left: 1em; }
+.orbital-atlas .atlas-use:hover { filter: brightness(1.12); }
+@media (max-height: 670px), (max-width: 950px) {
+  .orbital-atlas aside { padding: .6em 0; }
+  .orbital-atlas section { padding-block: 1em; }
+  .orbital-atlas h2 { font-size: 2.18em; }
+  .atlas-tools, .atlas-focus { top: .8em; }
+  .atlas-view small { bottom: .8em; }
+}
+@media (max-width: 760px) {
+  .orbital-atlas[open] { grid-template-columns: 1fr; grid-template-rows: auto minmax(0,1fr); }
+  .orbital-atlas aside { flex-direction: row; align-items: center; }
+  .orbital-atlas h1, .orbital-atlas nav button span, .atlas-view small { display: none; }
+  .orbital-atlas aside > button { flex: none; white-space: nowrap; padding: .65em; }
+  .orbital-atlas nav { display: flex; overflow-x: auto; }
+  .orbital-atlas nav button { width: auto; white-space: nowrap; padding: 0 .7em; }
+  .orbital-atlas section { flex-wrap: wrap; gap: 1em; }
+  .atlas-tools { top: auto; bottom: .8em; }
+}
+.field .view-location { margin: .5em 0; width: 100%; display: flex; justify-content: space-between; }
+.field .view-location::after {
+  content: '';
+  width: .64em;
+  height: .64em;
+  margin: auto .25em;
+  border-right: 1.5px solid currentColor;
+  border-top: 1.5px solid currentColor;
+  background: linear-gradient(135deg, transparent 42%, currentColor 44% 56%, transparent 58%);
+}

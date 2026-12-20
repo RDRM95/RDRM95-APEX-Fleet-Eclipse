@@ -1,0 +1,4 @@
+{"ships":92,"ticks":200,"tickSeconds":0.05,"meanStepMs":2.982,"p95StepMs":6.467,"worstStepMs":106.66,"simMsPerRealSecondAt1x":59.6,"events":242}
+{"ships":552,"ticks":200,"tickSeconds":0.05,"meanStepMs":8.702,"p95StepMs":16.795,"worstStepMs":75.12,"simMsPerRealSecondAt1x":174,"events":719}
+{"ships":1104,"ticks":200,"tickSeconds":0.05,"meanStepMs":17.867,"p95StepMs":42.375,"worstStepMs":136.01,"simMsPerRealSecondAt1x":357.3,"events":1242}
+{"ships":2208,"ticks":200,"tickSeconds":0.05,"meanStepMs":33.259,"p95StepMs":59.724,"worstStepMs":135.61,"simMsPerRealSecondAt1x":665.2,"events":2333}

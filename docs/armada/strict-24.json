@@ -1,0 +1,77 @@
+{
+  "host": {
+    "node": "v24.22.3",
+    "platform": "linux",
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "availableParallelism": 2
+  },
+  "rules": "strict_lore",
+  "seed": 42,
+  "layout": "three_dimensional",
+  "startingDistanceKm": 24,
+  "results": [
+    {
+      "deployed": [
+        128,
+        128
+      ],
+      "setupMs": 20.15,
+      "ticks": 200,
+      "simulatedSeconds": 10,
+      "wallMs": 885.28,
+      "meanMs": 4.43,
+      "p50Ms": 3.44,
+      "p95Ms": 7.24,
+      "worstMs": 46.42,
+      "over50ms": 0,
+      "aliveAtEnd": [
+        117,
+        124
+      ],
+      "fired": 822,
+      "events": 1462
+    },
+    {
+      "deployed": [
+        1024,
+        1024
+      ],
+      "setupMs": 73.98,
+      "ticks": 200,
+      "simulatedSeconds": 10,
+      "wallMs": 4393.61,
+      "meanMs": 21.97,
+      "p50Ms": 21.21,
+      "p95Ms": 28.09,
+      "worstMs": 95.23,
+      "over50ms": 2,
+      "aliveAtEnd": [
+        1005,
+        1021
+      ],
+      "fired": 1161,
+      "events": 3787
+    },
+    {
+      "deployed": [
+        2048,
+        2048
+      ],
+      "setupMs": 159.47,
+      "ticks": 200,
+      "simulatedSeconds": 10,
+      "wallMs": 8225.51,
+      "meanMs": 41.13,
+      "p50Ms": 41.03,
+      "p95Ms": 49.18,
+      "worstMs": 80.23,
+      "over50ms": 9,
+      "aliveAtEnd": [
+        2034,
+        2044
+      ],
+      "fired": 894,
+      "events": 5377
+    }
+  ]
+}

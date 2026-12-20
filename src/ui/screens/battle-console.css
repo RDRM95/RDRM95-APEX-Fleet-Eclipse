@@ -1,0 +1,429 @@
+/* The HUD lives in #ui's scaled coordinate system. Size from that container,
+   retaining the console colours and silhouettes supplied by each fleet. */
+#ui > .hud {
+  --rail: clamp(218px, 19cqw, 334px);
+  --orders: clamp(284px, 22cqw, 380px);
+  --gutter: clamp(7px, .72cqw, 15px);
+  --unit: clamp(12px, .82cqw, 16px);
+  --quiet-line: color-mix(in srgb, var(--line) 55%, transparent);
+  font-size: var(--unit);
+  z-index: 5;
+}
+.hud :is(.hud-top, .hud-left, .hud-right, .hud-bottom) {
+  gap: var(--gutter);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.hud :is(.hud-top, .hud-left, .hud-right, .hud-bottom) > .panel {
+  min-width: 0;
+  padding: .65em .8em;
+  background: linear-gradient(113deg, var(--panel), #040c18e8), #0713205e;
+  border-color: var(--quiet-line);
+  backdrop-filter: none;
+}
+.hud[data-faction] .panel .panel-title {
+  font-size: max(11px, .8em);
+  letter-spacing: .12em;
+  padding: 0;
+  line-height: 1.3;
+  gap: .45em;
+  margin: 0 0 .54em;
+}
+.hud .panel-title > .btn { flex-shrink: 0; }
+.hud :is(.hud-top, .hud-left, .hud-right, .hud-bottom) .btn {
+  font: 500 1em/1.05 var(--head);
+  text-align: center;
+  padding: .37em .5em;
+  letter-spacing: .045em;
+  min-width: 0;
+  border-color: var(--quiet-line);
+}
+.hud .panel .btn.active {
+  box-shadow: inset 0 -2px var(--cyan);
+  border-color: var(--line);
+  color: white;
+}
+.hud .panel .btn:hover:enabled, .hud .panel :is(.btn, select):focus-visible {
+  border-color: var(--cyan);
+  background-color: var(--btn-hover);
+}
+.hud .hud-top {
+  inset: var(--gutter) var(--gutter) auto;
+  display: grid;
+  grid-template-columns: 21fr 15fr 33fr 14fr 17fr;
+  align-items: stretch;
+}
+.hud .hud-top > .panel { padding: .55em .7em; }
+.hud .hud-top .panel-title { white-space: nowrap; }
+.hud .mission .panel-title span:first-child, .hud .hud-timeline > *, .hud .camera-cue {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.hud .hud-top .mission .panel-title {
+  font: 600 1.23em/1.15 var(--head);
+  letter-spacing: .04em;
+  color: var(--text);
+  margin-bottom: .15em;
+}
+.hud .mission .badge { letter-spacing: .06em; padding: 2px 4px; }
+.hud .mission .hud-clock {
+  display: flex;
+  align-items: center;
+  gap: .5em;
+  font-size: 1.96em;
+  line-height: 1.35;
+}
+.hud .mission .hud-clock small {
+  font-size: .46em;
+  letter-spacing: .04em;
+  color: var(--cyan);
+}
+.hud .force-strength {
+  display: flex;
+  align-items: center;
+  gap: 1.2em;
+  font: 500 .94em var(--mono);
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.hud .force-strength b { font-weight: 500; color: var(--cyan); }
+.hud .force-strength span + span b { color: var(--red); }
+.hud .camera-bank, .hud .sim-rate { display: flex; flex-direction: column; }
+.hud .hud-top :is(.camera-keys, .hud-speed, .display-tools) {
+  display: grid;
+  flex: 1;
+  align-items: stretch;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+}
+.hud .hud-top .hud-speed { grid-template-columns: minmax(0, .74fr) minmax(0, 1.18fr) minmax(0, 1fr) minmax(0, .89fr); }
+.hud .hud-top .display-tools { grid-template-columns: 1.1fr 1fr; }
+.hud .display-tools .hud-panels-toggle { display: block; }
+.hud .hud-top .btn { padding: .25em .12em; letter-spacing: .02em; }
+.hud .hud-speed .btn { font: 500 .93em var(--mono); }
+.hud .hud-speed [data-action='pause'] { grid-row: span 2; }
+.hud .hud-top [data-action='menu'] { color: var(--orange); }
+.hud .camera-cue {
+  font: 500 1.08em var(--sans);
+  color: var(--text-dim);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.hud .camera-keys .btn::before {
+  content: attr(data-key);
+  font: 500 .83em var(--mono);
+  margin-right: .5em;
+  color: var(--cyan);
+}
+.hud .hud-timeline > div + div { color: var(--text-dim); }
+.hud .hud-timeline strong {
+  display: block;
+  margin: .24em 0 .04em;
+  font: 600 1.25em var(--head);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.hud .hud-timeline small { display: block; font-size: .93em; }
+
+/* Keep flight space clear. Panels are an explicit opt-in in the seat, or on a narrow window. */
+.hud:not(.panels-open) :is(.hud-left, .hud-right, .hud-bottom), .hud.at-helm .hud-bottom { display: none; }
+.hud .hud-left { left: var(--gutter); top: var(--hud-left-top); width: var(--rail); }
+.hud .hud-right { right: var(--gutter); top: var(--hud-right-top); width: var(--orders); }
+.hud :is(.hud-left,.hud-right) { bottom: var(--gutter); height: auto; }
+.hud .faction-banner {
+  padding: .44em .75em;
+  background: linear-gradient(90deg, #040c18f2 25%, #040c187a);
+  border-left: 3px solid var(--blue);
+}
+.hud .faction-banner b { font: 600 1.23em var(--head); letter-spacing: .1em; color: var(--cyan); }
+.hud .faction-banner small { font-size: .8em; letter-spacing: .15em; }
+.hud .ship-list { font-size: 1.05em; scrollbar-width: thin; }
+.hud .ship-row {
+  grid-template-columns: 1em minmax(0, 1fr) 26%;
+  padding: .36em .22em;
+  align-items: center;
+  border-bottom: 1px solid #b3d8ff12;
+}
+.hud .ship-row::before {
+  content: '';
+  height: 1em;
+  background: var(--cyan);
+  clip-path: polygon(50% 8%, 95% 94%, 50% 65%, 5% 94%);
+}
+.hud .red .ship-row::before { background: var(--red); }
+.hud .ship-row[data-role='frigate']::before { transform: scale(.68); }
+.hud .ship-row[data-role='carrier']::before { clip-path: polygon(20% 5%, 80% 5%, 90% 95%, 50% 74%, 10% 95%); }
+.hud .ship-row[data-role='dreadnought']::before { clip-path: polygon(50% 0, 95% 50%, 74% 99%, 26% 99%, 5% 50%); }
+.hud .ship-row[data-role^='reaper']::before { clip-path: polygon(0 36%, 50% 0, 100% 36%, 86% 90%, 50% 40%, 14% 90%); }
+.hud .ship-row[data-role='reaper_destroyer']::before { transform: scale(.72); }
+.hud .ship-row.selected::before { background: var(--orange); }
+.hud .bar { height: 3px; }
+.hud .bar.barrier i { background: var(--cyan); }
+.hud .hud-right .field { font-size: .92em; min-width: 0; letter-spacing: .065em; }
+.hud .hud-right select { font: 500 1.12em var(--sans); padding: .34em; width: 100%; }
+.hud .orders, .hud .ship-actions { gap: 4px; }
+.hud .orders .btn { padding: .53em .23em; }
+.hud .ship-actions { margin-bottom: .66em; }
+.hud .ship-actions[hidden] { display: none; }
+.hud .command-help { color: var(--text-dim); line-height: 1.45; margin-top: .6em; }
+.hud .command-help summary { cursor: pointer; color: var(--cyan); }
+.hud .target-panel .stat {
+  grid-template-columns: 32% minmax(0, 1fr);
+  font-size: .93em;
+  align-items: baseline;
+  padding: .14em 0;
+}
+.hud .target-panel .stat b { font-size: .94em; letter-spacing: .045em; }
+.hud .target-panel .stat span { text-align: right; }
+.hud .stat[data-gauge] {
+  --ink: var(--orange);
+  padding-bottom: .35em;
+  background: linear-gradient(to right, var(--ink) var(--fill), #ffffff1a var(--fill)) bottom / 100% 2px no-repeat;
+}
+.hud .stat[data-gauge='Barriers'] { --ink: var(--cyan); }
+.hud .stat[data-gauge='Armour'] { --ink: #c6d5df; }
+.hud .stat[data-gauge='Heat'] { --ink: var(--red); }
+.hud .battery-readiness, .hud .intel { font-size: .92em; }
+.hud .intel .headline { letter-spacing: .04em; display: flex; justify-content: space-between; }
+.hud .hud-bottom {
+  left: calc(var(--rail) + 2 * var(--gutter));
+  right: calc(var(--orders) + 2 * var(--gutter));
+  bottom: var(--gutter);
+  justify-content: center;
+}
+.hud .hud-bottom > .panel { max-height: 17cqh; overflow-y: auto; scrollbar-width: thin; }
+.hud .signal-panel { flex: 1 1 auto; max-width: 45em; }
+.hud .comms { overflow: auto; max-height: 10cqh; font: 500 .92em/1.45 var(--mono); scrollbar-width: thin; }
+.hud .comms:empty::after { content: 'Listening for transmissions'; color: var(--text-dim); }
+.hud .kill-scoreboard { width: min(46%, 28em); }
+.hud .kill-type-list { max-height: 7cqh; font-size: .92em; }
+.hud .kill-score-columns > div > strong, .hud .kill-type-row { font: 500 .88em var(--mono); }
+.hud .subtitle { bottom: 20cqh; max-width: 48%; }
+.hud .toast { top: var(--hud-notice-top); letter-spacing: .13em; background: #040c18df; }
+.hud .screen > .panel { overflow-y: auto; max-height: 96cqh; max-width: 95%; }
+
+@container (max-width: 1160px) {
+  .hud .hud-top { grid-template-columns: 22fr 17fr 40fr 21fr; }
+  .hud .hud-timeline { display: none; }
+  .hud .camera-keys .btn::before { display: none; }
+}
+@container (max-width: 959px) {
+  .hud .hud-top { grid-template-columns: 1fr 1fr 1.3fr; }
+  .hud .camera-bank { grid-row: 2; grid-column: 1 / -1; }
+  .hud .hud-top .camera-keys { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+  .hud .hud-bottom { display: none; }
+  .hud .hud-left, .hud .hud-right { width: min(46%, 290px); }
+}
+@container (max-width: 650px) {
+  .hud .hud-top { grid-template-columns: 1fr 1fr; }
+  .hud .hud-top .mission { display: none; }
+  .hud .hud-top .camera-keys { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .hud.panels-open .hud-left, .hud.panels-open .hud-right { width: 49%; padding: 2px; }
+}
+
+.hud .sim-rate .panel-title > span:first-child {
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.hud .sim-pace {
+  font: 500 1em var(--mono);
+  color: var(--cyan);
+  letter-spacing: 0;
+  margin-left: auto;
+}
+.hud .fleet-pages {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #081421;
+  display: grid;
+  grid-template-columns: 2.25em minmax(0,1fr) 2.25em;
+  gap: .3em;
+  padding: .25em 0;
+  border-bottom: 1px solid var(--line);
+}
+.hud .fleet-pages select {
+  font: 500 .91em var(--mono);
+  padding: .3em;
+  min-width: 0;
+  width: 100%;
+  text-align: center;
+}
+.hud .hud-left .fleet-pages button.btn {
+  padding: .1em;
+  font-size: 1.45em;
+}
+
+/* Quick camera changes use the title row, leaving all ten camera keys in
+   place. The browsing controls never modify the player's selection. */
+.hud .camera-bank .panel-title { min-width: 0; align-items: center; }
+.hud .camera-cue { flex: 1; text-align: right; }
+.hud .browse-cameras, .hud .hud-utilities { display: flex; gap: 3px; }
+.hud .browse-cameras { flex: 0 0 auto; }
+.hud .hud-top .browse-cameras .btn {
+  min-width: 2.05em;
+  min-height: 1.68em;
+  font-size: 1.05em;
+  padding: .12em .38em;
+}
+.hud .hud-top .browse-cameras [data-action$='-ship'] {
+  min-width: 1.65em;
+  min-height: 1.24em;
+  font: 500 1.45em/1 var(--sans);
+  padding: 0;
+}
+.hud .hud-utilities [data-action='menu'] { flex: 1; }
+.hud .hud-utilities [data-action='shortcuts'] { min-width: 2.25em; color: var(--cyan); font-family: var(--mono); }
+.hud .command-help { width: 100%; }
+.hud .rail-tabs { display: none; }
+.hud .target-name { display: block; font: 600 1.38em/1.05 var(--head); letter-spacing: .025em; }
+.hud .target-class { margin: .24em 0 .66em; font-size: .97em; }
+.hud .condition-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .52em .92em;
+  margin: .6em 0 .82em;
+}
+.hud .condition-grid .stat {
+  display: flex;
+  flex-direction: column;
+  gap: .16em;
+  margin: 0;
+  padding: 0 0 .47em;
+  background-size: 100% 3px;
+  font-size: 1em;
+}
+.hud .condition-grid .stat b { font-size: .87em; letter-spacing: .12em; }
+.hud .condition-grid .stat span { font-size: .98em; text-align: left; }
+.hud .target-panel:not(.show-details) .target-extra { display: none; }
+.hud .target-extra { border-top: 1px solid var(--quiet-line); margin-top: .4em; padding-top: .5em; }
+.hud .target-panel > .stat { grid-template-columns: minmax(6.5em, auto) 1fr; }
+.hud .target-panel [data-action='ship-motion-state'] span { color: var(--cyan); }
+.hud .orders [data-order='retreat'] { color: var(--red); }
+.hud .orders [data-order].active { background: var(--btn-on); border-color: var(--cyan); }
+.hud .orders [data-order='retreat'].active { border-color: var(--red); box-shadow: inset 0 -2px var(--red); }
+
+@container (max-width: 650px) {
+  .hud.panels-open .rail-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    grid-column: 1 / -1;
+    gap: 4px;
+  }
+  .hud .hud-top .rail-tabs .btn { min-height: 2.5em; background: var(--panel); }
+  .hud .rail-tabs .btn.active { color: var(--cyan); box-shadow: inset 0 -2px var(--cyan); }
+  .hud.panels-open[data-rail='orders'] .hud-left,
+  .hud.panels-open[data-rail='ships'] .hud-right { display: none; }
+  .hud.panels-open :is(.hud-left, .hud-right) {
+    left: var(--gutter);
+    right: var(--gutter);
+    width: auto;
+    padding: 0;
+  }
+  .hud .target-card .btn, .hud .orders .btn { min-height: 2.6em; }
+  .hud .hud-top .display-tools .btn { min-height: 2em; }
+  .hud .hud-top .camera-keys .btn { min-height: 2.4em; }
+  .hud .hud-top .browse-cameras .btn { min-width: 32px; min-height: 28px; }
+  .hud .hud-top .browse-cameras .btn[data-action='chase-fighter'] { padding-inline: .9em; }
+}
+
+/* A native dialog remains above the flight overlays and the theatre. The
+   normal HUD hiding rules are intentionally bypassed for this modal alone. */
+#ui > .hud .battle-guide[open] {
+  display: grid !important;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(max(1080px, 77em), 96vw);
+  max-width: 96vw;
+  height: min(58em, 94dvh);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--cyan);
+  background: linear-gradient(120deg, var(--panel), transparent 65%), #060e19;
+  color: var(--text);
+  font: 500 clamp(13px, .88vw, 18px)/1.3 var(--sans);
+  box-shadow: 0 24px 80px #0009;
+  cursor: default;
+}
+.hud .battle-guide::backdrop { background: #010610cf; }
+.hud .battle-guide header {
+  display: flex;
+  align-items: center;
+  gap: .8em;
+  padding: 1em 1.5em;
+  border-bottom: 1px solid var(--quiet-line);
+}
+.hud .battle-guide :is(h2, h3) { margin: 0; font-family: var(--head); font-weight: 600; text-transform: uppercase; }
+.hud .battle-guide h2 { font-size: 1.74em; line-height: 1.1; letter-spacing: .04em; }
+.hud .battle-guide header span { color: var(--orange); font: 500 .81em var(--mono); }
+.hud .battle-guide input {
+  width: min(35%, 25em);
+  margin-left: auto;
+  font-size: 1em;
+  padding: .65em .8em;
+  background: #050c14;
+  border: 1px solid var(--line);
+}
+.hud .battle-guide input::placeholder { color: var(--text-dim); }
+.hud .battle-guide .btn { font-size: .98em; }
+.hud .battle-guide .btn kbd { margin-left: .45em; color: var(--cyan); font: .89em var(--mono); }
+.hud .battle-guide :is(input, .btn, .guide-body):focus-visible {
+  outline: 1px solid var(--cyan);
+  outline-offset: -2px;
+}
+.hud .guide-body { overflow: auto; padding: 1em 1.5em 1.5em; scrollbar-color: var(--line) transparent; }
+.hud .guide-sections {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, auto);
+  gap: 1em 2.1em;
+}
+.hud .guide-sections h3 {
+  color: var(--cyan);
+  font-size: 1.12em;
+  letter-spacing: .12em;
+  padding: .3em 0 .5em;
+  border-bottom: 1px solid var(--line);
+}
+.hud .guide-command:not([hidden]) {
+  display: flex;
+  gap: .7em;
+  align-items: center;
+  justify-content: space-between;
+  padding: .37em 0;
+  border-bottom: 1px solid #aacbff16;
+}
+.hud .guide-command kbd {
+  flex: 0 0 auto;
+  color: var(--cyan);
+  border: 1px solid var(--line);
+  background: var(--btn);
+  border-radius: 3px;
+  font: 500 .83em var(--mono);
+  padding: .14em .48em;
+  min-width: 2.2em;
+  text-align: center;
+}
+.hud .guide-command span { order: -1; }
+.hud .guide-empty { color: var(--text-dim); }
+.hud .battle-guide:has(input:not(:placeholder-shown)) .guide-sections {
+  grid-auto-flow: row;
+  grid-template-rows: none;
+  align-items: start;
+}
+@media (min-width: 961px) and (max-height: 795px) {
+  .hud .guide-command:not([hidden]) { padding-block: .2em; }
+  .hud .guide-body { padding-block: .75em; }
+}
+@media (max-width: 960px) {
+  .hud .guide-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; grid-template-rows: none; }
+}
+@media (max-width: 645px) {
+  .hud .guide-sections { grid-template-columns: 1fr; }
+  .hud .battle-guide header { flex-wrap: wrap; padding: .9em 1em; }
+  .hud .battle-guide input { order: 1; width: 100%; }
+  .hud .battle-guide .btn { margin-left: auto; }
+  .hud .guide-body { padding: .5em 1em 1em; }
+}

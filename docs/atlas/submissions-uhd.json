@@ -1,0 +1,196 @@
+{
+  "base": "62e77b768de9783358755e110c4484f3d6a2386a",
+  "current": {
+    "commit": "18122ee0e49b5ca3ae1f54435011741000473c5b",
+    "dirty": false
+  },
+  "chromium": "156.0.8078.79",
+  "three": "186",
+  "buffer": [
+    3840,
+    2160
+  ],
+  "scissor": true,
+  "settings": {
+    "quality": "ultra",
+    "pixelRatioCap": 1,
+    "bloom": false,
+    "lod": true,
+    "showEngineGlow": true
+  },
+  "battle": {
+    "seed": 42,
+    "rulesId": "prime_apex",
+    "environment": "deep_space",
+    "startingDistanceKm": 60,
+    "maxDuration": 120,
+    "sideA": {
+      "faction": "alliance",
+      "name": "Alliance line",
+      "formation": "line_abreast",
+      "counts": {
+        "alliance_dreadnought": 144,
+        "alliance_cruiser": 432,
+        "alliance_frigate": 720
+      }
+    },
+    "sideB": {
+      "faction": "reaper",
+      "name": "Reaper pressure",
+      "formation": "strike_wedge",
+      "counts": {
+        "reaper_capital": 192,
+        "reaper_destroyer": 720
+      }
+    }
+  },
+  "wide": {
+    "setup": {
+      "eye": [
+        2.998099296190107e-14,
+        2688.878280251628,
+        -244.81338605363612
+      ],
+      "focus": [
+        0,
+        0,
+        0
+      ],
+      "fov": 50,
+      "compact": 2208,
+      "visible": {
+        "alliance_dreadnought": 144,
+        "alliance_cruiser": 432,
+        "alliance_frigate": 720,
+        "reaper_capital": 192,
+        "reaper_destroyer": 720
+      },
+      "lodAllShips": {
+        "full": 0,
+        "reduced": 2208,
+        "point": 0
+      }
+    },
+    "before": {
+      "scene": {
+        "calls": 9,
+        "triangles": 2450652,
+        "points": 62872,
+        "lines": 0
+      },
+      "hulls": {
+        "alliance_dreadnought": {
+          "calls": 1,
+          "triangles": 56160
+        },
+        "alliance_cruiser": {
+          "calls": 1,
+          "triangles": 144288
+        },
+        "alliance_frigate": {
+          "calls": 1,
+          "triangles": 208080
+        },
+        "reaper_capital": {
+          "calls": 1,
+          "triangles": 253632
+        },
+        "reaper_destroyer": {
+          "calls": 1,
+          "triangles": 1788480
+        }
+      }
+    },
+    "after": {
+      "scene": {
+        "calls": 9,
+        "triangles": 2605212,
+        "points": 62872,
+        "lines": 0
+      },
+      "hulls": {
+        "alliance_dreadnought": {
+          "calls": 1,
+          "triangles": 89856
+        },
+        "alliance_cruiser": {
+          "calls": 1,
+          "triangles": 203040
+        },
+        "alliance_frigate": {
+          "calls": 1,
+          "triangles": 208080
+        },
+        "reaper_capital": {
+          "calls": 1,
+          "triangles": 242304
+        },
+        "reaper_destroyer": {
+          "calls": 1,
+          "triangles": 1861920
+        }
+      }
+    }
+  },
+  "close": {
+    "setup": {
+      "eye": [
+        86.82000000000001,
+        33.01266912346955,
+        142.13467827035623
+      ],
+      "focus": [
+        86.82000000000001,
+        -4.830802968960864,
+        145.5802
+      ],
+      "fov": 50,
+      "compact": 0,
+      "visible": {
+        "reaper_capital": 2,
+        "reaper_destroyer": 3
+      },
+      "lodAllShips": {
+        "full": 784,
+        "reduced": 1424,
+        "point": 0
+      }
+    },
+    "before": {
+      "scene": {
+        "calls": 154,
+        "triangles": 46783,
+        "points": 61000,
+        "lines": 0
+      },
+      "hulls": {
+        "reaper_capital": {
+          "calls": 92,
+          "triangles": 25911
+        },
+        "reaper_destroyer": {
+          "calls": 59,
+          "triangles": 20860
+        }
+      }
+    },
+    "after": {
+      "scene": {
+        "calls": 143,
+        "triangles": 47430,
+        "points": 61000,
+        "lines": 0
+      },
+      "hulls": {
+        "reaper_capital": {
+          "calls": 81,
+          "triangles": 26898
+        },
+        "reaper_destroyer": {
+          "calls": 59,
+          "triangles": 20520
+        }
+      }
+    }
+  }
+}

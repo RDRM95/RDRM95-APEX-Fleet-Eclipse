@@ -1,0 +1,434 @@
+[
+  {
+    "rulesId": "strict_lore",
+    "dreadnoughts": 2,
+    "seed": 1,
+    "elapsed": 59.2,
+    "lowestBarrierPercent": 29.2,
+    "remainingHullPercent": 100,
+    "destroyed": false
+  },
+  {
+    "rulesId": "strict_lore",
+    "dreadnoughts": 2,
+    "seed": 2,
+    "elapsed": 48.8,
+    "lowestBarrierPercent": 39.4,
+    "remainingHullPercent": 100,
+    "destroyed": false
+  },
+  {
+    "rulesId": "strict_lore",
+    "dreadnoughts": 2,
+    "seed": 3,
+    "elapsed": 70.7,
+    "lowestBarrierPercent": 9.4,
+    "remainingHullPercent": 100,
+    "destroyed": false
+  },
+  {
+    "rulesId": "strict_lore",
+    "dreadnoughts": 2,
+    "seed": 4,
+    "elapsed": 72.1,
+    "lowestBarrierPercent": 29.5,
+    "remainingHullPercent": 100,
+    "destroyed": false
+  },
+  {
+    "rulesId": "strict_lore",
+    "dreadnoughts": 2,
+    "seed": 5,
+    "elapsed": 49.15,
+    "lowestBarrierPercent": 41,
+    "remainingHullPercent": 100,
+    "destroyed": false
+  },
+  {
+    "rulesId": "strict_lore",
+    "dreadnoughts": 2,
+    "seed": 6,
+    "elapsed": 49,
+    "lowestBarrierPercent": 39.9,
+    "remainingHullPercent": 100,
+    "destroyed": false
+  },
+  {
+    "rulesId": "strict_lore",
+    "dreadnoughts": 2,
+    "seed": 7,
+    "elapsed": 60.1,
+    "lowestBarrierPercent": 33.9,
+    "remainingHullPercent": 100,
+    "destroyed": false
+  },
+  {
+    "rulesId": "strict_lore",
+    "dreadnoughts": 2,
+    "seed": 8,
+    "elapsed": 58.65,
+    "lowestBarrierPercent": 22.5,
+    "remainingHullPercent": 100,
+    "destroyed": false
+  },
+  {
+    "rulesId": "strict_lore",
+    "dreadnoughts": 3,
+    "seed": 1,
+    "elapsed": 83.5,
+    "lowestBarrierPercent": 0,
+    "remainingHullPercent": 43.3,
+    "destroyed": false
+  },
+  {
+    "rulesId": "strict_lore",
+    "dreadnoughts": 3,
+    "seed": 2,
+    "elapsed": 84.25,
+    "lowestBarrierPercent": 0,
+    "remainingHullPercent": 39.2,
+    "destroyed": false
+  },
+  {
+    "rulesId": "strict_lore",
+    "dreadnoughts": 3,
+    "seed": 3,
+    "elapsed": 83.7,
+    "lowestBarrierPercent": 0,
+    "remainingHullPercent": 36.4,
+    "destroyed": false
+  },
+  {
+    "rulesId": "strict_lore",
+    "dreadnoughts": 3,
+    "seed": 4,
+    "elapsed": 93.35,
+    "lowestBarrierPercent": 0,
+    "remainingHullPercent": 40.6,
+    "destroyed": false
+  },
+  {
+    "rulesId": "strict_lore",
+    "dreadnoughts": 3,
+    "seed": 5,
+    "elapsed": 84.35,
+    "lowestBarrierPercent": 0,
+    "remainingHullPercent": 0,
+    "destroyed": true
+  },
+  {
+    "rulesId": "strict_lore",
+    "dreadnoughts": 3,
+    "seed": 6,
+    "elapsed": 96.15,
+    "lowestBarrierPercent": 0,
+    "remainingHullPercent": 24.7,
+    "destroyed": false
+  },
+  {
+    "rulesId": "strict_lore",
+    "dreadnoughts": 3,
+    "seed": 7,
+    "elapsed": 72.05,
+    "lowestBarrierPercent": 0,
+    "remainingHullPercent": 65.1,
+    "destroyed": false
+  },
+  {
+    "rulesId": "strict_lore",
+    "dreadnoughts": 3,
+    "seed": 8,
+    "elapsed": 82.2,
+    "lowestBarrierPercent": 0,
+    "remainingHullPercent": 22.3,
+    "destroyed": false
+  },
+  {
+    "rulesId": "strict_lore",
+    "dreadnoughts": 4,
+    "seed": 1,
+    "elapsed": 50.3,
+    "lowestBarrierPercent": 0,
+    "remainingHullPercent": 0,
+    "destroyed": true
+  },
+  {
+    "rulesId": "strict_lore",
+    "dreadnoughts": 4,
+    "seed": 2,
+    "elapsed": 55,
+    "lowestBarrierPercent": 0,
+    "remainingHullPercent": 0,
+    "destroyed": true
+  },
+  {
+    "rulesId": "strict_lore",
+    "dreadnoughts": 4,
+    "seed": 3,
+    "elapsed": 54.7,
+    "lowestBarrierPercent": 0,
+    "remainingHullPercent": 0,
+    "destroyed": true
+  },
+  {
+    "rulesId": "strict_lore",
+    "dreadnoughts": 4,
+    "seed": 4,
+    "elapsed": 68.65,
+    "lowestBarrierPercent": 0,
+    "remainingHullPercent": 0,
+    "destroyed": true
+  },
+  {
+    "rulesId": "strict_lore",
+    "dreadnoughts": 4,
+    "seed": 5,
+    "elapsed": 58.45,
+    "lowestBarrierPercent": 0,
+    "remainingHullPercent": 0,
+    "destroyed": true
+  },
+  {
+    "rulesId": "strict_lore",
+    "dreadnoughts": 4,
+    "seed": 6,
+    "elapsed": 52.35,
+    "lowestBarrierPercent": 0,
+    "remainingHullPercent": 0,
+    "destroyed": true
+  },
+  {
+    "rulesId": "strict_lore",
+    "dreadnoughts": 4,
+    "seed": 7,
+    "elapsed": 48.6,
+    "lowestBarrierPercent": 0,
+    "remainingHullPercent": 0,
+    "destroyed": true
+  },
+  {
+    "rulesId": "strict_lore",
+    "dreadnoughts": 4,
+    "seed": 8,
+    "elapsed": 54.45,
+    "lowestBarrierPercent": 0,
+    "remainingHullPercent": 0,
+    "destroyed": true
+  },
+  {
+    "rulesId": "canon_me3",
+    "dreadnoughts": 2,
+    "seed": 1,
+    "elapsed": 57.85,
+    "lowestBarrierPercent": 81,
+    "remainingHullPercent": 100,
+    "destroyed": false
+  },
+  {
+    "rulesId": "canon_me3",
+    "dreadnoughts": 2,
+    "seed": 2,
+    "elapsed": 68.35,
+    "lowestBarrierPercent": 62.7,
+    "remainingHullPercent": 100,
+    "destroyed": false
+  },
+  {
+    "rulesId": "canon_me3",
+    "dreadnoughts": 2,
+    "seed": 3,
+    "elapsed": 46.95,
+    "lowestBarrierPercent": 80.2,
+    "remainingHullPercent": 100,
+    "destroyed": false
+  },
+  {
+    "rulesId": "canon_me3",
+    "dreadnoughts": 2,
+    "seed": 4,
+    "elapsed": 57.4,
+    "lowestBarrierPercent": 66.8,
+    "remainingHullPercent": 100,
+    "destroyed": false
+  },
+  {
+    "rulesId": "canon_me3",
+    "dreadnoughts": 2,
+    "seed": 5,
+    "elapsed": 45.8,
+    "lowestBarrierPercent": 76.2,
+    "remainingHullPercent": 100,
+    "destroyed": false
+  },
+  {
+    "rulesId": "canon_me3",
+    "dreadnoughts": 2,
+    "seed": 6,
+    "elapsed": 47.4,
+    "lowestBarrierPercent": 82.6,
+    "remainingHullPercent": 100,
+    "destroyed": false
+  },
+  {
+    "rulesId": "canon_me3",
+    "dreadnoughts": 2,
+    "seed": 7,
+    "elapsed": 69.25,
+    "lowestBarrierPercent": 69.7,
+    "remainingHullPercent": 100,
+    "destroyed": false
+  },
+  {
+    "rulesId": "canon_me3",
+    "dreadnoughts": 2,
+    "seed": 8,
+    "elapsed": 58.3,
+    "lowestBarrierPercent": 65.7,
+    "remainingHullPercent": 100,
+    "destroyed": false
+  },
+  {
+    "rulesId": "canon_me3",
+    "dreadnoughts": 3,
+    "seed": 1,
+    "elapsed": 81.3,
+    "lowestBarrierPercent": 38.6,
+    "remainingHullPercent": 100,
+    "destroyed": false
+  },
+  {
+    "rulesId": "canon_me3",
+    "dreadnoughts": 3,
+    "seed": 2,
+    "elapsed": 82.3,
+    "lowestBarrierPercent": 42.4,
+    "remainingHullPercent": 100,
+    "destroyed": false
+  },
+  {
+    "rulesId": "canon_me3",
+    "dreadnoughts": 3,
+    "seed": 3,
+    "elapsed": 92.35,
+    "lowestBarrierPercent": 19.3,
+    "remainingHullPercent": 100,
+    "destroyed": false
+  },
+  {
+    "rulesId": "canon_me3",
+    "dreadnoughts": 3,
+    "seed": 4,
+    "elapsed": 79.9,
+    "lowestBarrierPercent": 44.9,
+    "remainingHullPercent": 100,
+    "destroyed": false
+  },
+  {
+    "rulesId": "canon_me3",
+    "dreadnoughts": 3,
+    "seed": 5,
+    "elapsed": 81.35,
+    "lowestBarrierPercent": 37,
+    "remainingHullPercent": 100,
+    "destroyed": false
+  },
+  {
+    "rulesId": "canon_me3",
+    "dreadnoughts": 3,
+    "seed": 6,
+    "elapsed": 93.6,
+    "lowestBarrierPercent": 23.7,
+    "remainingHullPercent": 100,
+    "destroyed": false
+  },
+  {
+    "rulesId": "canon_me3",
+    "dreadnoughts": 3,
+    "seed": 7,
+    "elapsed": 93.55,
+    "lowestBarrierPercent": 18.9,
+    "remainingHullPercent": 100,
+    "destroyed": false
+  },
+  {
+    "rulesId": "canon_me3",
+    "dreadnoughts": 3,
+    "seed": 8,
+    "elapsed": 71.65,
+    "lowestBarrierPercent": 41,
+    "remainingHullPercent": 100,
+    "destroyed": false
+  },
+  {
+    "rulesId": "canon_me3",
+    "dreadnoughts": 4,
+    "seed": 1,
+    "elapsed": 94.45,
+    "lowestBarrierPercent": 0,
+    "remainingHullPercent": 99.6,
+    "destroyed": false
+  },
+  {
+    "rulesId": "canon_me3",
+    "dreadnoughts": 4,
+    "seed": 2,
+    "elapsed": 105.6,
+    "lowestBarrierPercent": 0,
+    "remainingHullPercent": 86.2,
+    "destroyed": false
+  },
+  {
+    "rulesId": "canon_me3",
+    "dreadnoughts": 4,
+    "seed": 3,
+    "elapsed": 104,
+    "lowestBarrierPercent": 0,
+    "remainingHullPercent": 87.9,
+    "destroyed": false
+  },
+  {
+    "rulesId": "canon_me3",
+    "dreadnoughts": 4,
+    "seed": 4,
+    "elapsed": 103.75,
+    "lowestBarrierPercent": 0,
+    "remainingHullPercent": 99.9,
+    "destroyed": false
+  },
+  {
+    "rulesId": "canon_me3",
+    "dreadnoughts": 4,
+    "seed": 5,
+    "elapsed": 106.35,
+    "lowestBarrierPercent": 0,
+    "remainingHullPercent": 97.9,
+    "destroyed": false
+  },
+  {
+    "rulesId": "canon_me3",
+    "dreadnoughts": 4,
+    "seed": 6,
+    "elapsed": 117.95,
+    "lowestBarrierPercent": 0,
+    "remainingHullPercent": 57.8,
+    "destroyed": false
+  },
+  {
+    "rulesId": "canon_me3",
+    "dreadnoughts": 4,
+    "seed": 7,
+    "elapsed": 105.8,
+    "lowestBarrierPercent": 0,
+    "remainingHullPercent": 92.6,
+    "destroyed": false
+  },
+  {
+    "rulesId": "canon_me3",
+    "dreadnoughts": 4,
+    "seed": 8,
+    "elapsed": 105.35,
+    "lowestBarrierPercent": 0,
+    "remainingHullPercent": 88.4,
+    "destroyed": false
+  }
+]

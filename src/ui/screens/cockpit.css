@@ -1,0 +1,154 @@
+/* Cockpit-only optics. Warships use the independent 3D room when enabled. */
+#ui .cockpit {
+  --instrument-amber: #ffbe66;
+  --instrument-base: #050c15;
+  --instrument-ice: #69d8ff;
+  --cockpit-font: 'IBM Plex Mono', Consolas, monospace;
+  pointer-events: none;
+  font-size: clamp(11px, .97vw, 19px);
+  font-family: var(--cockpit-font);
+  font-weight: 500;
+  text-shadow: 0 1px 3px #000d;
+}
+#ui .cockpit[data-faction^='alliance'] { --cockpit: var(--instrument-ice); }
+#ui .cockpit:is([data-style='canopy'],[data-interior='flat']) .cockpit-title {
+  padding: .5em 1.7em;
+  color: #effbff;
+  background: linear-gradient(110deg, transparent 5%, #050c15df 5% 95%, transparent 95%);
+  letter-spacing: .16em;
+  font-size: .92em;
+  font-weight: 500;
+  opacity: 1;
+}
+#ui .cockpit:not([data-interior='modelled']) .cockpit-read {
+  padding: .7em 1.1em 1.05em;
+  color: #e0f6ff;
+  line-height: 1.58;
+  letter-spacing: .05em;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(135deg, #102b3cef, #050c15d4 80%);
+  border-top: 2px solid var(--cockpit);
+  box-shadow: inset 0 -1px 0 #76c7f533;
+  clip-path: polygon(0 0, calc(100% - 1em) 0, 100% 1em, 100% 100%, .7em 100%, 0 calc(100% - .7em));
+}
+#ui .cockpit:not([data-interior='modelled']) .cockpit-read:empty,
+#ui .cockpit:not([data-interior='modelled']) .cockpit-title:empty { display: none; }
+#ui .cockpit:not([data-interior='modelled']) .cockpit-read::first-line { color: var(--cockpit); }
+#ui .cockpit:not([data-interior='modelled']) .cockpit-read.target {
+  border-top-color: var(--instrument-amber);
+  min-width: 13em;
+  padding-bottom: .7em;
+}
+#ui .cockpit:not([data-interior='modelled']) .cockpit-read.target::first-line { color: var(--instrument-amber); }
+#ui .cockpit:is([data-style='canopy'],[data-style='optic']) .cockpit-read:is(.left,.right)::after {
+  content: '';
+  position: absolute;
+  left: 1.1em;
+  right: 1.1em;
+  bottom: .6em;
+  height: .23em;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--instrument-base) calc(10% - 2px) 10%),
+    linear-gradient(90deg, var(--cockpit) 0 var(--reading), #7dc0ee36 var(--reading) 100%);
+}
+#ui .cockpit .cockpit-read.left { --reading: var(--hull-pct, 0%); }
+#ui .cockpit .cockpit-read.right { --reading: var(--charge-pct, 0%); }
+#ui .cockpit .cockpit-bracket {
+  border-color: var(--instrument-amber);
+  border-width: 2px;
+  filter: drop-shadow(0 0 3px #070c15);
+}
+
+/* The ellipse is centred below the viewport. Only its inside is the sill.
+   The exterior, including the entire forward aperture, must be transparent. */
+#ui .cockpit[data-style='canopy'] .cockpit-frame {
+  background:
+    linear-gradient(180deg,#050c15cf,transparent 12%),
+    radial-gradient(105% 42% at 50% 121%, #050c15 0 78%, #263549 78.5% 79%, #0b1622 79.5% 84%, #36495c 84.4% 85.3%, #69d8ff7a 85.5% 85.8%, transparent 86%),
+    radial-gradient(ellipse at center, transparent 54%, #050c1566 91%);
+}
+#ui .cockpit[data-style='canopy'] .cockpit-frame::before,
+#ui .cockpit[data-style='canopy'] .cockpit-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 2.5%;
+  width: 19%;
+  height: auto;
+  opacity: 1;
+  clip-path: polygon(68% 0, 96% 0, 80% 9%, 63% 45%, 60% 66%, 47% 81%, 62% 88%, 100% 100%, 0 100%, 0 91%, 20% 75%, 43% 43%, 59% 8%);
+  background:
+    repeating-linear-gradient(0deg,transparent 0 14.8%, #040811 15%, #40596e 15.2%,transparent 15.45%),
+    linear-gradient(103deg,#070e16 0 45%, #3e4e5f 45.5%,#151c28 47% 51%,#ffbe66 51.25% 51.7%,#0b1420 52% 55%,#377395 56%,#192c40 57% 62%,#72caee 62.5%,#253849 63.5% 69%,#142231 69% 72%,#475d72 72.5%,#0a121d 73%);
+}
+#ui .cockpit[data-style='canopy'] .cockpit-frame::after {
+  inset: 0 2.5% 0 auto;
+  transform: scaleX(-1);
+}
+#ui .cockpit[data-style='canopy'] .cockpit-reticle {
+  width: 3.2em;
+  height: 3.2em;
+  margin: -1.6em 0 0 -1.6em;
+  box-shadow: 0 0 0 1px #07121cb8,inset 0 0 8px #67daff22;
+  background: radial-gradient(circle,#fff 0 1.5px,transparent 2px);
+}
+#ui .cockpit[data-style='canopy'] .cockpit-reticle::before {
+  background: linear-gradient(var(--cockpit) 0 29%, transparent 29% 71%, var(--cockpit) 71%);
+}
+#ui .cockpit[data-style='canopy'] .cockpit-reticle::after {
+  background: linear-gradient(90deg,var(--cockpit) 0 29%, transparent 29% 71%, var(--cockpit) 71%);
+}
+
+/* The machine optic is a wide aperture with a ridged annulus around its image. */
+#ui .cockpit[data-style='optic'] {
+  --cockpit: #ff795a;
+  --instrument-amber: #ffac81;
+}
+#ui .cockpit[data-style='optic'] .cockpit-frame {
+  background:
+    radial-gradient(ellipse 62% 64% at center,transparent 0 63%,#6c0d0836 73%,#ff4c295e 75%,#220d0caf 75.5%,#090710ef 82%),
+    repeating-linear-gradient(0deg, transparent 0 4px,#ff665606 4px 5px);
+}
+#ui .cockpit[data-style='optic'] .cockpit-frame::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-conic-gradient(from -1deg, #ff634db0 0 .32deg, transparent .4deg 4deg);
+  mask: radial-gradient(ellipse 62% 64% at center,transparent 0 76%,black 76.1% 77.8%,transparent 78%);
+}
+#ui .cockpit[data-style='optic'] .cockpit-read {
+  background: linear-gradient(135deg,#341516d9,#120a10c7);
+}
+#ui .cockpit[data-style='optic'] .cockpit-read.left { transform: translateX(max(-39vw,-43vh)); }
+#ui .cockpit[data-style='optic'] .cockpit-read.right { transform: translateX(min(39vw,43vh)); }
+#ui .cockpit[data-style='optic'] .cockpit-title { top: max(14%,var(--cockpit-top,0%)); }
+#ui .cockpit[data-style='optic'] .cockpit-reticle {
+  width: 7em;
+  height: 7em;
+  margin: -3.5em 0 0 -3.5em;
+  border: 0;
+  background: radial-gradient(circle, #ffdbc0 0 2px,transparent 3px 40%,#ff6e5196 41% 42%,transparent 43%);
+}
+#ui .cockpit[data-style='optic'] .cockpit-reticle::before,
+#ui .cockpit[data-style='optic'] .cockpit-reticle::after {
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(#ff8469 0 87deg,transparent 87deg 120deg);
+  mask: radial-gradient(circle, transparent 0 63%, black 64% 68%,transparent 69%);
+}
+#ui .cockpit[data-style='optic'] .cockpit-reticle::after { transform: rotate(60deg) scale(.77); }
+@media (max-width: 880px) {
+  #ui .cockpit:not([data-interior='modelled']) .cockpit-read {
+    white-space: pre-line;
+    max-width: 33vw;
+    font-size: clamp(9px,1.3vw,12px);
+    padding-inline: .7em;
+    overflow-wrap: anywhere;
+  }
+  #ui .cockpit[data-style='canopy'] .cockpit-read.left { left: 3%; }
+  #ui .cockpit[data-style='canopy'] .cockpit-read.right { right: 3%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ui .cockpit[data-style='optic'] .cockpit-reticle { animation: none; }
+}

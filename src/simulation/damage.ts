@@ -1,0 +1,150 @@
+import type { Rng } from '@/core/rng';
+import { BARRIER_EFFICIENCY } from '@/data/weapons';
+import type { EffectiveWeapon } from '@/timelines/rules';
+import type { ShipState, Subsystems } from './types';
+import { apparentMotion, fleetMassSolution } from './massSolution';
+
+export interface DamageOutcome {
+  /** Damage absorbed by kinetic barriers. */
+  barrierDamage: number;
+  /** Damage that reached the hull after armour. */
+  hullDamage: number;
+  /** Barriers reached zero on this hit. */
+  barriersCollapsed: boolean;
+  /** Subsystem knocked down (if any). */
+  subsystem?: { name: keyof Subsystems; level: number };
+  destroyed: boolean;
+  internalDetonated?: boolean;
+  internalWarheadDamage?: number;
+}
+
+/** Share of a hit that reaches the hull however thick the armour. */
+export const ARMOUR_FLOOR = 0.15;
+
+/** The flat amount armour takes off one hit of this weapon, before the floor. */
+export function armourReduction(armour: number, weapon: Pick<EffectiveWeapon, 'armourBypass' | 'penetration'>): number {
+  return Math.max(0, armour * (1 - weapon.armourBypass) * Math.max(0, 1.2 - weapon.penetration));
+}
+
+/** What is left of `amount` after armour has taken `reduction` off it: never less than ARMOUR_FLOOR of it. */
+export function throughArmour(amount: number, reduction: number): number {
+  return Math.min(amount, Math.max(amount * ARMOUR_FLOOR, amount - reduction));
+}
+
+/**
+ * Resolve a quantity of incoming damage against a ship.
+ *
+ * Kinetic barriers absorb a damage-type dependent fraction of each hit until
+ * their capacity is exhausted. Both ordinary slugs and Reaper metal streams
+ * drain the field before reaching the hull, even though a stream is drawn
+ * continuously. Lasers bypass the field. Armour then reduces what passes
+ * through by a flat amount scaled by the weapon's penetration, and ablates
+ * slowly. The remainder strikes the hull and may disable a subsystem.
+ */
+export function applyDamage(target: ShipState, raw: number, weapon: EffectiveWeapon, rng: Rng, now: number): DamageOutcome {
+  const out: DamageOutcome = { barrierDamage: 0, hullDamage: 0, barriersCollapsed: false, destroyed: false };
+  if (!target.alive || raw <= 0) return out;
+  target.lastHitAt = now;
+
+  let amount = raw;
+  // A warhead that overloads barriers goes off against one that is up: all of it is stopped there, and the barrier
+  // loses several times what it stopped.
+  const overload = weapon.barrierOverload && weapon.barrierOverload > 0 ? weapon.barrierOverload : 0;
+  const eff = overload ? 1 : BARRIER_EFFICIENCY[weapon.damageType] * weapon.barrierEfficiencyMultiplier;
+  if (target.barriers > 0 && eff > 0) {
+    const cost = overload || 1;
+    const absorbed = Math.min(target.barriers / cost, amount * eff);
+    target.barriers -= absorbed * cost;
+    amount -= absorbed;
+    // What the barrier lost, which for an overloading warhead is more than the strike it stopped.
+    out.barrierDamage = absorbed * cost;
+    if (target.barriers <= 0.01) {
+      target.barriers = 0;
+      out.barriersCollapsed = true;
+    }
+  }
+  if (amount <= 0) return out;
+
+  const hullDamage = throughArmour(amount, armourReduction(target.armour, weapon));
+  // Ablation: armour wears down under sustained fire.
+  target.armour = Math.max(0, target.armour - hullDamage * 0.002);
+
+  target.hull -= hullDamage;
+  out.hullDamage = hullDamage;
+  target.stats.damageTaken += hullDamage;
+
+  // Subsystem damage: proportional to how large the hit was relative to the hull.
+  const severity = hullDamage / target.maxHull;
+  if (severity > 0.03 && rng.chance(Math.min(0.6, severity * 4))) {
+    const which = rng.pick(['engines', 'weapons', 'sensors'] as const);
+    const drop = Math.min(0.5, severity * 3);
+    target.subsystems[which] = Math.max(0.1, target.subsystems[which] - drop);
+    out.subsystem = { name: which, level: target.subsystems[which] };
+  }
+
+  if (target.hull <= 0) {
+    target.hull = 0;
+    target.alive = false;
+    target.destroyedAt = now;
+    out.destroyed = true;
+  }
+  return out;
+}
+
+/** A HADES penetrator must first reach the hull. Its reserved warhead then
+ * detonates inside, bypassing the exterior barrier/armour. Both stages share
+ * the existing shot budget; this is not an extra arbitrary damage multiplier.
+ */
+export function applyProjectileDamage(target: ShipState, raw: number, weapon: EffectiveWeapon, rng: Rng, now: number): DamageOutcome {
+  const fraction = weapon.kind === 'mass_accelerator' ? Math.max(0, Math.min(0.8, weapon.internalWarheadFraction ?? 0)) : 0;
+  if (fraction === 0) return applyDamage(target, raw, weapon, rng, now);
+  const kinetic = applyDamage(target, raw * (1 - fraction), weapon, rng, now);
+  if (kinetic.hullDamage <= 0) return kinetic;
+  const internal = applyDamage(target, raw * fraction, { ...weapon, damageType: 'warhead', armourBypass: 1, barrierEfficiencyMultiplier: 0 }, rng, now);
+  return {
+    hullDamage: kinetic.hullDamage + internal.hullDamage,
+    barrierDamage: kinetic.barrierDamage,
+    barriersCollapsed: kinetic.barriersCollapsed,
+    destroyed: kinetic.destroyed || internal.destroyed,
+    subsystem: internal.subsystem ?? kinetic.subsystem,
+    internalDetonated: true,
+    internalWarheadDamage: internal.hullDamage,
+  };
+}
+
+/**
+ * Probability that a shot from `shooter` with `weapon` hits `target` at
+ * distance `dist` (km). Combines base accuracy, target profile, range falloff,
+ * electronic warfare, crew quality and sensor damage.
+ */
+export function hitProbability(
+  shooter: ShipState,
+  target: ShipState,
+  weapon: EffectiveWeapon,
+  dist: number,
+  closingSpeed: number,
+): number {
+  const rangeFrac = Math.min(1, dist / weapon.range);
+  const tracking = fleetMassSolution(shooter, target, weapon);
+  // Ease the last fifth of the curve for conventional fleet salvos. This
+  // preserves ordinary engagement ranges and their barrier pressure.
+  const falloff = tracking ? 0.45 - 0.5 * Math.max(0, rangeFrac - 0.8) : 0.45;
+  const rangeFactor = 1 - falloff * rangeFrac * rangeFrac;
+  // Target profile: big slow ships are easy to hit; fighters very hard for capital guns.
+  let profile: number;
+  if (weapon.antiSmall) {
+    profile = Math.min(1.3, 0.55 + target.signature * 1.2);
+  } else {
+    profile = Math.min(1.6, Math.sqrt(target.signature) * 1.05);
+    if (target.role === 'fighter') profile *= 0.08;
+  }
+  const ecm = 1 - target.ecm * 0.6;
+  const crew = 0.75 + 0.3 * shooter.crewQuality;
+  const sensors = 0.5 + 0.5 * shooter.subsystems.sensors;
+  // Fast-moving targets are harder for slow projectiles.
+  const motion = tracking ? apparentMotion(shooter, target, closingSpeed) : closingSpeed;
+  const relSpeedPenalty =
+    weapon.projectileSpeed === Infinity ? 1 : Math.max(0.55, 1 - motion / weapon.projectileSpeed);
+  const p = weapon.accuracy * rangeFactor * profile * ecm * crew * sensors * relSpeedPenalty;
+  return Math.max(0.01, Math.min(0.98, p));
+}

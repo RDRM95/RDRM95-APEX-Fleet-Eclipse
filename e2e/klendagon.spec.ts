@@ -1,0 +1,51 @@
+import { expect, test } from '@playwright/test';
+import type { App } from '../src/ui/app';
+
+test('load the Klendagon duel, enforce each unique count and launch both named ships', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/');
+  await page.locator('[data-menu="custom-battle"]').waitFor();
+  await page.evaluate(() => {
+    const app = (window as unknown as { reaperwar: App }).reaperwar;
+    app.prefs.graphics.quality = 'low';
+    app.prefs.graphics.bloom = false;
+    app.prefs.simulationThread = 'main';
+    app.show('custom');
+  });
+  const seed = page.locator('[data-option="seed"]');
+  const range = page.getByRole('combobox', { name: 'Engagement range' });
+  await expect(range).toBeInViewport();
+  await expect(range).toHaveValue('extended');
+  await seed.fill('52');
+  await range.selectOption('deep');
+  await expect(seed).toHaveValue('52');
+  await page.click('[data-action="preset-klendagon"]');
+  await expect(range).toHaveValue('standard');
+  await expect(seed).toHaveValue('52');
+  await expect(page.locator('[data-action="custom-timeline"]')).toHaveValue('prime_apex');
+  const project = page.locator('[data-count="sideA:cerberus_klendagon"]');
+  const sovereign = page.locator('[data-count="sideB:sovereign"]');
+  const reserve = page.locator('[data-count="reinforcements:sovereign"]');
+  await expect(project).toHaveAttribute('max', '1');
+  await expect(project).toHaveValue('1');
+  await expect(sovereign).toHaveValue('1');
+  await expect(reserve).toBeDisabled();
+  await sovereign.fill('0');
+  await sovereign.blur();
+  await expect(reserve).toBeEnabled();
+  await sovereign.fill('2');
+  await sovereign.blur();
+  await expect(sovereign).toHaveValue('1');
+  await expect(reserve).toBeDisabled();
+  await page.click('[data-action="launch-custom"]');
+  await expect(page.locator('[data-action="pause"]')).toBeVisible();
+  const deployed = await page.evaluate(() => {
+    const app = (window as unknown as { reaperwar: App }).reaperwar;
+    return app.battle!.sim.ships.map(s => s.classId).sort();
+  });
+  expect(deployed).toEqual(['cerberus_klendagon', 'sovereign']);
+  expect(errors).toEqual([]);
+});

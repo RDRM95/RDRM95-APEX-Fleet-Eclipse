@@ -1,0 +1,14 @@
+/**
+ * Battlespace compression. Catalogue ranges and speeds are expressed in
+ * "nominal km"; the simulation multiplies every distance and speed by this
+ * factor so that a two-kilometre Reaper and a forty-kilometre engagement
+ * range can share a camera frame. Ship lengths are NOT scaled, so hulls read
+ * at their true relative sizes. Flight times, closing times and the balance
+ * are unaffected because speeds and ranges scale together.
+ */
+export const BATTLESPACE_SCALE = 0.4;
+
+/** User-facing distances are in unscaled km. */
+export const FTL_MIN_OPENING_KM = 300;
+export const FTL_SPOOL_SECONDS = 6;
+export const FTL_MIN_EXIT_KM = 80;

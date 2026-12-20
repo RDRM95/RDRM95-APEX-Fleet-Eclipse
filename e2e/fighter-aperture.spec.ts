@@ -1,0 +1,88 @@
+import { expect, test } from '@playwright/test';
+import { buildCustomBattle } from '../src/scenarios';
+
+declare global { interface Window { reaperwar: any } }
+
+// A canvas-only capture misses DOM obstructions. Compare two browser composites
+// of exactly the same frame, retaining the reticle, readouts and target marker.
+test('the fighter canopy leaves the view through the glass unobstructed', async ({ page }) => {
+  test.slow();
+  const config = buildCustomBattle({
+    seed: 5, rulesId: 'multiverse_crossover', environment: 'earth_orbit', startingDistanceKm: 10, maxDuration: 300,
+    sideA: { faction: 'alliance', name: 'Alliance', formation: 'line_abreast', counts: { alliance_fighter: 3, alliance_cruiser: 1 } },
+    sideB: { faction: 'reaper', name: 'Reapers', formation: 'line_abreast', counts: { reaper_destroyer: 4, reaper_capital: 1 } },
+  });
+  const width = process.env.CANOPY_CAPTURE ? 1600 : 1280, height = width * 9 / 16;
+  await page.setViewportSize({ width, height });
+  await page.goto('/');
+  await page.waitForSelector('[data-menu="quick-battle"]');
+  await page.waitForFunction(() => getComputedStyle(document.getElementById('boot')!).opacity === '0');
+  const flight = await page.evaluate(cfg => {
+    const app = window.reaperwar;
+    app.prefs.graphics.quality = 'high';
+    app.startBattle(cfg);
+    const b = app.battle;
+    b.paused = true;
+    cancelAnimationFrame(b.raf);
+    while (b.hudLevel !== 'none') b.toggleHud();
+    // At tick 50 this pilot has just released a torpedo. Cut from the
+    // tactical camera and record the first frame, with no settling time.
+    for (let i = 0; i < 50; i++) { b.sim.step(); b.view.update(.05, 1); }
+    b.view.followId = b.sim.ships.find((s: {classId: string}) => s.classId === 'alliance_fighter').id;
+    b.setCamera('cockpit');
+    b.loop(performance.now());
+    cancelAnimationFrame(b.raf);
+    const visual = b.view.visuals.get(b.view.followId);
+    const light = b.view.effects.missileMesh;
+    const matrix = light.instanceMatrix.array;
+    const eye = b.view.rig.camera.position;
+    const distance = Math.hypot(matrix[12] - eye.x, matrix[13] - eye.y, matrix[14] - eye.z);
+    const radius = light.geometry.parameters.radius * Math.hypot(matrix[0], matrix[1], matrix[2]);
+    return { style: b.cockpitOverlay.root.dataset.style, lod: visual.lod,
+      pilotLaunched: b.sim.missiles.some((m: { shooterId: string }) => m.shooterId === b.view.followId),
+      count: light.count, distance, relativeRadius: radius / distance,
+      refit: visual.refit?.visible, hull: visual.built.group.visible, interior: b.view.interiorActive };
+  }, config);
+  expect(flight).toMatchObject({ style: 'canopy', lod: 'full', refit: true, hull: true, interior: false, pilotLaunched: true, count: 1 });
+  const frame = page.locator('.cockpit-frame');
+  await expect(frame).toBeVisible();
+  await expect(page.locator('.cockpit-read.left')).toContainText('SPD');
+  if (process.env.CANOPY_CAPTURE) {
+    await page.screenshot({ path: process.env.CANOPY_CAPTURE, type: 'jpeg', quality: 92 });
+  }
+  const aperture = { x: width / 4, y: height / 4, width: width / 2, height: height / 2 };
+  const picture = async () => (await page.screenshot({ clip: aperture, animations: 'disabled' })).toString('base64');
+  const canopy = await picture();
+  await frame.evaluate(el => { el.style.visibility = 'hidden'; });
+  const clear = await picture();
+  const pixels = await page.evaluate(async ({ canopy, clear }) => {
+    const decode = async (png: string) => {
+      const image = new Image();
+      image.src = 'data:image/png;base64,' + png;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width; canvas.height = image.height;
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(image, 0, 0);
+      return ctx.getImageData(0, 0, image.width, image.height).data;
+    };
+    const a = await decode(canopy), b = await decode(clear);
+    let unchanged = 0, sky = 0, highlights = 0;
+    for (let i = 0; i < a.length; i += 4) {
+      if (a[i] === b[i] && a[i+1] === b[i+1] && a[i+2] === b[i+2]) unchanged++;
+      const brightness = a[i] + a[i+1] + a[i+2];
+      if (brightness < 144) sky++;
+      if (brightness > 480) highlights++;
+    }
+    const n = a.length / 4;
+    return { unchanged: unchanged / n, sky: sky / n, highlights: highlights / n };
+  }, { canopy, clear });
+  expect(pixels.unchanged).toBeGreaterThan(.99);
+  // Empty black glass and a washed-out world are both failures. This shot
+  // frames a lit Reaper and stars against dark space, with Earth below.
+  expect(pixels.sky).toBeGreaterThan(.5);
+  expect(pixels.highlights).toBeGreaterThan(.0001);
+  expect(pixels.highlights).toBeLessThan(.1);
+  expect(flight.distance).toBeLessThan(1);
+  expect(flight.relativeRadius).toBeLessThan(.007);
+});
