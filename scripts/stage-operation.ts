@@ -6,6 +6,9 @@ import { buildPlume, plumeMaterial } from '@/rendering/plumes';
 import { instantiateShip } from '@/rendering/ships';
 import { globeMapsReady } from '@/rendering/orbit/globe';
 import { buildEnvironment, buildHeroEnvironment, disposeEnvironment, makeCitadel } from '@/rendering/environment';
+import { shipyardPose } from '@/ui/shipyardPose';
+import { SHIP_CLASSES } from '@/data/ships';
+import { configureEclipse } from '@/rendering/eclipse';
 
 const renderer = new T.WebGLRenderer({ antialias: true, alpha: false });
 renderer.setSize(innerWidth, innerHeight);
@@ -36,9 +39,11 @@ ctx.fillRect(0, 0, 128, 128);
 const tex = new T.CanvasTexture(sprite);
 type Region = NonNullable<Parameters<typeof buildHeroEnvironment>[2]>;
 const draw = async (region: Region) => {
+  const eclipse = region === 'earth';
+  configureEclipse(eclipse);
   const scene = new T.Scene();
   scene.environment = lightmap;
-  scene.environmentIntensity = 0.41;
+  scene.environmentIntensity = eclipse ? .119 : .41;
   const group = new T.Group();
   group.quaternion.copy(camera.quaternion);
   group.position.copy(camera.position);
@@ -54,7 +59,24 @@ const draw = async (region: Region) => {
   key.shadow.camera.updateProjectionMatrix();
   key.shadow.normalBias = 0.00068;
   key.shadow.bias = -0.00008;
-  const fill = new T.DirectionalLight(0xb4ccff, 0.84);
+  if (eclipse) {
+    key.position.set(1.2, 1.36, -3.56);
+    key.target.position.set(.32, -.03, -1.42);
+    key.color.setHex(0xffc389);
+    key.intensity = 8;
+    key.shadow.mapSize.set(4096, 4096);
+    Object.assign(key.shadow.camera, { near: .1, far: 5, left: -.75, right: .75, top: .75, bottom: -.75 });
+    key.shadow.camera.updateProjectionMatrix();
+    key.shadow.normalBias = .00023;
+    key.shadow.bias = -.000014;
+    const metallic = new T.DirectionalLight(0xffe5ca, 1.48);
+    metallic.position.set(.09, .86, -1.15);
+    group.add(metallic, metallic.target);
+    const earthshine = new T.DirectionalLight(0x328dff, 2.14);
+    earthshine.position.set(.82, -1.14, .19);
+    group.add(earthshine, earthshine.target);
+  }
+  const fill = new T.DirectionalLight(0xb4ccff, eclipse ? .47 : .84);
   fill.position.set(-0.95, 0.82, 0.45);
   group.add(key, key.target, fill, fill.target, new T.HemisphereLight(0x99c2ff, 0x2a2235, 0.7));
   const team = ({
@@ -85,6 +107,26 @@ const draw = async (region: Region) => {
     mount.scale.setScalar(length / built.lengthUnits);
     group.add(mount);
     mount.add(built.group);
+    if (kind === 'reaper_capital') {
+      const pose = shipyardPose(built.group, SHIP_CLASSES[kind])!;
+      pose.set('charge');
+      pose.advance(0, true);
+      const optic = pose.rig.emitter!;
+      const glow = new T.Sprite(new T.SpriteMaterial({
+        map: tex, color: 0xff1706, blending: T.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false,
+      }));
+      glow.scale.setScalar(.22 * built.lengthUnits);
+      glow.position.z = .027 * built.lengthUnits;
+      const lens = new T.Sprite(new T.SpriteMaterial({
+        map: tex, color: 0xffba6b, blending: T.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false,
+      }));
+      lens.scale.setScalar(.048 * built.lengthUnits);
+      lens.position.z = .034 * built.lengthUnits;
+      const light = new T.PointLight(0xff1802, .054, .39, 2);
+      light.position.z = .064 * built.lengthUnits;
+      optic.add(lens, glow, light);
+      return;
+    }
     if (built.engineNodes.length) {
       const sizes = built.engineNodes.map((_, i) => built.lengthUnits * 0.099 * (built.glowScales?.[i] ?? 1));
       const plume = buildPlume(built.engineNodes, sizes, plumeMaterial(built.glowColor, false), { seconds: 4 });
@@ -128,17 +170,33 @@ const draw = async (region: Region) => {
     city.scale.setScalar(.006);
     group.add(city);
   }
-  ship(hero, 0.338, region === 'citadel' ? -.092 : 0.058, 1.51,
-    region === 'earth' ? .935 : region === 'citadel' ? .5 : .88, -2.27, -0.305, -0.4);
-  ship(team + '_frigate', 0.675, 0.403, 2.52, 0.36, -2.31, -0.22, -0.25);
-  ship(team + '_cruiser', 0.21, 0.684, 3.19, 0.58, -2.36, -0.235, -0.25);
-  ship(team + '_frigate', -0.205, 0.52, 3.34, 0.29, -2.32, -0.19, -0.34);
-  ship(team + '_frigate', 0.174, -0.334, 2.77, 0.36, -2.42, -0.17, -0.25);
-  ship(team + '_fighter', 0.097, -0.106, 1.21, 0.067, -2.44, -0.195, -0.25);
-  ship(team + '_fighter', 0.201, -0.138, 1.36, 0.068, -2.35, -0.16, -0.27);
+  if (eclipse) {
+    // Frame both sides of the approaching line clear of the mission text.
+    // The poses use the same shoulder and shutter solver as the shipyard.
+    ship('reaper_capital', .292, .448, 2.61, 1.24, .771, .145, .025);
+    ship('reaper_capital', -.057, .529, 3.94, .365, .82, .19, -.39);
+    ship('reaper_capital', 2.075, .52, 3.93, .415, -.79, .14, .41);
+    ship('reaper_capital', .173, .361, 5.91, .29, .77, .29, -.13);
+    ship('reaper_capital', 2.249, .406, 5.43, .306, -.78, .24, .06);
+    ship(hero, .286, -.078, 1.45, .930, -2.317, -.135, -.49);
+    ship('alliance_cruiser', .955, .043, 2.27, .382, -2.32, -.087, -.26);
+    ship('alliance_frigate', .343, -.427, 2.74, .221, -2.38, -.21, -.15);
+    ship('alliance_fighter', -.046, -.127, 1.15, .084, -2.38, -.26, -.22);
+    ship('alliance_fighter', .055, -.183, 1.32, .077, -2.39, -.23, -.27);
+  } else {
+    ship(hero, 0.338, region === 'citadel' ? -.092 : 0.058, 1.51,
+      region === 'citadel' ? .5 : .88, -2.27, -0.305, -0.4);
+    ship(team + '_frigate', 0.675, 0.403, 2.52, 0.36, -2.31, -0.22, -0.25);
+    ship(team + '_cruiser', 0.21, 0.684, 3.19, 0.58, -2.36, -0.235, -0.25);
+    ship(team + '_frigate', -0.205, 0.52, 3.34, 0.29, -2.32, -0.19, -0.34);
+    ship(team + '_frigate', 0.174, -0.334, 2.77, 0.36, -2.42, -0.17, -0.25);
+    ship(team + '_fighter', 0.097, -0.106, 1.21, 0.067, -2.44, -0.195, -0.25);
+    ship(team + '_fighter', 0.201, -0.138, 1.36, 0.068, -2.35, -0.16, -0.27);
+  }
   await globeMapsReady();
   renderer.render(scene, camera);
-  const img = renderer.domElement.toDataURL('image/webp', 0.94);
+  const img = renderer.domElement.toDataURL('image/webp', eclipse ? .965 : .94);
+  key.shadow.dispose();
   disposeEnvironment(sky);
   return img;
 };
