@@ -1,5 +1,6 @@
 // World-space rays: aim with the camera, never with the viewport.
 // The procedural colours are display-referred in both the HDR and direct paths.
+import { eclipseAtmosphere } from './eclipseAtmosphere';
 import { outerGalaxy } from './outerGalaxy';
 import { SCENE_COLOUR_GLSL } from '../sceneColour';
 
@@ -55,9 +56,16 @@ vec3 galaxy(vec3 v) {
   // Each octave winds an integer number of times around the stellar disc.
   // Derive the footprint from the ray rather than atan's discontinuity.
   float lod = log2(max(1e-5,length(dFdx(v))*512.));
+#ifdef ECLIPSE_ORBIT
+  vec3 polarBase = vec3(.004,.009,.018);
+  vec3 polarTint = vec3(.011,.017,.032);
+#else
+  vec3 polarBase = vec3(.014,.03,.060);
+  vec3 polarTint = vec3(.024,.048,.073);
+#endif
   if(abs(p.y)>.79) {
     vec4 polar = texture2D(noiseMap,p.xz*.677);
-    return vec3(.014,.03,.060)+vec3(.024,.048,.073)*polar.b;
+    return polarBase + polarTint*polar.b;
   }
   float lon = atan(p.x, -p.z)*.15915494;
   float lat = p.y+.15*p.z;
@@ -86,9 +94,23 @@ vec3 galaxy(vec3 v) {
   vec3 bg = vec3(.007,.015,.035) + vec3(.02,.054,.09) * (wisps+.33*c.g) * (.52+veil);
   bg += luminous * (light + vec3(.19,.24,.32)*glints);
   bg += .073*strip*lane*(1.-darkness)*vec3(.92,.62,.51);
+#ifdef ECLIPSE_ORBIT
+  float inner = exp(-3.16*(1.-dot(p,normalize(vec3(.22,.0,.975)))));
+  float deep = 1.-smoothstep(.25,.58,abs(p.y));
+  // The distant bulge lies behind the foreground dust lanes. Keep the high
+  // latitudes clear of diffuse blue fog, with only fine, dim stellar grains.
+  float extinction = exp(-1.8*lane-2.9*darkness);
+  vec4 dustCloud = textureLod(noiseMap,vec2(lon*34.,lat*7.)+.085*d.gr,lod+2.83);
+  float plume = pow(max(0.,dustCloud.g*(1.-dustCloud.r)),1.48);
+  float halo = exp(-10.2*abs(optical+.04));
+  bg *= vec3(.59,.54,.49)+vec3(.36)*strip;
+  bg += vec3(.99,.68,.46) * extinction*halo*inner*(.11+.27*plume);
+  bg += vec3(.48,.65,.86) * luminous*(.18+.86*plume)*deep;
+  bg += vec3(.34,.25,.17)*lane*(1.-darkness)*halo*plume*deep;
+#endif
   if(abs(p.y)>.64) {
     vec4 polar = textureLod(noiseMap,p.xz*.677,lod-.56);
-    bg=mix(bg,vec3(.014,.03,.060)+vec3(.024,.048,.073)*polar.b,smoothstep(.64,.79,abs(p.y)));
+    bg=mix(bg,polarBase + polarTint*polar.b,smoothstep(.64,.79,abs(p.y)));
   }
   if (region==7) bg += vec3(.19,.055,.31)*(.38+wisps)*(.4+.6*b.y);
   return bg;
@@ -106,6 +128,8 @@ vec3 atlas(sampler2D chart, vec2 uv) {
   v.x -= round(v.x);
   return textureGrad(chart,uv,u,v).rgb;
 }
+
+${eclipseAtmosphere}
 
 vec3 surface(vec3 n, vec3 v, float limb) {
   vec3 x = normalize(cross(vec3(0.,1.,0.),axisOfGlobe));
@@ -165,6 +189,9 @@ vec3 surface(vec3 n, vec3 v, float limb) {
   if (region==4) soil *= vec3(1.07,.94,.79);
   if (region==5) soil *= vec3(.78,1.21,.85);
 
+#ifdef ECLIPSE_ORBIT
+  if (region!=3) return eclipseSurface(n,v,soil,ocean,land,uv,ridge,detail,altitude);
+#endif
   // Two wind scales advect the cirrus field, with a second, detached cloud
   // layer and shadow sample. Frequencies above the pixel footprint mip out.
   vec2 flow = turn * uv * vec2(1.1,1.8) + spin*vec2(-.73,.12);
@@ -282,6 +309,9 @@ void main() {
     if(region==1 && dot(v,companion)>sqrt(max(0.,1.-companionRadius*companionRadius))) rgb = satellite(v,companion,companionRadius,true);
 #endif
 
+#ifdef ECLIPSE_ORBIT
+  rgb = eclipseHorizon(rgb,v,facing,ds);
+#else
   float twilight = exp(-6.7*ds);
   float halo = exp(-airDist * (h<0.?39.:82.));
   float line = exp(-airDist * (h<0.?175.:530.));
@@ -297,6 +327,7 @@ void main() {
   // Compress the atmosphere shoulder while retaining the white sun core.
   rgb = min(vec3(.63),rgb) + .37*(1.-exp(-2.55*max(rgb-.63,vec3(0.))));
   rgb += vec3(.58,.82,.955) * exp(-ds*110.);
+#endif
   // Sub-byte dither to keep long gradients from banding on 8-bit displays.
   float grain = fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
   gl_FragColor = blendedOut(rgb+grain/255.,1.);

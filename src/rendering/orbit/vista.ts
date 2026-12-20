@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { eclipseEnabled } from '../eclipse'
+import { cityLights } from './cityLights'
 import { SCENE_COLOUR_GLSL, sceneDefines } from '../sceneColour'
 import type { EnvironmentBuild, PlanetStyle } from '../environment'
 import { makeField, sequence } from './field'
@@ -9,7 +11,7 @@ export type OrbitQuality = 'low' | 'medium' | 'high' | 'ultra'
 const unit = (x: number, y: number, z: number) => new T.Vector3(x, y, z).normalize()
 const rgb = (v: [number, number, number]) => new T.Vector3(...v).multiplyScalar(1 / 255)
 
-function starfield(uniforms: Record<string, T.IUniform>, count: number, hdr: boolean) {
+function starfield(uniforms: Record<string, T.IUniform>, count: number, hdr: boolean, eclipse: boolean) {
   const random = sequence(404)
   const outside = uniforms.region.value === 8
   if (outside) count = Math.round(.075 * count)
@@ -34,7 +36,7 @@ function starfield(uniforms: Record<string, T.IUniform>, count: number, hdr: boo
   geo.setAttribute('luminosity', new T.BufferAttribute(info, 2))
   const material = new T.ShaderMaterial({
     uniforms,
-    defines: sceneDefines(hdr),
+    defines: eclipse ? { ...sceneDefines(hdr), ECLIPSE_ORBIT: '' } : sceneDefines(hdr),
     vertexShader: /* glsl */ `
       attribute vec2 luminosity;
       uniform vec3 planet, moon, sun, companion;
@@ -56,10 +58,22 @@ function starfield(uniforms: Record<string, T.IUniform>, count: number, hdr: boo
         gl_Position = clip.xyww;
         light = luminosity.x;
         float m = luminosity.y;
+#ifdef ECLIPSE_ORBIT
+        // Colour temperatures span a few warm red giants to blue-white
+        // main sequence stars. Only the brightest show diffraction.
+        tint = mix(vec3(.46,.66,1.),vec3(.92,.95,1.),smoothstep(.04,.76,m));
+        tint = mix(tint,vec3(1.,.64,.34),smoothstep(.77,1.,m));
+        float glare = region==8 || region==9 ? 1. : smoothstep(.025,.22,distance(position,sun));
+        float edge = sqrt(max(0.,1.-radius*radius))-dot(position,planet);
+        glare *= smoothstep(0.,.026*radius+.00001,edge);
+        tint *= (.162+light*1.04)*glare;
+        gl_PointSize = (3.5+light*3.1+pow(max(0.,light),27.)*15.) * pow(max(0.,screen),.79);
+#else
         tint = mix(vec3(.455,.661,1.),vec3(.89,.97,1.),m);
         tint = mix(tint,vec3(1.,.713,.41),smoothstep(.807,1.,m));
         tint *= (.212+light*.875)*(region==8 || region==9 ? 1. : smoothstep(.03,.21,distance(position,sun)));
         gl_PointSize = (2.6+light*3.6+pow(max(0.,light),12.)*7.)*screen;
+#endif
       }`,
     fragmentShader: /* glsl */ `
       ${SCENE_COLOUR_GLSL}
@@ -68,8 +82,18 @@ function starfield(uniforms: Record<string, T.IUniform>, count: number, hdr: boo
       void main() {
         vec2 p = gl_PointCoord-.5;
         float d = length(p);
+#ifdef ECLIPSE_ORBIT
+        float bright = pow(max(0.,light),27.);
+        float core = d * (7.6+9.*bright);
+        float val = exp(-core*core)+.145*exp(-d*9.);
+        vec2 axis = abs(p);
+        float spike = exp(-min(axis.x,axis.y)*125.) * exp(-d*6.5);
+        val += bright*(.34*spike+.064*exp(-d*5.5));
+        val *= 1.-smoothstep(.39,.5,d);
+#else
         float val = exp(-d*d*91.) + .18*exp(-d*8.);
         val += pow(max(0.,light),7.)*.145*exp(-abs(p.x*p.y)*230.)*(1.-smoothstep(.08,.5,d));
+#endif
         gl_FragColor = additiveOut(tint*val,1.);
       }`,
     blending: T.AdditiveBlending,
@@ -109,6 +133,8 @@ export function orbitalVista(profile: Orbit, hdr: boolean, quality: OrbitQuality
   const lite = quality === 'low'
   const defines = sceneDefines(hdr)
   if (lite) defines.ORBIT_LITE = ''
+  const eclipse = quality === 'ultra' && eclipseEnabled()
+  if (eclipse) defines.ECLIPSE_ORBIT = ''
 
   const toWorld = new T.Quaternion()
   const centre = profile.position.clone()
@@ -145,6 +171,7 @@ export function orbitalVista(profile: Orbit, hdr: boolean, quality: OrbitQuality
     : new T.Vector3(air.r, air.g, air.b).multiplyScalar(.72)
   const uniforms = {
     ...chartUniforms(region === 0),
+    cityMap: { value: eclipse && region === 0 ? cityLights() : null },
     terrestrial: { value: earthFrame(!!portrait) },
     lunar: { value: lunarFrame(centre,moonCentre) },
     noiseMap: { value: makeField() }, screen: { value: 1 }, spin: { value: 0 },
@@ -193,11 +220,11 @@ export function orbitalVista(profile: Orbit, hdr: boolean, quality: OrbitQuality
   backdrop.frustumCulled = false
   backdrop.onBeforeRender = update
   backdrop.renderOrder = 1000
-  const stars = starfield(uniforms, { low: 12500, medium: 25000, high: 42000, ultra: 61000 }[quality], hdr)
+  const stars = starfield(uniforms, { low: 12500, medium: 25000, high: 42000, ultra: eclipse ? 92500 : 61000 }[quality], hdr, eclipse)
   group.add(backdrop, stars)
 
   if (globeRadius > 0) {
-    const rings = { low: 48, medium: 64, high: 80, ultra: 112 }[quality]
+    const rings = eclipse ? 192 : { low: 48, medium: 64, high: 80, ultra: 112 }[quality]
     const sphere = new T.SphereGeometry(globeRadius, rings * 2, rings)
     planet = new T.Mesh(sphere, new T.ShaderMaterial({
       uniforms, defines: { ...defines, ORBIT_GLOBE: '' },
