@@ -2,6 +2,12 @@
 
 **1.0.0 / Build 01** is an offline Three.js WebGL 2 graphics edition of the owner's Atlas project for Windows browsers. See the [play guide](docs/ECLIPSE.txt) for launch methods, controls, graphics, benchmarks and save migration.
 
+## Play on Windows
+
+[Download Eclipse from GitHub](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/main.zip), extract the entire ZIP and open the folder. Double-click **PLAY_ECLIPSE.cmd** to play offline with Node.js 24. This uses the included player and needs no npm setup. Keep the window open while playing.
+
+Without Node, open **player → APEX Fleet - Eclipse.html** in Chrome or Edge. Use the same browser and launch method each time to keep your saves available.
+
 ![Earth operation](src/art/earth.webp)
 
 ## Lineage and isolation
@@ -22,7 +28,7 @@ npm run eclipse
 python scripts/eclipse-package.py
 ```
 
-The regular Vite build produces `dist/`. The one-file build with an embedded worker and bundled local assets is in `dist-standalone/`. Packaging creates the offline player folder and ZIP in `windows-build/` with checksums, attribution and an optional loopback launcher. No client dependencies need downloading while playing. In a Git checkout the package script requires a clean source revision. For a development server use `npm run play`.
+The regular Vite build produces `dist/`. The one-file build with an embedded worker and bundled local assets is in `dist-standalone/`. Packaging creates the offline player folder and ZIP in `windows-build/` with checksums, attribution and an optional loopback launcher. No client dependencies need downloading while playing. In a Git checkout the package script requires a clean source revision. The checked-in `player/` folder contains the packaged build. For a release, replace it with the contents of the tested player folder from `windows-build/`. For a development server use `npm run play`.
 
 ## Changes in build 01
 

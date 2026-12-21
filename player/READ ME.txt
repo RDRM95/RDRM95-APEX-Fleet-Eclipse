@@ -1,0 +1,58 @@
+APEX FLEET   /   ECLIPSE
+1.0.0   •   Build 01   •   Offline   •   66db5f4740ed
+
+PLAY
+Extract the full ZIP into a new folder. Keep your Atlas installation.
+Open APEX Fleet - Eclipse.html in an up-to-date Chrome or Edge with
+graphics acceleration enabled. F11 toggles the browser's full screen.
+Keep the file in the same folder for future sessions.
+
+If you prefer localhost, PLAY_ECLIPSE.cmd starts an optional offline
+server with Node.js 24 at http://127.0.0.1:5196/ and opens your default
+browser. Keep the console open. Close it after playing. No npm required.
+The server checks the HTML checksum. There is no update service.
+
+SAVES
+Use the same browser, profile and launch method each time. A direct
+file and a local server have separate browser storage. File storage
+can vary by browser. For reliable saves use the local server.
+Back up your game in Settings > Export save data before changing folders,
+browsers or launch methods. To bring a copy over from Atlas, export
+there first, then use Settings > Import save data here. Imported settings
+can change your quality preset. Eclipse never reads Atlas storage.
+
+FIRST SORTIE
+Choose Fleet builder and the Klendagon vs Sovereign AU preset.
+Set seed 52 for the signature duel. Or launch Battle of Earth.
+Use Shipyard > Expand to inspect articulated poses and armour.
+Press ? in battle to search the full shortcut guide.
+
+Space      Pause / resume          1    Tactical
+2          Cinematic director      3    Follow
+4          Free flight             9    Cockpit / next fighter
+C          Take or release helm    N    Follow next friendly fighter
+T          Theatre                 H    Cycle HUD
+F8         Download the 3D frame as a PNG without the interface
+           (unavailable during a timed benchmark)
+
+RTX 5090
+Fresh installs use Eclipse Ultra at native pixel density with a simulation
+worker. Set Windows to 3840 x 2160, full screen, 100% Ultra render scale.
+Check the actual drawing-buffer size in Settings > Benchmark.
+Try 125% or 150% for stills. 150% at 4K renders 5760 x 3240. Supersampling
+uses more GPU memory and time. Use High for the lighter renderer.
+Bloom Auto enables the HDR and contact shading pass. Reduced flash is
+available in Settings. The 3D cockpit appears in captures, HTML labels do not.
+
+For comparable results, warm up the scene and run Fleet action (2,208)
+three times. Export each JSON trace. Repeat for Armada (4,096).
+GPU timings depend on browser timer support. A missing reading is unknown.
+No frame generation or upscaling is applied by Eclipse.
+
+ROLLBACK
+Keep each version in its own folder. Restore a matching save export if
+needed. To uninstall, close the game and launcher and delete this folder.
+Browser data remains until cleared. Keep backups before clearing site data.
+
+Unofficial, non-commercial fan project. Original APEX procedural models.
+See licenses/ for the map credits and bundled library and font licences.

@@ -1,1 +1,4 @@
 *.cmd text eol=crlf
+# Preserve the player checksums on Windows.
+player/** -text whitespace=cr-at-eol
+player/*.html -diff
