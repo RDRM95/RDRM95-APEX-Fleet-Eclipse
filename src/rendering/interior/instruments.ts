@@ -1,3 +1,4 @@
+import { displayGun, reloadLabel } from '../sight';
 import { BATTLESPACE_SCALE } from '@/simulation/constants';
 import type { ShipState } from '@/simulation/types';
 
@@ -37,6 +38,7 @@ export interface InstrumentData {
   bearing: number;
   climb: number;
   guns: GunLine[];
+  sight?: GunLine & { state: string };
   target?: { name: string; range: number; closing: number; hull: number; barrier: number | undefined };
   contacts: PlotContact[];
   /** Kilometres from the centre of the plot to its edge. */
@@ -94,6 +96,9 @@ export function readInstruments(ship: ShipState, target: ShipState | undefined, 
     contacts.push({ x, y, lift: (other.pos.y - ship.pos.y) / reach, friend: other.side === ship.side, weight: weightOf(other.role), target: isTarget });
   }
   // The guns that matter, main battery first: not point defence.
+  const mount = displayGun(ship);
+  const sight = mount ? { name:mount.def.name, firing:mount.beamRemaining>0, state:reloadLabel(mount, ship),
+    ready:mount.def.cooldown>0 ? 1-Math.min(1,Math.max(0,mount.cooldown)/mount.def.cooldown) : 1 } : undefined;
   const guns: GunLine[] = ship.weapons.filter((w) => !w.def.antiSmall)
     .sort((a, b) => b.def.damage - a.def.damage).slice(0, 5)
     .map((w) => ({ name: w.def.name, firing: w.beamRemaining > 0, rounds: w.ammo,
@@ -115,6 +120,7 @@ export function readInstruments(ship: ShipState, target: ShipState | undefined, 
     bearing: ((Math.atan2(ship.heading.x, ship.heading.z) * 180) / Math.PI + 360) % 360,
     climb: (Math.asin(Math.min(1, Math.max(-1, ship.heading.y))) * 180) / Math.PI,
     guns,
+    sight,
     target: target ? { name: target.name, range: km(range), closing, hull: share(target.hull, target.maxHull),
       barrier: target.maxBarriers > 0 ? share(target.barriers, target.maxBarriers) : undefined } : undefined,
     contacts, plotRange, friends, hostiles,
@@ -367,7 +373,7 @@ export function paintInstruments(ctx: CanvasRenderingContext2D, d: InstrumentDat
       ctx.fillStyle = colour;
       ctx.fillText(clip(g.name.toUpperCase(), 20), x + 16, at, w - 96);
       ctx.textAlign = 'right';
-      ctx.fillText(g.firing ? 'FIRING' : g.ready >= 1 ? 'READY' : pct(g.ready), x + w - 16, at);
+      ctx.fillText(g.firing ? 'FIRING' : g.rounds === 0 ? 'EMPTY' : g.ready >= 1 ? 'CHARGED' : pct(g.ready), x + w - 16, at);
       ctx.textAlign = 'left';
       bar(ctx, x + 16, at + 6, w - 32 - (g.rounds === undefined ? 0 : 44), 10, g.ready, colour, 16);
       if (g.rounds !== undefined) { ctx.textAlign = 'right'; ctx.fillText(`×${g.rounds}`, x + w - 16, at + 16); ctx.textAlign = 'left'; }
@@ -651,7 +657,7 @@ export function paintDisplay(ctx: CanvasRenderingContext2D, d: InstrumentData, i
   }
 
   // --- The boresight: where the main battery lies, at the eye's level, ringed by its reload.
-  const gun = d.guns[0];
+  const gun = d.sight;
   ctx.strokeStyle = ink.plot; ctx.lineWidth = 2; ctx.globalAlpha = 0.5;
   ctx.beginPath(); ctx.arc(cx, eye, 40, 0, Math.PI * 2); ctx.stroke();
   // Index marks divide the reload indicator into eighths without obscuring
@@ -674,9 +680,9 @@ export function paintDisplay(ctx: CanvasRenderingContext2D, d: InstrumentData, i
     ctx.strokeStyle = colour; ctx.lineWidth = 5; ctx.globalAlpha = gun.firing ? 1 : ready ? 0.7 + 0.25 * Math.sin(seconds * 4) : 0.9;
     ctx.beginPath(); ctx.arc(cx, eye, 52, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.02, gun.ready)); ctx.stroke();
     ctx.globalAlpha = 0.9; ctx.fillStyle = colour; ctx.textAlign = 'center'; ctx.font = `bold 16px ${FONT}`;
-    ctx.fillText(clip(gun.name.toUpperCase(), 26), cx, eye + 84);
+    ctx.fillText(clip(gun.name.toUpperCase().replace(/ *\(.*/, ''), 26), cx, eye + 84);
     ctx.font = `bold 15px ${FONT}`;
-    ctx.fillText(gun.firing ? 'FIRING' : ready ? 'READY' : `CHARGING ${pct(gun.ready)}`, cx, eye + 102);
+    ctx.fillText(gun.state.endsWith(' s') ? 'CHARGE '+pct(gun.ready) : gun.state.toUpperCase(), cx, eye + 102);
   }
 
   // --- The range to the target, on a ladder at the port edge: each step is as far again, more or less.

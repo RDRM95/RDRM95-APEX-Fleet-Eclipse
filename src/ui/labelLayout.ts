@@ -31,6 +31,7 @@ export function layoutLabels(
   viewportWidth: number,
   viewportHeight: number,
   maxLabels = 60,
+  clear?: Pick<LabelCandidate, 'x' | 'y' | 'width' | 'height'>,
 ): LabelPlacement[] {
   if (!Number.isFinite(viewportWidth) || !Number.isFinite(viewportHeight) || viewportWidth <= 0 || viewportHeight <= 0) return [];
   const budget = Number.isFinite(maxLabels) ? Math.max(0, Math.floor(maxLabels)) : 60;
@@ -75,6 +76,8 @@ export function layoutLabels(
       if (attemptedY.has(y)) continue;
       attemptedY.add(y);
       const rect = { ...candidate, x, y };
+      if (clear && x < clear.x+clear.width && x+rect.width > clear.x &&
+          y < clear.y+clear.height && y+rect.height > clear.y) continue;
       if (marker && (coversMarker(rect, marker) || placed.some(other => other.marker && coversMarker(rect, other.marker)))) continue;
       const checked = new Set<LabelPlacement>();
       const free = cellsFor(rect, (key) => {

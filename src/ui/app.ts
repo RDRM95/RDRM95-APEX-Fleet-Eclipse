@@ -236,7 +236,7 @@ export class BattleController {
       };
       this.sensors = new SensorPlot(this, overlayCanvas);
       this.hud = createHud(app, this);
-      this.gunneryOverlay = new TargetTelemetry(app.ui);
+      this.gunneryOverlay = new TargetTelemetry(app.ui, this.overlay.track);
       this.cockpitOverlay = new CockpitOverlay(app.ui);
       this.sensorWash = el('div', { class: 'sensor-interference', 'aria-hidden': 'true' });
       app.ui.appendChild(this.sensorWash);
@@ -398,6 +398,8 @@ export class BattleController {
       this.view.gunneryLockedShipId=undefined;
     }
     this.view.rig.setMode(mode);
+    this.overlay.track.focus(mode === 'gunnery' ? this.view.gunneryLockedShipId ?? this.view.followId :
+      mode === 'follow' || mode === 'cockpit' || mode === 'chase' ? this.view.followId : undefined);
     this.gunneryOverlay.show(mode==='gunnery');
     this.cockpitOverlay.show(mode === 'cockpit');
     this.hud.root.classList.toggle('gunnery-mode',mode==='gunnery');
@@ -855,6 +857,15 @@ export class BattleController {
   }
 
   private onSimEvent(e: BattleEvent): void {
+    if (e.type === 'projectile_impact' || e.type === 'weapon_fired') {
+      const mode = this.view.rig.mode;
+      const id = mode === 'gunnery' ? this.view.gunneryLockedShipId ?? this.view.followId :
+        mode === 'cockpit' || mode === 'follow' || mode === 'chase' ? this.view.followId : undefined;
+      if (id && e.shipId === id) {
+        const ship = this.sim.getShip(id);
+        if (ship) this.overlay.track.observe(e, ship);
+      }
+    }
     if (e.type === 'normandy_jump') { audio.jumpArrival('alliance'); return; }
     if (e.type === 'reinforcement_arrival' || e.type === 'ftl_arrival') {
       const spec = this.sim.fleets.get(e.fleetId)?.spec ?? this.config.fleets.find(f => f.id === e.fleetId);
@@ -873,7 +884,7 @@ export class BattleController {
     }
     if(this.view.rig.mode==='gunnery'){
       const id=this.view.gunneryLockedShipId??this.view.followId;
-      this.gunneryOverlay.notify(e,id,this.sim);
+      this.gunneryOverlay.notify(e,id);
       if(e.type==='weapon_fired'&&e.shipId===id){
         const shooter=this.sim.getShip(e.shipId);
         if(shooter&&isMainGunShot(shooter,e.weaponIndex)){
@@ -1074,22 +1085,20 @@ export class BattleController {
     if (this.view.rig.mode === 'cockpit') this.syncSeat();
     if (this.view.rig.mode === 'cockpit') this.cockpitOverlay.root.dataset.interior = this.view.interiorActive ? 'modelled' : 'flat';
     if (this.view.rig.mode === 'cockpit') this.cockpitOverlay.clearOf(this.hudLevel === 'full' && !this.fighterSeat ? this.hud.root.style.getPropertyValue('--hud-notice-top') : '');
-    if (this.view.rig.mode === 'cockpit') this.cockpitOverlay.update({ getShip: (id) => this.sim.getShip(id), project: (pos, w, h) => this.view.project(pos, w, h) }, this.view.followId, performance.now());
+    if (this.view.rig.mode === 'cockpit') this.cockpitOverlay.update({ alpha: this.view.alpha, marked: this.overlay.visible, getShip: (id) => this.sim.getShip(id), project: (pos, w, h) => this.view.project(pos, w, h) }, this.view.followId, performance.now());
     if (this.autoGunCam) this.stepGunCam();
     if(this.view.rig.mode==='gunnery'){
       const id=this.view.gunneryLockedShipId??this.view.followId;
       this.gunneryOverlay.update(this.sim,this.view,id);
       this.gunneryOverlay.clearOf(this.hudLevel === 'none' ? '24px' : this.hud.root.style.getPropertyValue('--hud-notice-top'));
       const ship=id?this.sim.getShip(id):undefined;
-      const target=ship?.targetId;
-      if(target!==this.lastGunTarget){
-        if(target&&ship?.alive)audio.play('target_lock',0,.3);
-        this.lastGunTarget=target;
-      }
-      const main=ship?primaryGunneryMount(ship):undefined;
-      const ready=!!main&&main.cooldown<=.03;
-      if(ready&&!this.lastGunReady&&ship?.alive)audio.play('gunner_charge',0,.22);
-      this.lastGunReady=ready;
+      // A target designation is not an impact or permission to fire.
+      const track = this.gunneryOverlay.alignedTrack;
+      if (track && track !== this.lastGunTarget) audio.play('target_lock',0,.19);
+      this.lastGunTarget = track;
+      const charged = this.gunneryOverlay.charged;
+      if (charged && !this.lastGunReady) audio.play('gunner_charge',0,.22);
+      this.lastGunReady = charged;
       const critical=!!ship&&ship.alive&&(
         ship.hull/Math.max(1,ship.maxHull)<.26||
         ship.subsystems.engines<.24||

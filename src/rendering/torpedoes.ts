@@ -68,12 +68,13 @@ function casing(): THREE.BufferGeometry {
   return g;
 }
 
-function closeMesh() {
+function closeMesh(livery: THREE.InstancedBufferAttribute) {
   const mat = new THREE.ShaderMaterial({
     vertexShader: /* glsl */`
       #include <common>
       #include <logdepthbuf_pars_vertex>
       attribute vec4 coat;
+      attribute vec2 livery;
       varying vec3 vLight, vLocal;
       vec3 unitOrZero(vec3 v){
         return v * inversesqrt(max(1.e-12, dot(v,v)));
@@ -87,8 +88,13 @@ function closeMesh() {
         float rim = edge * edge * edge;
         vec3 spec = vec3(1.,.8,.6) * pow(max(0.,dot(n,unitOrZero(eye+key))),22.);
         vec3 fill = vec3(.14,.235,.38) + vec3(1.14,.91,.73)*max(0.,dot(n,key));
-        vLight = coat.xyz * fill + .63*spec + vec3(.08,.25,.49)*rim
-          + coat.w * vec3(.08,1.24,3.8);
+        // Recognition bands on the casing stay legible as the bright wake
+        // goes behind the shell. The Javelin carries a colder, pale drive.
+        vec3 strip = livery.x < .5 ? vec3(2.45,.47,.07)
+          : livery.x < 1.5 ? vec3(.04,.86,2.7) : vec3(.55,1.38,1.9);
+        vec3 enamel = livery.x > 1.5 ? vec3(.46,.61,.73) : vec3(1.);
+        vLight = coat.xyz * fill * enamel + .47*spec + vec3(.056,.16,.38)*rim
+          + coat.w * strip * livery.y;
         vLocal = position;
         gl_Position = projectionMatrix * p;
         #include <logdepthbuf_vertex>
@@ -116,6 +122,7 @@ function closeMesh() {
       }`,
   });
   const mesh = new THREE.InstancedMesh(casing(), mat, CLOSE);
+  mesh.geometry.setAttribute('livery',livery);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.name = 'Torpedo • segmented casing';
   mesh.frustumCulled = false;
@@ -129,6 +136,7 @@ const vertexShader = /* glsl */`
   attribute vec4 head, course, wake, state;
   varying vec4 vTrack;
   varying vec3 vState;
+  varying vec2 vFacing;
   void main() {
     vec3 axis = mat3(modelViewMatrix) * course.xyz;
     vec3 centre = (modelViewMatrix * vec4(head.xyz,1.)).xyz;
@@ -137,6 +145,7 @@ const vertexShader = /* glsl */`
     float phase = state.x, pressure = state.y, shell = state.z;
     float x = position.x, t = position.y, layer = position.z;
     float weight = layer < .5 ? 1. - wake.w : 1. - step(.00001,wake.w);
+    vFacing = vec2(0.);
     vec3 p;
     if(layer < .5) {
       // Quadratic through the previous world-space track, tangent at
@@ -146,24 +155,43 @@ const vertexShader = /* glsl */`
       weight *= mix(1.,smoothstep(.0,.25,t),smoothstep(.0,.07,wake.w));
       t = mix(wake.w,1.,t);
       vec3 bend = aft - axis * (.5 * length(tail - aft));
+      vFacing.x = min(24., length(tail-aft) / max(.0001,head.w));
       vec3 tangent = mix(aft - bend,bend - tail,t);
       p = mix(mix(aft,bend,t),mix(bend,tail,t),t);
       vec3 span = cross(tangent, -p);
       float radial = length(span) / max(.00001,length(tangent)*length(p));
       span *= inversesqrt(max(.000000001, dot(span,span)));
-      float radius = max(course.w * 1.5, head.w * .29);
-      p += span * x * min(radius, .022*length(p));
+      float radius = max(course.w * 1.65, head.w * .29);
+      p += span * x * min(radius, .031*length(p));
       weight *= smoothstep(.012,.14,radial) * smoothstep(.0,.35,-p.z);
     } else if(layer < 1.5){
       // Twin field filaments peel away at the bow, curling aft.
       vec3 span = cross(axis,-centre);
       span *= inversesqrt(max(.000000001, dot(span,span)));
       p = centre + axis * head.w * (.62 - 1.68*t);
-      p += span * x * max(head.w*.24,course.w*.96);
+      p += span * x * max(head.w*.32,course.w*1.16);
     } else {
-      // End-on: only a small annular nozzle and lateral spill.
-      p = aft - axis * head.w * .012;
-      p.xy += position.xy * max(head.w * .14, course.w);
+      // The broadside ribbons vanish exactly along the axis. Let the same
+      // quad catch the four field shoes then, front and rear separately.
+      float facing = dot(axis, -centre) / max(.00001, length(centre));
+      float axial = smoothstep(.77, .995, abs(facing));
+      float bow = smoothstep(.74, .99, facing);
+      vFacing = vec2(axial, bow);
+      p = centre + axis * head.w * mix(-.512, .48, bow);
+      p.xy += position.xy * max(head.w * (.14+.115*axial), course.w);
+      if (axial > .0 && shell > .5) {
+        // Project a casing fin, including camera roll and the reversal
+        // between nose-on and stern views. Same shortest rotation from
+        // +Z as the opaque batch's setFromUnitVectors.
+        vec2 shoe = vec2(cos(state.w), sin(state.w));
+        float slope = dot(course.xy,shoe);
+        vec3 fin = course.z < -.999999 ? vec3(-shoe.x,shoe.y,0.)
+          : vec3(shoe - course.xy * (slope / max(.000001,1.+course.z)), -slope);
+        vec2 arm = (mat3(modelViewMatrix) * fin).xy;
+        arm *= inversesqrt(max(.000001,dot(arm,arm)));
+        vec2 uv = mat2(arm.x, -arm.y, arm.y, arm.x) * position.xy;
+        x = uv.x; t = uv.y;
+      }
     }
     vTrack = vec4(x,t,layer,weight);
     vState = vec3(phase,pressure,shell);
@@ -176,6 +204,7 @@ const fragmentShader = /* glsl */`
   #include <logdepthbuf_pars_fragment>
   varying vec4 vTrack;
   varying vec3 vState;
+  varying vec2 vFacing;
   void main() {
     #include <logdepthbuf_fragment>
     float x = vTrack.x, t = vTrack.y, phase = vState.x, pulse = vState.y;
@@ -192,34 +221,45 @@ const fragmentShader = /* glsl */`
     vec3 light;
     if (vTrack.z < .5) {
       float trail = 1.-t;
-      float twist = sin(22.*t - phase) * t;
-      float dist = abs(x - .088*twist);
-      float w = .151 * trail * trail + .022 + aa;
+      float twist = sin(19.*t - phase*.54);
+      float dist = abs(x - .065*twist*t);
+      // A short coherent twin plume folds into a single, colder strand.
+      // Its structure scales with the rendered casing, independent of
+      // replay speed or the number of snapshots held in the trail.
+      float along = vFacing.x * t;
+      float split = .32*isDisruptor*exp2(-along*1.4);
+      float resolved = 1.-smoothstep(.03,.14,fwidth(along));
+      float wave = .5 + .5*cos(along*9.-phase*.6)*resolved*exp2(-along*.30);
+      float w = (.105+.052*wave)*trail*trail + .018 + aa;
       float hot = exp2(-dist*dist/(w*w));
-      float wave = .73 + .27*cos(48.*t-phase);
-      float filaments = abs(dist - (.34+.19*twist)*trail);
-      float strand = exp2(-filaments*filaments/(.0015+aa*aa));
-      light = mix(ice,halo,smoothstep(.04,.64,t));
-      light += vec3(.45,.55,.42)*hot*exp2(-t*10.);
-      flux = trail*trail * (hot * (.64+.54*wave) + .19*exp2(-dist*dist*7.)
-        + .52*strand*wave*isDisruptor);
+      float filaments = dist - mix(.085, .25+.10*twist+split, smoothstep(.0,.31,along))*trail;
+      float strand = exp2(-filaments*filaments/(.004+aa*aa));
+      light = mix(ice,halo,smoothstep(.008,.53,t));
+      light += vec3(.36,.49,.56)*hot*exp2(-along*2.);
+      flux = trail*trail * (hot*(.61+.46*wave) + .21*exp2(-dist*dist*6.)
+        + (.48+.26*wave)*strand*isDisruptor);
     } else if (vTrack.z < 1.5) {
       float bend = sin(3.14159*sqrt(max(0.,t)));
-      float ridge = abs(x) - bend*(.57 + .07*sin(10.*t-phase*.5));
-      float caustic = exp2(-ridge*ridge/(.0018+aa*aa));
+      float ridge = abs(x) - bend*(.58 + .038*sin(10.*t-phase*.5));
+      float caustic = exp2(-ridge*ridge/(.002+aa*aa));
       float thread = ridge - .13*sin(6.*t-phase*.32);
-      float secondary = exp2(-thread*thread/(.00055+aa*aa));
+      float secondary = exp2(-thread*thread/(.00068+aa*aa));
       light = mix(ice,halo,t);
-      flux = isDisruptor * (caustic * .68 + secondary * .31 + exp2(-ridge*ridge*24.)*.18)
-        * smoothstep(.0,.15,t) * (1.-t);
+      flux = isDisruptor * (caustic * .88 + secondary * .37 + exp2(-ridge*ridge*24.)*.19)
+        * smoothstep(.0,.14,t) * (1.-t);
     } else {
       float r = length(vTrack.xy);
-      float ring = r-.33;
-      flux = .79*exp2(-ring*ring/(.019+aa*aa)) + .29*exp2(-r*r*6.)
-        + .42*exp2(-x*x*4. - t*t*93.);
-      light = ice;
+      float ring = r-mix(.33,.205,vFacing.x);
+      float petals = 2.*x*t/max(.001,r*r);
+      petals = 1.-petals*petals;
+      float shoulder = r-(.64+.082*petals);
+      float ripple = exp2(-shoulder*shoulder/(.004+aa*aa));
+      flux = (.33*exp2(-ring*ring/(.009+aa*aa))+.16*exp2(-r*r*12.))
+             * (1.-vFacing.y)
+           + isDisruptor*vFacing.x*ripple*(.11+.47*petals);
+      light = mix(ice,halo,smoothstep(.46,.9,r)*.57);
     }
-    float edge = 1. - smoothstep(.78,1.,abs(x));
+    float edge = 1. - smoothstep(.78,1.,vTrack.z > 1.5 ? length(vTrack.xy) : abs(x));
     gl_FragColor = vec4(light, flux * vTrack.w * pulse * edge);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -298,7 +338,8 @@ class Track {
 }
 
 export class Torpedoes {
-  readonly casings = closeMesh();
+  private readonly livery = new THREE.InstancedBufferAttribute(new Float32Array(CLOSE*2),2).setUsage(THREE.DynamicDrawUsage);
+  readonly casings = closeMesh(this.livery);
   private readonly buffers = { head: stream(CHANNELS), course: stream(CHANNELS), wake: stream(CHANNELS), state: stream(CHANNELS) };
   readonly trails = trailMesh(this.buffers);
   private readonly slots = new Map<number,Track>();
@@ -332,7 +373,6 @@ export class Torpedoes {
         if (this.slots.size >= CHANNELS) continue;
         slot = this.free.pop() ?? new Track();
         slot.used = slot.next = 0;
-        slot.roll = id*2.4;
         slot.stamp = -Infinity;
         this.slots.set(id,slot);
       }
@@ -348,6 +388,8 @@ export class Torpedoes {
       slot.size = Math.min(distance*.58,Math.max(length,Math.min(.82,distance*.023)));
       slot.spill = Math.min(distance*.02,.12*missileScale(distance));
       slot.field = signature === 'javelin' ? 2 : m.weapon?.kind === 'disruptor_torpedo' ? 1 : 0;
+      // Roll is cosmetic, derived from interpolated battle time, never wall time.
+      slot.roll = (id%71)*2.4 + now*(slot.field===1 ? 1.28 : .48);
       if (time > slot.stamp) slot.sample(prev,time,dt);
       slot.frame = this.serial;
       const steps = Math.min(slot.used,PERSIST/dt+1-alpha);
@@ -387,6 +429,7 @@ export class Torpedoes {
       d.scale.setScalar(slot.size);
       d.updateMatrix();
       this.casings.setMatrixAt(i,d.matrix);
+      this.livery.setXY(i,slot.field,reduced ? .36 : 1);
     }
     let n = 0;
     for (const [id,s] of this.slots) {
@@ -397,12 +440,13 @@ export class Torpedoes {
       this.buffers.course.setXYZW(n,axis.x,axis.y,axis.z,s.spill);
       this.buffers.wake.setXYZW(n,tail.x,tail.y,tail.z,fade);
       const phase = now*17 + id%71;
-      this.buffers.state.setXYZW(n,phase,reduced ? .49 : .94+.09*Math.sin(phase),s.field,0);
+      this.buffers.state.setXYZW(n,phase,reduced ? .49 : .94+.09*Math.sin(phase),s.field,s.roll);
       n++;
     }
     this.casings.visible = close>0;
     this.casings.count = close;
     upload(this.casings.instanceMatrix,close);
+    upload(this.livery,close);
     this.trails.visible = n>0;
     this.trails.geometry.instanceCount = n;
     upload(this.buffers.head,n); upload(this.buffers.course,n); upload(this.buffers.wake,n); upload(this.buffers.state,n);

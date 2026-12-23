@@ -1,3 +1,5 @@
+import { TrackHistory } from '@/rendering/sight';
+import { paintTrack, trackWindow, type TrackWindow } from './trackGlass';
 import type { BattleView } from '@/rendering/battleView';
 import type { ShipState } from '@/simulation/types';
 import { FACTIONS } from '@/data/factions';
@@ -73,7 +75,15 @@ export class TacticalOverlay {
   private width = 0;
   private height = 0;
 
+  readonly track = new TrackHistory();
+
   draw(view: BattleView, w: number, h: number, mode: string): void {
+    const track = this.visible ? trackWindow(view,w,h,mode) : undefined;
+    this.drawContacts(view, w, h, mode, track);
+    if (track) paintTrack(this.ctx, view, w, h, mode, this.track, true, track);
+  }
+
+  private drawContacts(view: BattleView, w: number, h: number, mode: string, track?: TrackWindow): void {
     const ctx = this.ctx;
     this.width = w; this.height = h;
     ctx.clearRect(0, 0, w, h);
@@ -133,6 +143,7 @@ export class TacticalOverlay {
       if (this.drawCounts.targetLines >= 8 || pairs >= 12) break;
       const s = sim.getShip(id);
       if (!s?.alive || s.escaped) continue;
+      if (track && s.targetId === track.id) continue;
       const t = s.targetId ? sim.getShip(s.targetId) : undefined;
       if (!t?.alive || t.escaped) continue;
       pairs++;
@@ -192,6 +203,7 @@ export class TacticalOverlay {
     ships.sort((a, b) => b.depth - a.depth);
     const details = new Map<string, { ship: ShipState; label: string; highlighted: boolean; bars: boolean; mark: () => void }>();
     for (const { s, x, y, depth } of ships) {
+      if (track && (s.id === track.id || s.id === view.followId)) continue;
       const friendly = s.side === sim.config.perspectiveSide;
       const colour = FACTIONS[s.faction].colour;
       const hovered = this.hoverId === s.id;
@@ -246,7 +258,7 @@ export class TacticalOverlay {
         details.set(s.id, { ship: s, label, highlighted: important, bars, mark });
       }
     }
-    const placements = layoutLabels(candidates, w, h, survey?.budget ?? (command ? 90 : 60));
+    const placements = layoutLabels(candidates, w, h, survey?.budget ?? (command ? 90 : 60), track);
     // Leaders and tactical glyphs go under the plates, even when a tag
     // flips above its contact or gets nudged away from a screen edge.
     for (const placement of placements) {

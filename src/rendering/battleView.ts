@@ -25,6 +25,7 @@ import type { DetonationMoment } from './nuclear';
 import { battleLocation } from './locations';
 import { buildEnvironment, disposeEnvironment, type EnvironmentBuild } from './environment';
 import { KM } from './geometry';
+import { BeamContactPose } from './beamContactPose';
 import { instantiateShip, getShipTemplate, hasModel, type BuiltShip } from './ships';
 import { BreachEffects } from './breach';
 import { MoltenStreams, placeStreamTip } from './moltenStream';
@@ -297,6 +298,7 @@ export class BattleView {
   private readonly missileVisible = (id:number) => this.effects.torpedoes.hasTrack(id);
   get flightLabel() { return this.longShot?.label ?? 'Waiting for long flight'; }
   private readonly activeBeams = new ActiveBeamIndex();
+  private readonly beamContacts = new BeamContactPose();
   private readonly beamDraw: { start: THREE.Vector3; end: THREE.Vector3; kind: BeamLook; intensity: number; miss?: boolean }[] = [];
   private nextBeamShieldAt = new Map<string, number>();
   private nextBeamWoundAt = new Map<string, number>();
@@ -459,6 +461,7 @@ export class BattleView {
     this.rosterSeen = 0;
     this.eventQueue.length = 0;
     this.activeBeams.clear();
+    this.beamContacts.clear();
     this.beamDraw.length = 0;
     this.outflow.clear();
     this.nextBeamShieldAt.clear();
@@ -929,13 +932,14 @@ export class BattleView {
       if (v?.built.group.visible) start = weaponBeamOrigin(v.built.group, v.built.muzzle, w, ship.faction === 'reaper');
       else start = beam.start.set(origin.x * KM, origin.y * KM, origin.z * KM);
       const t = w.beamTargetId ? sim.getShip(w.beamTargetId) : undefined;
-      // The simulation's beamEnd already tracks the selected rotating hull contact.
-      // Do not silently force hits back to the centre of the target.
+      const victim = w.beamHit && t?.alive && !t.escaped ? this.visuals.get(t.id) : undefined;
+      const frame = victim && !victim.removed && victim.built.group.visible ? victim.built.group : undefined;
       const end = beam.end.set(contact.x * KM, contact.y * KM, contact.z * KM);
       const response = BARRIER_EFFICIENCY[w.def.damageType] * w.def.barrierEfficiencyMultiplier;
       const coupled = w.beamHit && t?.alive && t.barriers > 0 && response > 0;
+      this.beamContacts.place(w, sim.time, frame, !!coupled, end);
       if (coupled && t) {
-        const source = this.fieldSource(t, this.visuals.get(t.id));
+        const source = this.fieldSource(t, victim);
         if (source) {
           // Keep contact on the moving outer envelope between pulses.
           if (sim.time >= (this.nextBeamShieldAt.get(t.id) ?? 0)) {
@@ -949,14 +953,11 @@ export class BattleView {
         }
       }
       // Directed energy that bypasses a kinetic barrier still marks the hull.
-      if (w.beamHit && t && !coupled && sim.time >= (this.nextBeamWoundAt.get(t.id) ?? 0)) {
-        const victim = this.visuals.get(t.id);
-        if (victim && !victim.removed && victim.built.group.visible) {
-          this.nextBeamWoundAt.set(t.id, sim.time + 0.35);
-          this.woundAt(victim, end, w.def.damage * 0.35, 1, this.tmpD.copy(end).sub(start), 2.6);
-          this.noteBlow(victim, 'beam', end, this.tmpD.copy(end).sub(start));
-          this.onBeamContact?.(t.id, end, false, w.def.damage * 0.35);
-        }
+      if (frame && victim && t && !coupled && sim.time >= (this.nextBeamWoundAt.get(t.id) ?? 0)) {
+        this.nextBeamWoundAt.set(t.id, sim.time + 0.35);
+        this.woundAt(victim, end, w.def.damage * 0.35, 1, this.tmpD.copy(end).sub(start), 2.6, 0, w);
+        this.noteBlow(victim, 'beam', end, this.tmpD.copy(end).sub(start));
+        this.onBeamContact?.(t.id, end, false, w.def.damage * 0.35);
       }
       const intensity = w.def.id === 'oculus_beam' ? 0.055 :
         kind === 'reaper_beam' ? (ship.role === 'reaper_capital' ? 1.3 : 0.7) : kind === 'collector' ? 1.0 : 0.9;
@@ -1233,7 +1234,7 @@ export class BattleView {
    * a hull's scars point back at what made them.
    */
   private woundAt(v: ShipVisual, world: THREE.Vector3, hullDamage: number, heat = 1, way?: THREE.Vector3,
-                  furrow = 1.8, penetratingLoss = 0): boolean {
+                  furrow = 1.8, penetratingLoss = 0, beam?: WeaponState): boolean {
     const ship = v.ship;
     if (ship.role === 'fighter' || hullDamage / ship.maxHull < WOUND_THRESHOLD || !v.built.group.visible) return false;
     const damage = this.ensureDamage(v), length = v.built.lengthUnits, g = v.built.group;
@@ -1266,6 +1267,7 @@ export class BattleView {
     // wound floating in space, or in a void between articulated limbs.
     if (!on) return false;
     const slot = addWound(damage, on, width, heat, along, width * furrow, out, channel ? -1 : 0);
+    if (beam) this.beamContacts.pin(beam, this.sim.time, on);
     world.copy(on).applyQuaternion(g.quaternion).add(g.position);
     if (!channel || !back || !along || slot < 0) return false;
     const exit = addWound(damage, back, width * 1.12, heat, along, width * .36, along, 1, slot);
@@ -1614,7 +1616,10 @@ export class BattleView {
           const pos = new THREE.Vector3(e.pos.x * KM, e.pos.y * KM, e.pos.z * KM);
           // A nuclear warhead goes off against whatever stopped it: the barrier where one held, the plating where none did.
           const shooter = this.sim.getShip(e.shipId);
-          const incoming = shooter ? this.impactOrigin.set(shooter.pos.x, shooter.pos.y, shooter.pos.z).multiplyScalar(KM) : undefined;
+          // Follow the same incoming line as the terminal wake, even if
+          // the shooter has turned, translated or left this system.
+          const from = e.trailOrigin ?? shooter?.pos;
+          const incoming = from ? this.impactOrigin.set(from.x, from.y, from.z).multiplyScalar(KM) : undefined;
           if (t && e.hullDamage > 0 && e.barrierDamage === 0 && e.barriersAfter === 0)
             this.effects.barriers.exposed(t.id);
           const field = t && e.barrierDamage > 0 ? this.fieldSource(t, v) : undefined;
@@ -1643,9 +1648,8 @@ export class BattleView {
           if (barrierContact && e.hullDamage <= 0) pos.copy(barrierContact);
           if (v && !v.removed && e.hullDamage > 0 && !e.glancing) {
             // The round has reached the plating: it leaves its mark, and if the hull dies of it, this is how.
-            const from = shooter;
             const beam = e.damageType === 'reaper_beam' || e.damageType === 'thanix_stream' || e.damageType === 'laser';
-            const way = from ? this.tmpD.set(e.pos.x - from.pos.x, e.pos.y - from.pos.y, e.pos.z - from.pos.z) : undefined;
+            const way = from ? this.tmpD.set(e.pos.x - from.x, e.pos.y - from.y, e.pos.z - from.z) : undefined;
             // The solver emits a confirmed internal event immediately after the
             // strike. Resolve the pair against one piece of plating, once.
             const next = e.internalDamage !== undefined ? q[index + 1] : undefined;
@@ -2124,6 +2128,7 @@ export class BattleView {
     this.molten.dispose();
     this.effects.dispose();
     this.activeBeams.clear();
+    this.beamContacts.clear();
     this.beamDraw.length = 0;
     this.outflow.clear();
     for (const material of this.plumeMaterials.values()) material.dispose();

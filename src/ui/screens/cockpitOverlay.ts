@@ -1,3 +1,4 @@
+import { displayGun as primaryGun, reloadLabel, trackPoint } from '@/rendering/sight';
 import './cockpit.css';
 import { canopyFrame } from './flightGlass';
 import { el } from '../dom';
@@ -11,6 +12,8 @@ import type { ShipState } from '@/simulation/types';
  * takes no pointer events and is rewritten ten times a second, not every frame.
  */
 export interface CockpitHost {
+  alpha?: number;
+  marked?: boolean;
   getShip(id: string): ShipState | undefined;
   /** Screen position of a point of the battle (simulation units), or undefined when it is behind the camera. */
   project(pos: { x: number; y: number; z: number }, width: number, height: number): { x: number; y: number; depth: number } | undefined;
@@ -19,7 +22,6 @@ export interface CockpitHost {
 export interface CockpitReadout { style: CockpitStyle; title: string; left: string[]; right: string[]; target: string[] }
 
 const gaugeRounds = (shots: number, capacity: number) => 100 * shots / Math.max(1,capacity) + '%';
-const primaryGun = (ship: ShipState) => ship.weapons.find((w) => !w.def.antiSmall && w.def.kind !== 'disruptor_torpedo' && w.def.kind !== 'missile') ?? ship.weapons[0];
 const km = (units: number): string => (units / BATTLESPACE_SCALE).toFixed(units / BATTLESPACE_SCALE >= 100 ? 0 : 1);
 const pct = (now: number, full: number): string => `${full > 0 ? Math.round(100 * Math.max(0, now) / full) : 0} %`;
 
@@ -33,7 +35,7 @@ export function cockpitReadout(ship: ShipState, target: ShipState | undefined): 
   const torpedoes = ship.weapons.filter((w) => w.def.kind === 'disruptor_torpedo' || w.def.kind === 'missile');
   const rounds = torpedoes.reduce((n, w) => n + (w.ammo ?? 0), 0);
   const gun = primaryGun(ship);
-  const gunLine = gun ? (gun.beamRemaining > 0 ? 'FIRING' : gun.cooldown <= 0 ? 'READY' : `${Math.max(0, gun.cooldown).toFixed(1)} s`) : '—';
+  const gunLine = gun ? reloadLabel(gun,ship) : '—';
   if (style === 'optic') {
     // An Oculus does not read gauges. Three terse lines, as a machine would mark them.
     return { style, title: ship.name.toUpperCase(),
@@ -103,7 +105,7 @@ export class CockpitOverlay {
     const target = ship.targetId ? host.getShip(ship.targetId) : undefined;
     const live = target?.alive && !target.escaped ? target : undefined;
     const w = this.root.clientWidth, h = this.root.clientHeight;
-    const at = live ? host.project(live.pos, w, h) : undefined;
+    const at = live && !host.marked ? host.project(trackPoint(live,host.alpha), w, h) : undefined;
     const inFrame = !!at && at.x > 0 && at.y > 0 && at.x < w && at.y < h;
     this.bracket.style.display = inFrame ? 'block' : 'none';
     if (inFrame) { this.bracket.style.left = `${at!.x}px`; this.bracket.style.top = `${at!.y}px`; }
