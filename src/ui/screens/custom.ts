@@ -1,3 +1,5 @@
+import { warRoom, assetNumber } from './warRoom';
+import { strength } from './warAssets';
 import { flightDecks } from './flightDecks';
 import { OCULUS_DEFAULT } from '@/scenarios/oculus';
 import { orbitalDefence } from './orbitalDefence';
@@ -352,7 +354,9 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
   const isNormandyFlight = () => input.rulesId === 'prime_apex' && input.environment === 'relay' &&
     input.sideB.counts.cerberus_omaha && input.sideA.counts.alliance_normandy_sr1 &&
     input.sideA.counts.normandy_sr2 && input.sideA.counts.normandy_sr3 && input.sideA.counts.utah_sr4;
+  const assets = warRoom(() => input);
   const updateReport = () => {
+    assets.refresh();
     const { starting, later, total, classes } = deploymentSummary(input);
     const air = flightDecks(input,app.prefs.reaperOculus ?? OCULUS_DEFAULT,!!currentRules().special.reaperHardcore);
     const heavy = total + air.total >= HEAVY_BATTLE;
@@ -411,8 +415,8 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
     const editor = fleetNumbers({
       key, classes, read,
       write: next => { assign(next); syncCounts(); },
-      description: c => c.role === 'fighter' ? 'Deployed with fleet'
-        : `${power(c.pointValue)} each · ${c.designProvenance.provenance === 'AU_MODIFIED' || isCrossoverFaction(c.faction) ? 'AU' : 'simulation'} estimate`,
+      description: c => assetNumber(strength(c.pointValue)) + ' TMS · ' + (c.role === 'fighter' ? 'Deployed with fleet'
+        : `${power(c.pointValue)} each · ${c.designProvenance.provenance === 'AU_MODIFIED' || isCrossoverFaction(c.faction) ? 'AU' : 'simulation'} estimate`),
     });
     refreshCounts.push(editor.refresh);
     return editor.node;
@@ -728,7 +732,7 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
         }, 'Klendagon vs Sovereign · AU'),
       ]),
     ]),
-    presets,
+    presets, assets.strip, assets.dialog,
     body,
     el('div', { class: 'screen-footer' }, [
       el('button', { class: 'btn', onclick: () => app.show('menu') }, '← Main menu'),

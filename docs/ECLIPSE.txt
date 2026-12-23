@@ -33,6 +33,15 @@ browsers or launch methods. To bring a copy over from Atlas, export
 there first, then use Settings > Import save data here. Imported settings
 can change your quality preset. Eclipse never reads Atlas storage.
 
+WAR ASSETS
+Choose Fleet builder > War assets to compare committed fleets. Expand
+any fleet for individual classes. Choose At launch or an arrival time.
+Pin A or Pin B, load a crossover setup and compare the new fleets to
+your pin. Readiness scales Effective Military Strength (EMS) only.
+The estimate uses APEX catalogue power with the Destiny Ascension at
+70 points. The ME3 reference cards show original campaign values.
+Nothing in this report changes ship behaviour or combat balance.
+
 EARTH DEFENCE
 Choose Fleet builder > Battlefield > Load Earth defence grid. Launch,
 then press Shift+T to see the line from above the horizon. For other
