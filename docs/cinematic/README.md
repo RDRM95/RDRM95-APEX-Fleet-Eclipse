@@ -1,6 +1,6 @@
 # Eclipse 02 · Visual field guide
 
-[Download the offline edition](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/feature/eclipse-cinematic.zip) · [Launch and save guide](../ECLIPSE.txt)
+[Download Eclipse live](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/eclipse-live.zip) · [Launch and save guide](../ECLIPSE.txt)
 
 ## Take the command seat
 

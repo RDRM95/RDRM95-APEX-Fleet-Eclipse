@@ -1,16 +1,21 @@
 APEX FLEET   /   ECLIPSE
-1.1.0   •   Build 02   •   Offline   •   506068f1d2f9
+1.1.0   •   Build 02   •   Live   •   506068f1d2f9
 
 PLAY
 Extract the full ZIP into a new folder. Keep your Atlas installation.
-Open APEX Fleet - Eclipse.html in an up-to-date Chrome or Edge with
-graphics acceleration enabled. F11 toggles the browser's full screen.
-Keep the file in the same folder for future sessions.
+Double-click PLAY_ECLIPSE.cmd using Node.js 24. Leave the launcher open.
+It checks the public eclipse-live branch on each launch. Only the game
+HTML is downloaded on a new release and verified before use. The game
+runs on this computer at http://127.0.0.1:5196/ in the default browser.
+Press F11 for full screen. Close the launcher after playing.
 
-If you prefer localhost, PLAY_ECLIPSE.cmd starts an optional offline
-server with Node.js 24 at http://127.0.0.1:5196/ and opens your default
-browser. Keep the console open. Close it after playing. No npm required.
-The server checks the HTML checksum. There is no update service.
+If GitHub is unavailable, the last verified player will run offline.
+Open the HTML file directly to play the bundled build without checking.
+To keep localhost saves, use these options in a terminal in this folder.
+
+  .\PLAY_ECLIPSE.cmd --offline   Latest local copy, no network
+  .\PLAY_ECLIPSE.cmd --previous  Previous verified copy for this run
+  .\PLAY_ECLIPSE.cmd --bundled   Included version for this run
 
 SAVES
 Use the same browser, profile and launch method each time. A direct

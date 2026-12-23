@@ -2,15 +2,41 @@ name: Eclipse regression suite
 on:
   workflow_dispatch:
   push:
-    branches: [feature/eclipse-cinematic, main]
+    branches: [feature/eclipse-cinematic, feature/eclipse-channel, feature/eclipse-showcase, main]
   pull_request:
     branches: [main]
 permissions:
   contents: read
 concurrency:
-  group: atlas-regression-${{ github.ref }}
+  group: eclipse-regression-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  launcher:
+    runs-on: windows-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test scripts/eclipse-local.test.mjs
+      - name: Exercise both launch locations without a browser
+        shell: cmd
+        run: |
+          call PLAY_ECLIPSE.cmd --bundled --check
+          if errorlevel 1 exit /b 1
+          cd player
+          call PLAY_ECLIPSE.cmd --offline --check
+      - name: Check the real public release from Windows
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: |
+          $output = node player/eclipse-local.mjs --check
+          $output
+          if ($LASTEXITCODE -ne 0 -or ($output -join ' ') -notmatch 'Up to date|Updated and verified') { throw 'Live release check failed' }
+
   unit:
     runs-on: ubuntu-latest
     timeout-minutes: 32

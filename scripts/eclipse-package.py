@@ -13,10 +13,13 @@ html = input_file.read_bytes()
 match = re.search(rb'name="eclipse-source" content="([^"]+)"', html)
 assert match and b'-modified' not in match[1], 'Package from a clean revision'
 revision = match[1].decode()
+build = re.search(rb'name="apex-build" content="([0-9]+)"', html[:2048])
+assert build and re.fullmatch('[0-9a-f]{12}',revision), 'Package a numbered build from a Git checkout'
+release = dict(format=1,channel='eclipse-live',build=int(build[1]),revision=revision,bytes=len(html),sha256=sha256(html).hexdigest())
 name = f'APEX-Fleet-Eclipse-{version}'
 out = root/'windows-build'/name
 out.mkdir(parents=True,exist_ok=True)
-paths = {player:html, 'PLAY_ECLIPSE.cmd':(root/'PLAY_ECLIPSE.cmd').read_text().replace('\n','\r\n').encode(),
+paths = {player:html, 'release.json':(json.dumps(release,indent=2)+'\n').encode(), 'PLAY_ECLIPSE.cmd':(root/'PLAY_ECLIPSE.cmd').read_text().replace('\n','\r\n').encode(),
          'eclipse-local.mjs':(root/'scripts/eclipse-local.mjs').read_bytes(),
          'READ ME.txt':(root/'docs/ECLIPSE.txt').read_text(encoding='utf-8').replace('{revision}',revision).replace('\n','\r\n').encode('utf-8'),
          'licenses/orbital-maps.md':(root/'docs/orbital/globes.md').read_bytes()}

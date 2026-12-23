@@ -1,16 +1,18 @@
 # APEX Fleet · Eclipse
 
-**1.1.0 / Build 02** is an offline Three.js WebGL 2 graphics edition of the owner's Atlas project for Windows browsers. See the [play guide](docs/ECLIPSE.txt) for launch methods, controls, graphics, benchmarks and save migration.
+**1.1.0 / Build 02** is a locally rendered Three.js WebGL 2 graphics edition of the owner's Atlas project for Windows browsers. See the [play guide](docs/ECLIPSE.txt) for launch methods, controls, graphics, benchmarks and save migration.
 
 [**See the new bridge, impact sequence and core failures**](docs/cinematic/README.md)
 
 ## Play on Windows
 
-[Download Eclipse from GitHub](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/feature/eclipse-cinematic.zip), extract the entire ZIP and open the folder. Double-click **PLAY_ECLIPSE.cmd** to play offline with Node.js 24. This uses the included player and needs no npm setup. Keep the window open while playing.
+[**Download the Eclipse live ZIP**](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/eclipse-live.zip), extract it to its own folder and double-click **PLAY_ECLIPSE.cmd** with Node.js 24 installed. Keep the console open while playing. No npm setup is needed.
 
-Without Node, open **player → APEX Fleet - Eclipse.html** in Chrome or Edge. Use the same browser and launch method each time to keep your saves available.
+**Upgrading from an earlier ZIP?** The original launcher has no updater. Install this one once. It checks GitHub on every launch and downloads only a newer standalone game file. It verifies the file size, SHA-256, build number and source before switching. Your original bundle stays intact and connection failures fall back to a verified copy. The launcher itself stays local. See [update and recovery details](docs/ECLIPSE.txt).
 
-Check **Eclipse / Build 02** under the logo. This branch includes the tested offline player from `506068f1d2f9`. The existing Eclipse 01 and Atlas launchers remain separate. Export your save in Settings before changing folders or launch methods.
+Eclipse opens on **127.0.0.1:5196**. Use the same browser and profile to keep your saves. Export saves in Settings before changing launch methods. Double-clicking **APEX Fleet - Eclipse.html** runs the bundled copy offline using separate browser storage.
+
+The first live player shows **Eclipse / Build 02** under the logo and revision `506068f1d2f9` in benchmark reports. Atlas has its own launcher and save storage.
 
 ![SSV Kilimanjaro tracking a Reaper](docs/cinematic/track.jpg)
 
@@ -27,7 +29,7 @@ Check **Eclipse / Build 02** under the logo. This branch includes the tested off
 
 Build 01 followed [Atlas d3b1bc2](https://github.com/RDRM95/APEX-Fleet-NextGen/tree/d3b1bc2e229b29a218f593b4776bb434bc60014c). Build 02 uses [Atlas P9](https://github.com/RDRM95/APEX-Fleet-NextGen/tree/027a29e710bba846bbc48c001a36bec4be0eb0f7) as the simulation baseline and shares the cinematic rendering work with Atlas P10.
 
-Eclipse has an independent Git history. The import excludes the original deployment workflow and player launcher. Historical Atlas launcher code is kept as text in docs/atlas/archive. The player never contacts a release channel. Its IndexedDB name is `apex-eclipse` and its fallback storage keys start with `apex-eclipse:`. Localhost uses 5196. Existing save JSON can be imported manually, including its graphics preferences.
+Eclipse has an independent Git history. The import excludes the original deployment workflow and player launcher. Historical Atlas launcher code is kept as text in docs/atlas/archive. The launcher checks only the public Eclipse release channel. The game runs locally. Its IndexedDB name is `apex-eclipse` and its fallback storage keys start with `apex-eclipse:`. Localhost uses 5196. Existing save JSON can be imported manually, including its graphics preferences.
 
 ## Build from a clean checkout
 
