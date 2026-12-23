@@ -29,7 +29,7 @@ server.on('error',error=>{
 });
 server.listen(port,host,()=>{
   const url='http://'+host+':'+port+'/';
-  console.log('APEX Fleet ECLIPSE 1.0.0  |  Offline  |  '+url);
+  console.log('APEX Fleet ECLIPSE 1.1.0  |  Offline  |  '+url);
   console.log('Keep this window open while playing. Press Ctrl+C to stop.');
   if (process.platform==='win32' && !process.argv.includes('--no-open')) {
     spawn('explorer.exe',[url],{stdio:'ignore'}).on('error',()=>console.log('Open '+url+' in your browser.'));

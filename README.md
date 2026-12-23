@@ -1,18 +1,30 @@
 # APEX Fleet · Eclipse
 
-**1.0.0 / Build 01** is an offline Three.js WebGL 2 graphics edition of the owner's Atlas project for Windows browsers. See the [play guide](docs/ECLIPSE.txt) for launch methods, controls, graphics, benchmarks and save migration.
+**1.1.0 / Build 02** is an offline Three.js WebGL 2 graphics edition of the owner's Atlas project for Windows browsers. See the [play guide](docs/ECLIPSE.txt) for launch methods, controls, graphics, benchmarks and save migration.
+
+[**See the new bridge, impact sequence and core failures**](docs/cinematic/README.md)
 
 ## Play on Windows
 
-[Download Eclipse from GitHub](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/main.zip), extract the entire ZIP and open the folder. Double-click **PLAY_ECLIPSE.cmd** to play offline with Node.js 24. This uses the included player and needs no npm setup. Keep the window open while playing.
+[Download Eclipse from GitHub](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/feature/eclipse-cinematic.zip), extract the entire ZIP and open the folder. Double-click **PLAY_ECLIPSE.cmd** to play offline with Node.js 24. This uses the included player and needs no npm setup. Keep the window open while playing.
 
 Without Node, open **player → APEX Fleet - Eclipse.html** in Chrome or Edge. Use the same browser and launch method each time to keep your saves available.
 
-![Earth operation](src/art/earth.webp)
+Check **Eclipse / Build 02** under the logo. This branch includes the tested offline player from `5a04b3ac0ae0`. The existing Eclipse 01 and Atlas launchers remain separate. Export your save in Settings before changing folders or launch methods.
+
+![SSV Kilimanjaro in orbit](docs/cinematic/cockpit.jpg)
+
+## Changes in Build 02
+
+- Play the APEX War, Arrival, the Sol system and Director Studio with the Atlas 113-class roster, fleet tools, fighter instrumentation and battle radio.
+- Try **Settings → Benchmark → Four fleets (12,351 ships)** with the Atlas P9 simulation, formation planner and large-fleet optimisations. Both workers are bundled for offline play.
+- Follow a warship and press **9** for its bridge. The new command decks have curved armour, recessed doors, luminous trim, suspended instruments and a clear view over the plot.
+- Compare a field interception, a direct hit and a core rupture. New impact lighting, molten filaments, fine mass-round trails, layered hull wounds and sealed wreck faces share the same battle events.
+- Eclipse keeps its own orbital lighting, shadows, supersampling, GPU timings, image capture and save storage.
 
 ## Lineage and isolation
 
-The original snapshot comes from [feature/atlas-overhaul at bd80e28](https://github.com/RDRM95/APEX-Fleet-NextGen/tree/bd80e28f052fd0bcf9b330e4af25bd63bc32d5a4). The older [Atlas live release](https://github.com/RDRM95/APEX-Fleet-NextGen/tree/56f9bde8fc11c60187add89557f61e9aed0b032c) identifies Build 14 source as `192f989290a70ed81e9cd560cef2fb71be77cd8c`. Atlas subsequently published Build 16 (2f53a96). Eclipse follows the later [source revision d3b1bc2](https://github.com/RDRM95/APEX-Fleet-NextGen/tree/d3b1bc2e229b29a218f593b4776bb434bc60014c), including local field contacts, staged hull breach, audio and snapshot changes as well as the Sovereign and Klendagon duel. It retains 110 ship classes, the 63-operation menu and builder, all modes, camera controls, audio, worker and timeline rules.
+Build 01 followed [Atlas d3b1bc2](https://github.com/RDRM95/APEX-Fleet-NextGen/tree/d3b1bc2e229b29a218f593b4776bb434bc60014c). Build 02 uses [Atlas P9](https://github.com/RDRM95/APEX-Fleet-NextGen/tree/027a29e710bba846bbc48c001a36bec4be0eb0f7) as the simulation baseline and shares the cinematic rendering work with Atlas P10.
 
 Eclipse has an independent Git history. The import excludes the original deployment workflow and player launcher. Historical Atlas launcher code is kept as text in docs/atlas/archive. The player never contacts a release channel. Its IndexedDB name is `apex-eclipse` and its fallback storage keys start with `apex-eclipse:`. Localhost uses 5196. Existing save JSON can be imported manually, including its graphics preferences.
 
@@ -46,7 +58,7 @@ Use a local Chromium executable by setting `CHROMIUM_EXECUTABLE_PATH`. The autom
 node scripts/operations-art.mjs 3840 earth
 npm test -- --testTimeout=300000 --maxWorkers=2
 node_modules/.bin/vitest run tests/eclipse-*.test.ts
-node windows-build/APEX-Fleet-Eclipse-1.0.0/eclipse-local.mjs --no-open
+node windows-build/APEX-Fleet-Eclipse-1.1.0/eclipse-local.mjs --no-open
 ```
 
 The last command keeps the server running. In a second terminal use the following.
@@ -58,6 +70,6 @@ node --import tsx/esm scripts/eclipse-capture.mjs http://127.0.0.1:5196/ e2e-scr
 
 The art command regenerates the Earth mission still from procedural APEX models, using scripts/stage-operation.ts. Run it in a working copy before committing if a new still is desired. The capture harness uses a seeded running simulation, holds a specified tick for each shot and places the test camera for matched comparisons. Run it against an independently built d3b1bc2 server for the baseline. The player uses the original live camera controls.
 
-`npm run check:parity` checks the historical Codex manifest with one explicitly pinned storage change, then verifies 124 Atlas simulation, data, scenario, timeline, campaign, civilisation, reference, codex, audio, model and refit files against a separate SHA-256 manifest. The inherited test suite contains older seeded outcome assumptions. Keep those tests intact and compare failures with the same revision in isolation before making balance changes.
+`npm run check:parity` checks the historical parity manifest and compares 148 simulation, data, scenario, timeline, campaign, civilisation, reference, codex, director, system, audio, model and refit files with Atlas P9.
 
 Unofficial non-commercial fan project. APEX procedural content comes from the owner's project. Third-party names belong to their respective owners. Three.js and font licences ship in the player ZIP.

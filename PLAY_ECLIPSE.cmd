@@ -17,7 +17,7 @@ if errorlevel 1 (
 goto finish
 :incomplete
 echo Eclipse player files are missing. Extract the entire ZIP before playing.
-echo Download the latest ZIP from https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/main.zip
+echo Download the latest ZIP from https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/feature/eclipse-cinematic.zip
 pause
 :finish
 popd

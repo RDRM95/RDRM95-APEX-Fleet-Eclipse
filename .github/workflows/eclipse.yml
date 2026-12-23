@@ -43,6 +43,10 @@ jobs:
       - run: npm run eclipse
       - run: python3 scripts/eclipse-package.py
       - run: CHROMIUM_EXECUTABLE_PATH="$(command -v google-chrome)" node --import tsx/esm scripts/standalone-check.mjs
+      - name: Verify and start the included offline player
+        run: |
+          (cd player && sha256sum -c SHA256SUMS.txt)
+          CHROMIUM_EXECUTABLE_PATH="$(command -v google-chrome)" node --import tsx/esm scripts/standalone-check.mjs "player/APEX Fleet - Eclipse.html"
       - uses: actions/upload-artifact@v4
         with:
           name: Eclipse-Windows

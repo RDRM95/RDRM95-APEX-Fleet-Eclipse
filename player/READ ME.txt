@@ -1,5 +1,5 @@
 APEX FLEET   /   ECLIPSE
-1.0.0   •   Build 01   •   Offline   •   66db5f4740ed
+1.1.0   •   Build 02   •   Offline   •   5a04b3ac0ae0
 
 PLAY
 Extract the full ZIP into a new folder. Keep your Atlas installation.
