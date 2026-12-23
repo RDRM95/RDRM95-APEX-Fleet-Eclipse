@@ -104,3 +104,26 @@ describe('Localised strike response', () => {
     fx.dispose();
   });
 });
+
+it('keeps the contact tint, miss state and interceptor age correct on pooled reuse', () => {
+  const fx = fixture(), start = point(), end = point(8,5,3);
+  const first = fx.group.children.length;
+  const beam = {start,end,intensity:1};
+  fx.setBeams([{...beam,kind:'collector'}]);
+  const contact = fx.group.children[first+2] as THREE.Sprite;
+  expect(contact.material.color.getHex()).toBe(0xffce54);
+  const amber = contact.material.map;
+  fx.setBeams([{...beam,kind:'thanix',miss:true}]);
+  expect(contact.visible).toBe(false);
+  expect(contact.material.color.getHex()).toBe(0xffffff);
+  expect(contact.material.map).not.toBe(amber);
+  const line = { from:start, to:end };
+  fx.setPointDefence([{...line,ttl:.11},{...line,ttl:.02}]);
+  const colour = fx['pdGeometry'].getAttribute('color') as THREE.BufferAttribute;
+  expect(colour.getY(0)).toBeGreaterThan(colour.getY(1));
+  expect(colour.getY(0)).toBeGreaterThan(colour.getY(2));
+  expect(colour.updateRanges).toEqual([{start:0,count:12}]);
+  fx.setPointDefence([]);
+  expect(fx['pdGeometry'].drawRange.count).toBe(0);
+  fx.dispose();
+});

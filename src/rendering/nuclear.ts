@@ -43,6 +43,8 @@ export const FLASH_SECONDS = 0.09;
 export const PENETRATION_DELAY = [0.12, 0.14, 0.17, 0.2, 0.24] as const;
 
 export interface DetonationPlan {
+  /** Failure within a drive housing, with no stand-off from the hull. */
+  drive?: boolean;
   kind: DetonationKind;
   tier: DetonationTier;
   /** Seconds from the strike to the detonation (internal only). */
@@ -195,7 +197,7 @@ void main() {
   vec2 round = r > 1e-4 ? p / (0.5 * r) : vec2(1.0, 0.0);
   if (kind < 0.5) {
     // The flash: a point too bright to look at and the glare round it, gone to nothing by its edge.
-    colour = vec3(1.0, 0.985, 0.95) * (exp(-r * r * 26.0) * 3.0 + exp(-r * r * 5.0) * 0.4) * smoothstep(1.0, 0.5, r) * (1.0 - age);
+    colour = vec3(1.0, 0.985, 0.95) * (exp(-r * r * 26.0) * 3.0 + exp(-r * r * 5.0) * 0.4) * (1.0 - smoothstep(.5, 1.0, r)) * (1.0 - age);
   } else if (kind < 1.5) {
     // The cloud of vapour: no two sides of it alike, mottled, brightest toward its rim (the eye looks through more
     // of it there), and cooling from its edge inward as it thins.
@@ -359,12 +361,12 @@ export class NuclearDetonations {
     const first = this.parts.length;
     if (plan.kind === 'external') {
       // Off the surface that stopped it, on the side it came from.
-      const stand = offset.clone().addScaledVector(moment.outward, plan.radius * 0.35);
-      this.add(FLASH, stand, hold, plan.flash.radius * 0.6, plan.flash.radius, FLASH_SECONDS * 1.4, plan.flash.intensity * flash);
+      const stand = plan.drive ? offset : offset.clone().addScaledVector(moment.outward, plan.radius * 0.35);
+      this.add(FLASH, stand, hold, plan.flash.radius * (plan.drive ? .43 : .6), plan.flash.radius * (plan.drive ? .76 : 1), FLASH_SECONDS * 1.4, plan.flash.intensity * flash);
       if (plan.streak) this.add(STREAK, stand, hold, plan.flash.radius * 1.1, plan.flash.radius * 1.7, 0.2, 0.9 * flash, false, undefined, plan.radius * 0.3);
       if (plan.cloud) {
         this.add(CLOUD, stand, hold, 0, plan.cloud.radius, plan.cloud.life, 1.25);
-        if (plan.cloud.shell) this.add(SHELL, stand, hold, 0, plan.cloud.radius * 2.1, plan.cloud.life * 0.55, 0.9);
+        if (plan.cloud.shell && !plan.drive) this.add(SHELL, stand, hold, 0, plan.cloud.radius * 2.1, plan.cloud.life * 0.55, 0.9);
       }
     } else {
       // Inside the hull: seen through it for as long as it is white-hot, then only where it has come out.

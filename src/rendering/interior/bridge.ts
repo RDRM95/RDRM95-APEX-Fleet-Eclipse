@@ -439,8 +439,8 @@ export function buildBridge(spec: BridgeSpec, materials: BridgeMaterials): Built
     // support hardware rises to the overhead on the *outside* of the readout
     // and leaves the horizon and the corners of the forward glass clear.
     const offset = setback - 0.48;
-    const pad = 0.1536 * offset;
-    const hanger = placeAt(s * offset * 0.738, offset * 0.414, -offset, -s * 0.636);
+    const pad = 0.13 * offset;
+    const hanger = placeAt(s * offset * 0.764, offset * 0.414, -offset, -s * 0.636);
     const pod = (u: number, v: number, n: number, turn: Pose = {}): Pose => hanger(s * u * pad, v * pad, n * pad, turn);
     // A smoked backplate shields the amber text from the canopy lamps
     // and reflected starlight. Offset in the screen's tilted frame.
@@ -473,14 +473,14 @@ export function buildBridge(spec: BridgeSpec, materials: BridgeMaterials): Built
       const pipes = style === 'duct';
       const path: P3[] = pipes
         ? [[0.61, -0.18, 0], [0.69, 0.42, 0.1], [0.44, 0.74, 0.14], [-0.13, 0.91, 0.15], [-0.19, 1.7, 0.04]]
-        : [[0.67, -0.36, -0.08], [0.65, 0.37, 0.11], [0.33, 0.72, 0.15], [-0.52, 1.23, 0.2], [-0.83, 1.7, 0.1]];
+        : [[0.67, -0.36, -0.08], [0.743, 0.41, 0.11], [0.442, 0.813, 0.15], [-0.52, 1.23, 0.2], [-0.83, 1.7, 0.1]];
       curve(path, pipes ? 0.072 : 0.118, metal);
       curve(path.map(([u, v, n]) => [u + (pipes ? 0.023 : 0), v, n + (pipes ? 0.063 : 0.111)]), 0.02, plotInk, trims);
       if (pipes) {
         curve(path.map(([u, v, n]) => [u + 0.127, v + 0.055, n]), 0.049, stripe);
         for (const j of [0.01, 0.35]) cap(0.712, j, 0.317, 0.086, metal);
       }
-      strut([-0.41, 0.526, 0.165], [0.622, 0.526, 0.165], 0.115, 0.072, dark);
+      strut([-0.41, 0.562, 0.165], [0.652, 0.562, 0.165], 0.115, 0.072, dark);
     } else if (style === 'blade' || style === 'vault') {
       const blades = style === 'blade';
       for (let i = 0; i < 3; i++) {
@@ -490,7 +490,7 @@ export function buildBridge(spec: BridgeSpec, materials: BridgeMaterials): Built
         strut([x + offset * 0.75, 1.53, 0.158], [x, y + 0.049, 0.247], 0.028, 0.032, i === 1 ? haptic : plotInk, trims);
       }
       cap(0.07, 0.617, 1.15, 0.215, dark);
-      strut([0.447, 0.594, 0.13], [0.81, -0.31, -0.094], 0.133, 0.123, stripe);
+      strut([0.585, 0.594, 0.13], [0.81, -0.31, -0.094], 0.133, 0.123, stripe);
     } else if (style === 'lens') {
       strut([0, 1.77, 0], [0, 0.74, 0.12], 0.35, 0.25, dark);
       cap(0, 0.595, 1.04, 0.15, dark);

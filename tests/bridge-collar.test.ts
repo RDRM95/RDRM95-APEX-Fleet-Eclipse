@@ -38,7 +38,8 @@ describe('curved bridge canopy', () => {
           const pos = glass.getAttribute('position'), uv = glass.getAttribute('uv');
           const corners = [];
           for (let i = 0; i < uv.count; i++) {
-            if (pos.getY(i) < 0) continue;
+            // Exclude the lower copies at the watch stations.
+            if (pos.getY(i) < 0.4) continue;
             const u = uv.getX(i), v = uv.getY(i);
             if (readouts.some(([x, y, r, t]) => u >= x && u <= r && v >= y && v <= t)) {
               corners.push(new THREE.Vector3().fromBufferAttribute(pos, i));

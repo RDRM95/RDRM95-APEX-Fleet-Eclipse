@@ -510,7 +510,11 @@ export class EffectsSystem {
     for (let i = 0; i < fires; i++) {
       const off = new THREE.Vector3(this.rng.gaussian(0, 1), this.rng.gaussian(0, 1), this.rng.gaussian(0, 1)).multiplyScalar(size * 0.3);
       const s = size * (0.14 + this.rng.next() * 0.22);
-      this.spark(pos.clone().add(off), off.clone().multiplyScalar(0.5).add(velocity), 0.5 + this.rng.next() * 0.8, s * .45, s * 1.94, this.cloud, reaper ? 0xff7350 : 0xffffff);
+      // Each pocket starts at the seam. Its velocity carries it into space,
+      // so the first frame has no detached fireballs hovering around the ship.
+      off.clampLength(0, size * .81);
+      this.spark(pos.clone().addScaledVector(off, .13), off.multiplyScalar(.58).add(velocity),
+        .5 + this.rng.next() * .8, s * .45, s * 2.17, this.cloud, reaper ? 0xff7350 : 0xffffff);
     }
     // Molten metal, fast and bright, and plating, slower and for longer.
     const streaks = Math.min(26, Math.round(8 * shards + size), 900 - this.sparks.length);
@@ -542,7 +546,9 @@ export class EffectsSystem {
   coreBreach(position: THREE.Vector3, lengthUnits: number, velocity: THREE.Vector3, detail = 1, orientation = new THREE.Quaternion()): void {
     // A cloud three tenths of the hull's length across.
     const payload = Math.max(60, 40 * (10 ** ((0.3 * lengthUnits - 0.9) / 1.5) - 1));
-    this.nuclear.detonate(planDetonation('external', Math.min(payload, 2900), lengthUnits, 1), position, new THREE.Vector3(0, 1, 0).applyQuaternion(orientation), velocity, undefined, detail);
+    const plan = planDetonation('external', Math.min(payload, 2900), lengthUnits, 1);
+    plan.drive = true;
+    this.nuclear.detonate(plan, position, new THREE.Vector3(0, 1, 0).applyQuaternion(orientation), velocity, undefined, detail);
     if (detail >= .5) this.discharges.start(position, velocity, orientation, lengthUnits, false);
   }
 

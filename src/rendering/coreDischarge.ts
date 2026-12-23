@@ -51,8 +51,8 @@ void main(){
   if(k<0.5) {
     // The front breaks into lobes along the hull's own magnetic equator.
     float fold=sin(5.*a+seed+1.4*t)+.5*sin(13.*a+seed-2.*t)+.28*cos(21.*a-seed);
-    float radius=reach*(.98+.021*fold+.042*cos(3.*a)) + (.034+.066*t)*y;
-    p=vec3(radius*cos(a), reach*(.052*fold+.08*sin(2.*a))+.04*y, .82*radius*sin(a));
+    float radius=reach*(.98+.015*fold+.042*cos(3.*a)) + (.047+.078*t)*y;
+    p=vec3(radius*cos(a), reach*(.028*fold+.058*sin(2.*a))+.04*y, .82*radius*sin(a));
     layer=0.;
   } else if(k<4.5) {
     float side=k<2.5?1.:-1.;
@@ -102,8 +102,11 @@ void main(){
     float vapor=exp2(-5.*w*w)*(.19+.16*noise);
     float veil=1.-smoothstep(.0,.8,abs(w+.24));
     float filaments=.5+.5*cos(74.*x+.85*braid+4.*y);
-    c=(hot*front*(1.1+noise)+cold*(vapor+.22*veil*filaments))*
-      (.095+smoothstep(-.8,1.3,braid))*(1.-smoothstep(.65,1.,abs(y)));
+    // A second, lagging layer tears into cooler trailing eddies.
+    float lag=w+.34+.11*noise+.07*braid;
+    float wisps=exp2(-21.*lag*lag)*(.16+.47*filaments)*smoothstep(.05,.33,t);
+    c=(hot*front*(.68+.7*noise)+cold*(vapor*1.26+wisps+.32*veil*filaments))*
+      (.016+smoothstep(-.62,1.34,braid))*(1.-smoothstep(.65,1.,abs(y)));
   } else if(layer<1.5){
     float fil=.5+.5*sin(34.*y+9.*sin(7.*x-12.*t)+seed);
     float knot=.6+.4*cos(39.*x-32.*t+2.3*y);

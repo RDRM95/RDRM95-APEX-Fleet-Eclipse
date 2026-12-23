@@ -1473,9 +1473,9 @@ export class BattleView {
       damage.uniforms.uInner.value = Math.max(damage.uniforms.uInner.value, plan.inner);
       // A Reaper's limbs come away whole, outward from the break; its body is what is torn.
       if (v.reaperRig) this.effects.throwPieces(pos, explosionSize(length), collectLimbs(group), vel, true);
-      this.effects.rupture(pos, length, vel, plan.flash, plan.shards, reaper);
+      const core = plan.burn ? new THREE.Vector3(...plan.burn.centre).multiplyScalar(length).applyQuaternion(group.quaternion).add(pos) : pos;
+      this.effects.rupture(core, length, vel, plan.flash, plan.shards, reaper);
       if (plan.core || plan.staged) {
-        const core = plan.burn ? new THREE.Vector3(plan.burn.centre[0], plan.burn.centre[1], plan.burn.centre[2]).multiplyScalar(length).applyQuaternion(group.quaternion).add(pos) : pos;
         const detail = this.detonationDetail(core, 600);
         if (plan.core) this.effects.coreBreach(core, length, vel, detail, group.quaternion);
         // Organic field collapse has no second warhead event, camera kick or audio.
