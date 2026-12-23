@@ -1,0 +1,82 @@
+/* A single, non-interactive report inside the action area. Keep the
+   centre available for designations and the lower third for radio. */
+.hud > .loss-report {
+  --iff: #78e5ff;
+  --wash: #09415a8a;
+  --stripe: var(--iff);
+  pointer-events: none;
+  position: absolute;
+  top: max(var(--hud-left-top, 118px), var(--hud-notice-top, 100px));
+  left: var(--gutter);
+  width: min(22em, 29cqw);
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 3.1em minmax(0,1fr);
+  gap: .55em;
+  align-items: center;
+  padding: .59em .95em .63em .54em;
+  color: var(--iff);
+  background: linear-gradient(104deg,var(--wash),transparent 70%),linear-gradient(95deg,#030d1bec,#031120bd);
+  border-left: .18em solid var(--stripe);
+  clip-path: polygon(0 0,100% 0,100% calc(100% - .7em),calc(100% - .7em) 100%,0 100%);
+  text-transform: uppercase;
+  font: 500 var(--unit)/1.25 var(--mono);
+}
+.hud > .loss-report[data-side="ally"] { --iff: #ff9e8b; --wash:#63252b89; }
+.hud > .loss-report[data-size="capital"], .hud > .loss-report[data-size="station"] { --stripe:#ffcf77; }
+.hud.panels-open > .loss-report {
+  left: calc(var(--rail) + var(--gutter) * 2);
+  width: min(22em, 25cqw);
+}
+.hud:has(.aw-sol:not([hidden])) > .loss-report { margin-top: 3.3em; }
+.hud > .loss-report[hidden], .hud:has(.toast) > .loss-report { display:none; }
+.loss-report svg {
+  display:block; width:2.45em; justify-self:center; margin-left:.2em;
+  fill:color-mix(in srgb, currentColor 14%, transparent);
+  stroke:currentColor; stroke-width:1.4; stroke-linejoin:round;
+}
+.loss-report:is([data-size="capital"],[data-size="station"]) svg { color:var(--stripe); width:2.8em; }
+.loss-copy { min-width:0; }
+.loss-copy header {
+  display:flex; align-items:center; justify-content:space-between; gap:.5em;
+  letter-spacing:.09em; font-size:max(10px,.87em);
+}
+.loss-copy :is(b,span,small) { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.loss-copy time { color:#bfcede; letter-spacing:0; }
+.loss-copy b { margin:.08em 0; font:600 1.38em/1.16 var(--head); letter-spacing:.045em; color:#f4fbff; }
+.loss-copy .loss-source { display:flex; flex-wrap:wrap; gap:.12em .7em; color:#c6d7e6; font-size:max(10px,.88em); }
+.loss-copy .loss-source span:empty { display:none; }
+.loss-copy .loss-source span:first-child { color:var(--iff); }
+.loss-copy small { padding-top:.26em; margin-top:.3em; border-top:1px solid #a1c7e535; color:#dae4f2; font-size:max(10px,.85em); }
+.loss-copy small[hidden] {display:none;}
+.hud.fighter-seat > .loss-report {top:9cqh;left:1.5cqw;width:min(23em,26cqw);}
+.hud.fighter-seat:has(.radio-caption:not([hidden])) > .loss-report {top:27cqh;}
+@container (max-width:959px) {
+  .hud.panels-open > .loss-report {display:none;}
+  .hud > .loss-report {width:min(21em,36cqw);grid-template-columns: minmax(0,1fr);}
+  .hud > .loss-report svg,.hud > .loss-report time {display:none;}
+  .hud.fighter-seat > .loss-report {width:31cqw;top:28cqh;}
+}
+@container (max-width:500px) or (max-height:420px) {
+  .hud > .loss-report {display:none;}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .hud > .loss-report:not(.loss-quiet) {animation: loss-reveal .25s ease-out both;}
+  .hud > .loss-report.loss-alt:not(.loss-quiet) {animation-name:loss-next;}
+}
+@keyframes loss-reveal {from{opacity:.18;transform:translateX(-.85em)}to{opacity:1;transform:none}}
+@keyframes loss-next {from{opacity:.18;transform:translateX(-.85em)}to{opacity:1;transform:none}}
+
+/* Scroll long class lists inside the ledger so its filter stays accessible. */
+.hud .hud-left .panel.kill-scoreboard {max-height:max(12em,23cqh);}
+.hud .kill-scoreboard .kill-type-list {max-height:clamp(1.85em,calc(23cqh - 9em),10cqh);}
+.hud .kill-score-columns > div > strong {
+  display:flex;align-items:baseline;justify-content:space-between;gap:.3em;
+  font:500 .85em var(--mono);
+}
+.hud .kill-score-columns > div > strong b {font-size:1.25em;}
+.hud .kill-score-columns > div:first-child > strong b {color:#ff9e8b;}
+.hud .kill-score-columns > div:last-child > strong b {color:#78e5ff;}
+.hud .kill-scoreboard .kill-score-tools {display:flex;gap:.5em;align-items:center;margin-top:.42em;}
+.hud .kill-scoreboard .kill-score-tools .btn {width:100%;font-size:.89em;}
+.hud .kill-scoreboard .kill-score-tools[hidden] {display:none;}

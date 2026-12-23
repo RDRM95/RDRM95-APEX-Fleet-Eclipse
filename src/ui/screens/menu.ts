@@ -64,10 +64,11 @@ export function renderMenu(app: App): HTMLElement {
       [icon ? symbol(icon) : null, caption],
     );
   const build = document.querySelector<HTMLMetaElement>('meta[name="apex-build"]')?.content;
+  const preview = document.querySelector('meta[name="eclipse-preview"]') ? '  ·  Preview' : '';
   const header = el('header', { class: 'ops-head' }, [
     el('div', { class: 'ops-edition' }, [
       el('div', { class: 'ops-brand' }, [el('i'), el('b', {}, 'APEX'), ' FLEET']),
-      el('span', { 'data-atlas-edition': '' }, build ? 'Eclipse  /  Build ' + build : 'Eclipse  /  Source'),
+      el('span', { 'data-atlas-edition': '' }, build ? 'Eclipse  /  Build ' + build + preview : 'Eclipse  /  Source'),
     ]),
     el('nav', { 'aria-label': 'Operations' }, [
       menuButton('Operations', () => choose(features[0]), 'current'),

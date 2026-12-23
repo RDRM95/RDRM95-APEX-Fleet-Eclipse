@@ -1331,7 +1331,7 @@ export class BattleController {
     this.hud.toggleShortcuts();
   }
 
-  get cameraLook() { return GRADES[gradeOf(this.view.settings.grade)]; }
+  get cameraLook() { return GRADES[gradeOf(this.view.shotGrade ?? this.view.settings.grade)]; }
   get cameraLens() { return lensOf(this.view.settings.lens); }
 
   cycleOptics(changeLens:boolean): void {
@@ -1341,7 +1341,8 @@ export class BattleController {
       this.view.rig.lens=this.view.settings.lens=g.lens=lens;
       this.hud.toast('EXTERIOR LENS   /   '+lens.toUpperCase()+'   ·   '+LENSES[lens]+'°');
     } else {
-      const grade=cycle(GRADES,gradeOf(g.grade));
+      const grade=cycle(GRADES,gradeOf(this.view.shotGrade ?? g.grade));
+      this.studio.manualGrade();
       this.view.settings.grade=g.grade=grade;
       this.hud.toast('IMAGE   /   '+GRADES[grade].toUpperCase());
     }
@@ -1380,6 +1381,7 @@ export class BattleController {
       // No persistent drawing buffer and no additional simulation tick.
       const canvas = this.view.renderer.domElement;
       this.view.render();
+      if (this.studio.active) this.studio.composite();
       const stamp = `eclipse-${this.config.seed}-t${this.sim.tick}-${canvas.width}x${canvas.height}`;
       canvas.toBlob((image) => {
         if (!image) return this.app.toast('Unable to capture frame');
@@ -1404,6 +1406,11 @@ export class BattleController {
       return;
     }
     if (this.sensors.active && k === 'escape') { this.sensors.close(); return; }
+    if (k==='t' && e.shiftKey) {
+      e.preventDefault();
+      if (!e.repeat) { this.keys.clear(); this.studio.shuffle(); }
+      return;
+    }
     if (k==='i') {
       e.preventDefault();
       if (!e.repeat) { this.keys.clear(); if (e.shiftKey) this.studio.toggleRecording(); else this.studio.open(); }

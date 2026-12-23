@@ -5,6 +5,8 @@ import { LiveDirector } from '@/director/live';
 import type { FilmFrame, FilmPlan } from '@/director/types';
 import { FILM_PRESETS } from '@/director/brief';
 import { SPEEDS, type BattleController } from '../app';
+import { ShuffleDirector } from './shuffle';
+import { freshSeed } from '@/core/rng';
 import { FilmRecorder } from './recorder';
 import { FilmMatte } from './matte';
 import { editPlan } from './editor';
@@ -21,10 +23,45 @@ export class DirectorStudio {
   private draft?: FilmPlan;
   private last?: FilmFrame;
   private dialog?: HTMLDialogElement;
-  private history?: LiveDirector;
+  private history?: LiveDirector | ShuffleDirector;
   private compositing = false;
   private withCanopy = false;
-  run?: LiveDirector;
+  run?: LiveDirector | ShuffleDirector;
+  private gradeShots=false;
+  get shuffling() { return this.run instanceof ShuffleDirector; }
+  manualGrade() {
+    this.gradeShots=false;
+    this.host.view.shotGrade=undefined;
+  }
+
+  /** Start directly in the current battle. Reshuffling keeps the same
+   * return camera, current playback speed, recording and authored draft. */
+  shuffle() {
+    const b=this.host;
+    if (this.isOpen || b.sim.finished) return;
+    if (b.benchmark || b.helm || b.sensors.active) {
+      b.app.toast(b.benchmark ? 'Finish the benchmark before directing' :
+        b.helm ? 'Release the helm with C to direct this battle' : 'Close the sensor plot with U to direct this battle');
+      return;
+    }
+    const reroll=this.shuffling;
+    const avoid=reroll ? this.last?.view : undefined;
+    const selected=reroll ? undefined : this.seat;
+    if (!reroll) {
+      this.stop(true);
+      this.restore={mode:b.cameraMode,follow:b.view.followId,speed:b.speedIndex,bars:b.theatre.bars,autoGun:b.autoGunCam};
+      b.autoGunCam=false;
+      b.setTheatre(true);
+      this.gradeShots=!b.view.settings.grade || b.view.settings.grade==='clean';
+    }
+    const calm=!!b.view.settings.reducedFlash || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.last=undefined;
+    this.run=new ShuffleDirector(freshSeed(),b.sim,calm,selected,avoid);
+    this.update([]);
+    b.theatre.refresh();
+    b.theatre.poke();
+    if (!reroll && b.paused) b.togglePause();
+  }
 
   constructor(private readonly host: BattleController, canvas: HTMLCanvasElement) {
     this.recorder=new FilmRecorder(canvas, message=>host.app.toast(message));
@@ -68,6 +105,11 @@ export class DirectorStudio {
           b.theatre.poke();
           return;
         }
+        if (action.shuffle) {
+          this.shuffle();
+          if (b.paused && (!paused || this.shuffling)) b.togglePause();
+          return;
+        }
         if (action.restart) {
           const seat=this.seat;
           b.app.startBattle(structuredClone(b.config),{replay:true});
@@ -105,15 +147,20 @@ export class DirectorStudio {
   update(events:readonly BattleEvent[]) {
     if (!this.run || this.isOpen) return;
     const b=this.host;
-    const frame=this.run.update(b.sim,events);
+    const random=this.run instanceof ShuffleDirector ? this.run : undefined;
+    const frame=random ? random.update(b.sim,events,b.speed) : this.run.update(b.sim,events);
     if (!frame || this.last===frame) return;
     b.view.filmFrame=frame.view==='auto' ? undefined : frame;
     if (frame.serial!==this.last?.serial) {
       b.view.followId=frame.subjectId || undefined;
       b.setCamera(filmMode(frame.view),true);
     }
-    const speed=SPEEDS.indexOf(this.run.rate);
-    if (speed>=0 && speed!==b.speedIndex) b.setSpeed(speed);
+    if (this.run instanceof ShuffleDirector) {
+      b.view.shotGrade=this.gradeShots ? this.run.frame?.grade : undefined;
+    } else {
+      const speed=SPEEDS.indexOf(this.run.rate);
+      if (speed>=0 && speed!==b.speedIndex) b.setSpeed(speed);
+    }
     this.last=frame;
     b.theatre.refresh();
   }
@@ -144,11 +191,13 @@ export class DirectorStudio {
   stop(restoreCamera:boolean) {
     if (!this.run || !this.restore) return;
     const b=this.host, old=this.restore;
+    const autoRate=!this.shuffling;
+    this.manualGrade();
     this.history=this.run;
     this.run=this.restore=this.last=b.view.filmFrame=undefined;
     if (!this.recording) this.clearMatte();
     b.theatre.bars=old.bars;
-    if (old.speed!==b.speedIndex) b.setSpeed(old.speed);
+    if (autoRate && old.speed!==b.speedIndex) b.setSpeed(old.speed);
     if (restoreCamera) {
       b.view.followId=old.follow;
       b.setCamera(old.mode,true);
@@ -164,6 +213,7 @@ export class DirectorStudio {
   dispose() {
     this.dialog?.close();
     this.dialog?.remove();
+    this.manualGrade();
     this.recorder.dispose();
     this.clearMatte();
     this.matte?.dispose();

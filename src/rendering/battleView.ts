@@ -277,6 +277,8 @@ export class BattleView {
   /** Optional authored shot. Ordinary manual controls and automatic
    * cinematography stay on their own path when it is absent. */
   filmFrame?: FilmFrame;
+  /** A temporary colour treatment on shuffled shots, never written to preferences. */
+  shotGrade?: Grade;
   private filmSubjects?: FilmSubjects;
   /** A gunnery camera can never jump to another hull after locking. */
   gunneryLockedShipId?: string;
@@ -2096,7 +2098,8 @@ export class BattleView {
   }
 
   render(): void {
-    this.finish.set(this.settings.grade,this.settings.gradeStrength);
+    if (this.shotGrade) this.finish.set(this.shotGrade, (this.settings.gradeStrength ?? .68)*.74);
+    else this.finish.set(this.settings.grade,this.settings.gradeStrength);
     if (this.bloom) {
       this.bloom.render();
       this.drawCalls = this.bloom.sceneDrawCalls();

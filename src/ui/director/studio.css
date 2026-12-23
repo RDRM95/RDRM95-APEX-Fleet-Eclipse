@@ -99,3 +99,17 @@ body.film-canopy #ui .cockpit { visibility:hidden }
   .film-list button { grid-template-columns:21px 1fr 1.4fr }
   .film footer button { font-size:13px; padding-inline:10px }
 }
+
+.hud .hud-top .display-tools [data-action=shuffle],
+.film footer [data-film=shuffle], #ui .theatre-strip [data-theatre=shuffle] {
+  color:#a4e0ff; border-color:#6ac6f47d;
+}
+#ui .theatre-strip [data-theatre=shuffle].active {
+  color:#ffce87; border-color:#eea44aad; background:#65381766;
+}
+/* Keep Leave and Record reachable beside Reshuffle at laptop widths. */
+@media (max-width:1440px) {
+  #ui .theatre-strip { width:max-content; flex-wrap:wrap; justify-content:center; gap:3px }
+  #ui .theatre-strip .btn { padding:6px 7px; letter-spacing:.06em }
+  #ui .theatre-strip .theatre-gap { width:3px }
+}

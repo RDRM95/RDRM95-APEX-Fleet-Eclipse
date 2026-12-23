@@ -6,8 +6,8 @@ import { el, fmtTime } from '../dom';
 
 const LIBRARY='apex.film.plans.v1';
 interface EditOptions {
-  battle:BattleController; initial:FilmPlan; selected?:string; previous?:LiveDirector; supported:boolean;
-  exit:(plan:FilmPlan,action?:{record:boolean;restart:boolean})=>void;
+  battle:BattleController; initial:FilmPlan; selected?:string; previous?:Pick<LiveDirector,'cuts'>; supported:boolean;
+  exit:(plan:FilmPlan,action?:{record:boolean;restart:boolean;shuffle?:boolean})=>void;
 }
 const eventTitle:Record<FilmBeat,string>={
   open:'Opening', time:'Timed cut', action:'Any action', volley:'Opening fire', charge:'Rift charge',
@@ -208,6 +208,8 @@ export function editPlan({battle:b,initial,selected,previous,supported,exit}:Edi
     note,
     el('footer',{},[
       el('span',{},['Clean game video + game audio',el('small',{},'Shift + I to save   /   5 min or 512 MB')]),
+      button('shuffle','Shuffle',()=>exit(draft,{record:false,restart:false,shuffle:true}),
+        'Cover this battle with live shots. Your shot list stays editable. Shift + T for another mix.'),
       recordButton,button('play','▶  Play',()=>play(false)),
     ]));
   refreshPicker(); load(initial);

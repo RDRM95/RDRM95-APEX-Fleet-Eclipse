@@ -22,7 +22,7 @@ export interface TheatreHost {
   setSpeed(index: number): void;
   setCamera(mode: CameraMode): void;
   leaveTheatre(): void;
-  readonly studio?: { readonly recording:boolean; readonly elapsed:number; readonly supported:boolean; open():void; toggleRecording():void };
+  readonly studio?: { readonly shuffling?:boolean; shuffle?():void; readonly recording:boolean; readonly elapsed:number; readonly supported:boolean; open():void; toggleRecording():void };
 }
 
 /** The cameras offered in the theatre, in the order shown. */
@@ -54,6 +54,8 @@ export class Theatre {
   private readonly look = el('button',{class:'btn small','data-theatre':'look',title:'Image treatment (,)',onclick:()=>this.host.cycleOptics?.(false)});
   private readonly lens = el('button',{class:'btn small','data-theatre':'lens',title:'Exterior lens (.)',onclick:()=>this.host.cycleOptics?.(true)});
   private readonly record = el('button',{class:'btn small','data-theatre':'record',title:'Record clean video or finish and save (Shift + I)',onclick:()=>this.host.studio?.toggleRecording()}, 'Record');
+  private readonly shuffle = el('button',{ class:'btn small', 'data-theatre':'shuffle',
+    title:'Shuffle live shots (Shift + T). Pick a camera to stop.', onclick:()=>this.host.studio?.shuffle?.() },'Shuffle');
   private readonly tactical = el('button', { class: 'btn small', 'data-theatre': 'tactical',
     title: 'Tactical overlay (O) · only for this theatre session', onclick: () => this.host.toggleOverlay?.() }, 'Tactical · O');
   private readonly hint: HTMLDivElement;
@@ -78,7 +80,7 @@ export class Theatre {
       this.speed,
       el('button', { class: 'btn small', 'data-theatre': 'faster', title: 'Faster ( ] )', onclick: () => { host.setSpeed(host.speedIndex + 1); this.refresh(); } }, '+'),
       el('span', { class: 'theatre-gap' }),
-      ...this.cameras,
+      host.studio?.shuffle && this.shuffle, ...this.cameras,
       el('span', { class: 'theatre-gap' }),
       this.tactical, this.barsButton, host.cycleOptics && this.look, host.cycleOptics && this.lens,
       host.studio && el('button',{class:'btn small','data-theatre':'studio',title:'Edit shots (I)',onclick:()=>host.studio?.open()},'Studio'),
@@ -147,6 +149,9 @@ export class Theatre {
   refresh(): void {
     if (!this.active) return;
     this.root.classList.toggle('bars', this.bars);
+    const shuffling=!!this.host.studio?.shuffling;
+    this.shuffle.classList.toggle('active',shuffling);
+    this.shuffle.textContent=shuffling ? 'Reshuffle' : 'Shuffle';
     this.look.textContent=this.host.cameraLook??'Clean';
     this.lens.textContent=this.host.cameraLens??'wide';
     this.tactical.classList.toggle('active', !!this.host.tacticalVisible);
@@ -156,7 +161,7 @@ export class Theatre {
     this.pause.textContent = this.host.paused ? '▶' : '❚❚';
     this.pause.classList.toggle('active', this.host.paused);
     this.speed.textContent = `${this.host.speed}×`;
-    for (const b of this.cameras) b.classList.toggle('active', b.dataset.theatreCamera === this.host.cameraMode);
+    for (const b of this.cameras) b.classList.toggle('active', !shuffling && b.dataset.theatreCamera === this.host.cameraMode);
   }
 
   dispose(): void {

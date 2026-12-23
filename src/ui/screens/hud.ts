@@ -27,6 +27,7 @@ import { createApproachPanel } from './approachPanel';
 import { isFixedDefence } from '@/simulation/defence';
 import { distance } from '@/core/vec3';
 import { ShipKillScoreboard } from '@/simulation/killScoreboard';
+import { createLossPanel } from './lossPanel';
 
 export interface Hud {
   root: HTMLElement;
@@ -82,25 +83,40 @@ export function createHud(app: App, ctrl: BattleController): Hud {
   const killLedger = new ShipKillScoreboard();
   let killVisible = true;
   let killRendered = -1;
-  const killsA = el('div', {class:'kill-type-list','data-kills':'A'}, 'No losses');
-  const killsB = el('div', {class:'kill-type-list','data-kills':'B'}, 'No losses');
+  const own = ctrl.config.perspectiveSide;
+  const reports = createLossPanel(own, sim);
+  reports.panel.classList.toggle('loss-quiet', !!app.prefs.graphics.reducedFlash);
+  const columns = ([own, own === 'A' ? 'B' : 'A'] as const).map(side => {
+    const list = el('div', {class:'kill-type-list','data-kills':side}, 'No losses');
+    const total = el('b', {}, '0');
+    const heading = el('strong', {}, [side === own ? 'ALLIED' : 'HOSTILE', total]);
+    return {side, list, total, column:el('div',{},[heading, list])};
+  });
   const scoreTitle = el('div',{class:'panel-title'},title('losses'));
-  const killBody = el('div',{class:'kill-score-columns'},[
-    el('div',{},[el('strong',{},'SIDE A DESTROYED'),killsA]),
-    el('div',{},[el('strong',{},'SIDE B DESTROYED'),killsB])
-  ]);
-  const killToggle = el('button',{class:'btn small','data-action':'toggle-kill-score',onclick:()=>{
-    killVisible=!killVisible;killBody.hidden=!killVisible;killToggle.textContent=killVisible?'Hide':'Show';
+  const killBody = el('div',{class:'kill-score-columns'}, columns.map(c => c.column));
+  const killTools = el('div',{class:'kill-score-tools'},reports.toggle);
+  const killToggle = el('button',{class:'btn small','data-action':'toggle-kill-score','aria-expanded':'true',onclick:()=>{
+    killVisible = !killVisible;
+    killBody.hidden = killTools.hidden = !killVisible;
+    killToggle.setAttribute('aria-expanded',String(killVisible));
+    killToggle.textContent = killVisible ? 'Hide' : 'Show';
+    if (killVisible) syncKillScores();
   }},'Hide');
   scoreTitle.append(killToggle);
-  const killScorePanel=el('div',{class:'panel kill-scoreboard'},[scoreTitle,killBody]);
+  const killScorePanel = el('div',{class:'panel kill-scoreboard'},[scoreTitle,killBody,killTools]);
   const syncKillScores = () => {
-    const updated=killLedger.sync(sim().events);
-    if (!updated && killRendered===killLedger.totalDestroyed) return;
-    killRendered=killLedger.totalDestroyed;
-    for(const [side,host] of [['A',killsA],['B',killsB]] as const) {
-      const rows=killLedger.rows(side);
-      host.replaceChildren(...(rows.length ? rows.map(row=>
+    // Keep the cursor current during filming without rebuilding hidden rows.
+    const updated = killLedger.sync(sim().events);
+    if (!killVisible || !panelsVisible() || !radio.panel.hidden) return;
+    if (!updated && killRendered === killLedger.totalDestroyed) return;
+    killRendered = killLedger.totalDestroyed;
+    for (const {side,list,total} of columns) {
+      const count = killLedger.total(side);
+      if (list.dataset.count === String(count)) continue;
+      list.dataset.count = String(count);
+      total.textContent = fmtNum(count);
+      const rows = killLedger.rows(side);
+      list.replaceChildren(...(rows.length ? rows.map(row =>
         el('div',{class:'kill-type-row'},[
           el('span',{title:row.faction+' / '+row.classId},row.className),
           el('b',{},fmtNum(row.destroyed))
@@ -108,7 +124,6 @@ export function createHud(app: App, ctrl: BattleController): Hud {
       ): [el('span',{class:'dim'},'No losses')]));
     }
   };
-
 
   const clock = el('div', { class: 'hud-clock' });
   const speedRow = el('div', { class: 'row hud-speed' });
@@ -260,7 +275,10 @@ export function createHud(app: App, ctrl: BattleController): Hud {
       el('strong', {}, site.name), el('small', {}, `${site.system} · ${site.cluster}`),
     ]),
     el('div', { class: 'panel display-tools' }, [
-      watchBtn, theatreBtn, director, overlayBtn, plotBtn, systemBtn, gunCamBtn, panelsBtn, radio.toggle,
+      watchBtn, theatreBtn, director,
+      el('button',{class:'btn small', 'data-action':'shuffle',
+        title:'Shuffle cinematic shots (Shift + T) · T or Esc to leave', onclick:()=>ctrl.studio.shuffle()}, 'Shuffle'),
+      overlayBtn, plotBtn, systemBtn, gunCamBtn, panelsBtn, radio.toggle,
       el('button', { class: 'btn small', title: 'Battle menu (Esc)', 'data-action': 'menu', onclick: () => toggleMenu() }, 'Menu'),
       shortcutsBtn,
     ]),
@@ -314,7 +332,7 @@ export function createHud(app: App, ctrl: BattleController): Hud {
     glassButton('Next · 9', () => ctrl.setCamera('cockpit')),
     glassIFF, glassPause, glassButton('Theatre · T', () => ctrl.setTheatre(true)),
   ]);
-  root.append(header, flightBar, left, right, radio.caption, radio.panel, toastHost, formationBoard.board);
+  root.append(header, flightBar, left, right, radio.caption, radio.panel, reports.panel, toastHost, formationBoard.board);
   showRail('orders');
   applyTheme(root, theme);
   const signal = ctrl.config.scenarioId === CONVERGENCE ? new ConvergenceSignal(ctrl.config, app.prefs.subtitles) : undefined;
@@ -885,6 +903,13 @@ export function createHud(app: App, ctrl: BattleController): Hud {
         else hostileJump = true;
       }
       if (signal && e.type === 'reinforcement_arrival') signal.arrive(e.fleetId, e.t);
+      if (e.type === 'ship_destroyed') {
+        const mode = ctrl.view.rig.mode;
+        const seat = mode === 'cockpit' || mode === 'gunnery';
+        const watched = ctrl.helm?.shipId ?? (mode === 'gunnery' ? ctrl.view.gunneryLockedShipId : undefined)
+          ?? (seat || mode === 'follow' || mode === 'chase' ? ctrl.view.followId : undefined);
+        reports.receive(e, reports.filter, watched, seat);
+      }
       radio.receive(e, ctrl.sim);
     }
     // A simultaneous approach needs one notice. Keep the dedicated
@@ -894,6 +919,10 @@ export function createHud(app: App, ctrl: BattleController): Hud {
     }
     const reserved = !!signal?.update(sim().time) || ctrl.hudLevel === 'none' || endShown;
     radio.advance(ctrl.paused ? 0 : dt, reserved);
+    const showReports = !reserved && ctrl.hudLevel === 'full' && !menuOpen && !ctrl.inTheatre &&
+      !ctrl.studio.active && !ctrl.studio.recording && !ctrl.studio.isOpen && !ctrl.sensors.active &&
+      formationBoard.board.hidden && radio.panel.hidden && !guide?.dialog.open && !document.hidden;
+    reports.advance(ctrl.paused ? 0 : dt, showReports);
   };
 
   let toastTimer = 0;

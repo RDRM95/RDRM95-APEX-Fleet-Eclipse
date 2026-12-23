@@ -11,8 +11,9 @@ const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 
 /** World positions are resolved at draw time. No camera decision changes a
  * pilot's AI target, heading, orders, time step or random number stream. */
+export type FilmMove = 'standard' | 'crane' | 'crossing' | 'outrigger' | 'steady';
 export interface FilmShot {
-  frame: FilmFrame;
+  frame: FilmFrame & { move?: FilmMove };
   attention?: Vector3;
   wing?: { centre: Vector3; radius: number; hulls: readonly { centre: Vector3; radius: number }[] };
 }
@@ -39,7 +40,7 @@ export class FilmSubjects {
   private readonly samples = Array.from({ length: 14 }, () => ({ centre: new Vector3(), radius: 0 }));
   private readonly wing = { centre: new Vector3(), radius: 0, hulls: this.samples.slice() };
 
-  resolve(sim: BattleLike, lead: ShipState, frame: FilmFrame, alpha: number): FilmShot {
+  resolve(sim: BattleLike, lead: ShipState, frame: FilmShot['frame'], alpha: number): FilmShot {
     const shot: FilmShot = { frame };
     const other = frame.lookId && frame.lookId !== lead.id && sim.getShip(frame.lookId);
     if (other && other.alive && !other.escaped) shot.attention = drawnPosition(this.attention, other, alpha);
@@ -55,6 +56,9 @@ export class FilmSubjects {
         if (!s.alive || s.escaped || s.fleetId !== lead.fleetId || s.id === lead.id) continue;
         if (s.role === 'fighter' && lead.role !== 'fighter') continue;
         const distance = this.temp.copy(s.pos).distanceToSquared(lead.pos);
+        // Shuffle takes are deliberately local. A scattered formation
+        // should not zoom out to include an escort dozens of kilometres away.
+        if (frame.move && distance > Math.max(lead.lengthKm * 9, s.lengthKm * 3.5) ** 2) continue;
         if (group.length === 12 && group[11].distance <= distance) continue;
         let i = group.length;
         while (i > 0 && group[i - 1].distance > distance) i--;
@@ -247,7 +251,7 @@ export class FilmCamera {
     const { frame, attention, wing } = shot;
     const t = clamp(frame.elapsed / Math.max(.01, frame.duration), 0, 1);
     // Ease into and out of the move without lingering on a static frame.
-    const travel = .45 * t + .55 * smoothstep(t, 0, 1);
+    const travel = frame.move==='steady' ? .46 : .45 * t + .55 * smoothstep(t, 0, 1);
     const side = frame.serial % 2 === 0 ? 1 : -1;
     const size = Math.max(.01, s.size), fit = Math.min(1, Math.max(.25, aspect));
     const axis = this.target.copy(s.heading);
@@ -302,6 +306,23 @@ export class FilmCamera {
       }
       this.radius = MathUtils.lerp(this.radius, back, response);
       this.position.copy(this.look).addScaledVector(outward, this.radius * (1.18 - .15 * travel));
+    } else if (frame.view === 'track' && frame.move==='crane') {
+      // Clear the upper decks while the nose turns through the foreground.
+      // Keep the lateral component non-zero even at the top of the crane.
+      const angle = radians(16+49*travel);
+      const distance = size*(1.42+.24*travel)/fit;
+      this.position.addScaledVector(f, size*(.55-.92*travel))
+        .addScaledVector(right, side*distance*Math.cos(angle))
+        .addScaledVector(up, distance*Math.sin(angle));
+      this.look.addScaledVector(f, size*(.13-.18*travel));
+    } else if (frame.view === 'track' && frame.move==='crossing') {
+      // A low reverse pass with the broadside filling the middle of the frame.
+      const angle = radians(105*(.5-travel));
+      const distance = size*(1.27+.18*Math.abs(2*travel-1))/fit;
+      this.position.addScaledVector(f,-distance*Math.sin(angle))
+        .addScaledVector(right,side*distance*Math.cos(angle))
+        .addScaledVector(up,size*(-.31+.14*travel));
+      this.look.addScaledVector(f,size*(.04+.06*travel));
     } else if (frame.view === 'track') {
       // A close three-quarter bow pass, skimming down the flank to the stern.
       const angle = (travel - .5) * radians(122);
@@ -316,6 +337,12 @@ export class FilmCamera {
         .addScaledVector(right, side * size * (.8 - .16 * travel))
         .addScaledVector(up, size * (.42 - .11 * travel));
       this.look.addScaledVector(f, size * 1.43);
+    } else if (frame.view==='chase' && frame.move==='outrigger') {
+      // Wingman's camera. Slide out from the wake to reveal the flight path.
+      this.position.addScaledVector(f,-size*(1.98-.56*travel)/fit)
+        .addScaledVector(right,side*size*(.34+.53*travel))
+        .addScaledVector(up,size*(.33-.18*travel));
+      this.look.addScaledVector(f,size*.92);
     } else {
       // Draw in behind the tail with a shallow crossing drift. The path
       // stays clear of drives rather than looking directly into the plume.
