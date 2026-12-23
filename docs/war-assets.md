@@ -26,3 +26,11 @@ Open **War assets → Compare**. Both sides get a strength report, even in a mix
 | [Salarian First Fleet](https://masseffect3.wiki.fextralife.com/Salarian_First_Fleet) | 150 |
 | [Quarian Heavy Fleet](https://masseffect3.wiki.fextralife.com/Quarian_Heavy_Fleet) | 200 |
 | [Geth Fleet](https://masseffect3.wiki.fextralife.com/Geth_Fleet) | 300 |
+
+## Comparing universes
+
+With the full Earth defence pinned, the same reference stays in view when you switch to Convergence or the 12,351-ship preset. In these examples A is at full readiness and B at 50%. The reference multiple compares raw TMS. The coloured bar compares EMS after readiness.
+
+![Four visiting fleets compared with the pinned Sol guard](showcase/assets-convergence.jpg)
+
+![Four fleets and all 12,351 ships](showcase/assets-armada.jpg)

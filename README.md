@@ -1,20 +1,29 @@
 # APEX Fleet · Eclipse
 
-**1.1.0 / Build 02** is a locally rendered Three.js WebGL 2 graphics edition of the owner's Atlas project for Windows browsers. See the [play guide](docs/ECLIPSE.txt) for launch methods, controls, graphics, benchmarks and save migration.
+**Build 03 preview · 1.2.0**  [Play guide](docs/ECLIPSE.txt) · [War assets](docs/war-assets.md) · [Gallery and timings](docs/showcase/README.md)
 
-[**See the new bridge, impact sequence and core failures**](docs/cinematic/README.md)
+![Earth defence grid seen in Shuffle](docs/showcase/look-shot0.jpg)
 
 ## Play on Windows
 
-[**Download the Eclipse live ZIP**](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/eclipse-live.zip), extract it to its own folder and double-click **PLAY_ECLIPSE.cmd** with Node.js 24 installed. Keep the console open while playing. No npm setup is needed.
+| Edition | Download | Updates |
+| --- | --- | --- |
+| Eclipse 03 preview | [Showcase ZIP](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/feature/eclipse-showcase.zip) | Runs its bundled game, revision `0d181f78e34a`. The preview leaves your live update cache alone. |
+| Eclipse 02 live | [Live player ZIP](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/eclipse-live.zip) | Checks the Eclipse release channel each time you launch. The original offline-only launcher needs this one-time replacement. |
 
-**Upgrading from an earlier ZIP?** The original launcher has no updater. Install this one once. It checks GitHub on every launch and downloads only a newer standalone game file. It verifies the file size, SHA-256, build number and source before switching. Your original bundle stays intact and connection failures fall back to a verified copy. The launcher itself stays local. See [update and recovery details](docs/ECLIPSE.txt).
+Install Node.js 24, extract each ZIP into its own folder and double-click **PLAY_ECLIPSE.cmd**. Keep the console open. No npm installation is needed to play. Close the other launcher before switching builds. Both use **127.0.0.1:5196** and the same browser storage in the same profile. Export saves in Settings before switching. Opening the HTML directly uses separate browser storage and bypasses updates.
 
-Eclipse opens on **127.0.0.1:5196**. Use the same browser and profile to keep your saves. Export saves in Settings before changing launch methods. Double-clicking **APEX Fleet - Eclipse.html** runs the bundled copy offline using separate browser storage.
+## Try the preview
 
-The first live player shows **Eclipse / Build 02** under the logo and revision `506068f1d2f9` in benchmark reports. Atlas has its own launcher and save storage.
+1. In **Fleet Builder**, choose **Load Earth defence grid** under Battlefield. Try the optional **Fixed defences → Orbital grid** with your own fleets on other maps. The original front line remains available.
+2. Click **War assets**. Inspect arrival times, move either readiness slider, expand a fleet or pin a side. Load **All four fleets · Temporary truce** to see how the visitors compare with the pin. The [score guide](docs/war-assets.md) explains the nine original ME3 comparisons and the APEX estimate.
+3. Launch a battle. Press **Shift+T** to start Shuffle or roll a fresh sequence. Press **Shift+I** to record and **Esc** to return to your previous camera. Release the helm with **C** first if piloting.
+4. Open **Panels → Ship losses by class** and cycle **Reports** through All, Major and Off. Look for confirmed credits, capital losses and fighter groups. Film shots keep the reports hidden.
+5. Inspect illuminated clouds and cities at the limb, the changing heat of Reaper streams and slowly drifting debris. The extra fragments last 84–120 seconds, with the oldest displaced when the 4,096-piece pool fills.
 
-![SSV Kilimanjaro tracking a Reaper](docs/cinematic/track.jpg)
+![Comparing two forces after the Turian reserve arrives](docs/showcase/assets-room.jpg)
+
+The [12,351-ship worker comparison](docs/showcase/README.md) kept all ships, the simulation rate and the rendering settings. A minute of simulation still took more than a minute on the test machine. Run **Settings → Benchmark → Four fleets** for timings on your own hardware.
 
 ## Changes in Build 02
 
@@ -29,7 +38,7 @@ The first live player shows **Eclipse / Build 02** under the logo and revision `
 
 Build 01 followed [Atlas d3b1bc2](https://github.com/RDRM95/APEX-Fleet-NextGen/tree/d3b1bc2e229b29a218f593b4776bb434bc60014c). Build 02 uses [Atlas P9](https://github.com/RDRM95/APEX-Fleet-NextGen/tree/027a29e710bba846bbc48c001a36bec4be0eb0f7) as the simulation baseline and shares the cinematic rendering work with Atlas P10.
 
-Eclipse has an independent Git history. The import excludes the original deployment workflow and player launcher. Historical Atlas launcher code is kept as text in docs/atlas/archive. The launcher checks only the public Eclipse release channel. The game runs locally. Its IndexedDB name is `apex-eclipse` and its fallback storage keys start with `apex-eclipse:`. Localhost uses 5196. Existing save JSON can be imported manually, including its graphics preferences.
+Eclipse has an independent Git history. The import excludes the original deployment workflow and player launcher. Historical Atlas launcher code is kept as text in docs/atlas/archive. Only the live launcher checks the public Eclipse release channel. The game runs locally. Its IndexedDB name is `apex-eclipse` and its fallback storage keys start with `apex-eclipse:`. Localhost uses 5196. Existing save JSON can be imported manually, including its graphics preferences.
 
 ## Build from a clean checkout
 
@@ -61,7 +70,7 @@ Use a local Chromium executable by setting `CHROMIUM_EXECUTABLE_PATH`. The autom
 node scripts/operations-art.mjs 3840 earth
 npm test -- --testTimeout=300000 --maxWorkers=2
 node_modules/.bin/vitest run tests/eclipse-*.test.ts
-node windows-build/APEX-Fleet-Eclipse-1.1.0/eclipse-local.mjs --no-open
+node windows-build/APEX-Fleet-Eclipse-1.2.0/eclipse-local.mjs --no-open
 ```
 
 The last command keeps the server running. In a second terminal use the following.
@@ -73,6 +82,6 @@ node --import tsx/esm scripts/eclipse-capture.mjs http://127.0.0.1:5196/ e2e-scr
 
 The art command regenerates the Earth mission still from procedural APEX models, using scripts/stage-operation.ts. Run it in a working copy before committing if a new still is desired. The capture harness uses a seeded running simulation, holds a specified tick for each shot and places the test camera for matched comparisons. Run it against an independently built d3b1bc2 server for the baseline. The player uses the original live camera controls.
 
-`npm run check:parity` checks the historical parity manifest and compares 148 simulation, data, scenario, timeline, campaign, civilisation, reference, codex, director, system, audio, model and refit files with Atlas P9.
+`npm run check:parity` checks the historical parity manifest and compares 148 simulation, data, scenario, timeline, campaign, civilisation, reference, codex, director, system, audio, model and refit files with Atlas P9. Five reviewed revisions cover the Eclipse lookups and optional orbital grid. The original manifest is intact.
 
 Unofficial non-commercial fan project. APEX procedural content comes from the owner's project. Third-party names belong to their respective owners. Three.js and font licences ship in the player ZIP.

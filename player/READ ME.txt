@@ -1,21 +1,28 @@
 APEX FLEET   /   ECLIPSE
-1.1.0   •   Build 02   •   Live   •   506068f1d2f9
+1.2.0   •   Build 03   •   Preview   •   0d181f78e34a
 
 PLAY
-Extract the full ZIP into a new folder. Keep your Atlas installation.
+Extract into a separate folder. Close any running Eclipse launcher.
 Double-click PLAY_ECLIPSE.cmd using Node.js 24. Leave the launcher open.
-It checks the public eclipse-live branch on each launch. Only the game
-HTML is downloaded on a new release and verified before use. The game
-runs on this computer at http://127.0.0.1:5196/ in the default browser.
-Press F11 for full screen. Close the launcher after playing.
+This preview runs the verified bundled player only. For automatic updates
+double-click PLAY_ECLIPSE.cmd in the Eclipse live folder instead.
+Both use the same browser storage at http://127.0.0.1:5196/
+Export your saves in Settings before switching. Press F11 for full screen.
 
-If GitHub is unavailable, the last verified player will run offline.
-Open the HTML file directly to play the bundled build without checking.
-To keep localhost saves, use these options in a terminal in this folder.
+SHUFFLE
+While watching a battle, press Shift+T or choose Shuffle. Press Shift+T
+again for a fresh take. Press T or Esc to return to your camera.
+Press Shift+I to start or stop recording. You can keep editing your
+own plan with I. Release the helm with C before directing.
+With Clean optics the director picks a look for each shot. Choose
+a different grade to keep it across cuts. Reduced flash or reduced
+motion uses longer, steadier shots.
 
-  .\PLAY_ECLIPSE.cmd --offline   Latest local copy, no network
-  .\PLAY_ECLIPSE.cmd --previous  Previous verified copy for this run
-  .\PLAY_ECLIPSE.cmd --bundled   Included version for this run
+TACTICAL REPORTS
+Open Panels and look for Reports in the losses panel. Cycle All, Major
+or Off. Major keeps capital and fixed defence losses plus your followed
+ship's actions. The report lists the confirmed source when known. Extra
+losses are grouped by side with no assumed credit. Theatre stays clear.
 
 SAVES
 Use the same browser, profile and launch method each time. A direct
@@ -25,6 +32,23 @@ Back up your game in Settings > Export save data before changing folders,
 browsers or launch methods. To bring a copy over from Atlas, export
 there first, then use Settings > Import save data here. Imported settings
 can change your quality preset. Eclipse never reads Atlas storage.
+
+WAR ASSETS
+Choose Fleet builder > War assets to compare committed fleets. Expand
+any fleet for individual classes. Choose At launch or an arrival time.
+Pin A or Pin B, load a crossover setup and compare the new fleets to
+your pin. Readiness scales Effective Military Strength (EMS) only.
+The estimate uses APEX catalogue power with the Destiny Ascension at
+70 points. The ME3 reference cards show original campaign values.
+Nothing in this report changes ship behaviour or combat balance.
+
+EARTH DEFENCE
+Choose Fleet builder > Battlefield > Load Earth defence grid. Launch,
+then press Shift+T to see the line from above the horizon. For other
+battles choose Fixed defences > Orbital grid and add stations or
+platforms. Front line keeps the standard placement.
+The starting total excludes possible later launches from hangars.
+The separate hangar count shows capacity, even if some bays never launch.
 
 FIRST SORTIE
 Choose Fleet builder and the Klendagon vs Sovereign AU preset.
