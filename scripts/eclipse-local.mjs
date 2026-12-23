@@ -15,9 +15,9 @@ const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const cacheRoot = dir => join(dir,'.apex-updates','eclipse');
 const stamp = m => 'Build '+String(m.build).padStart(2,'0')+'  /  '+m.revision;
 
-function manifest(data) {
+function manifest(data, bundled = false) {
   const m = JSON.parse(data);
-  if (m?.format !== 1 || m.channel !== channel || !Number.isSafeInteger(m.build) || m.build < 2 ||
+  if (m?.format !== 1 || (m.channel !== channel && !(bundled && m.channel === 'eclipse-preview')) || !Number.isSafeInteger(m.build) || m.build < 2 ||
       typeof m.revision !== 'string' || !/^[0-9a-f]{12}$/.test(m.revision) ||
       !Number.isSafeInteger(m.bytes) || m.bytes < 1 || m.bytes > 96 * 1024 * 1024 ||
       typeof m.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(m.sha256)) throw Error('Invalid Eclipse release details');
@@ -72,7 +72,7 @@ async function checkRelease(current,fetchImpl,log) {
 async function local(dir,slot) {
   const cache=cacheRoot(dir);
   const bundled=slot==='bundled';
-  const m=manifest(await readFile(bundled ? join(dir,'release.json') : join(cache,slot+'.json')));
+  const m=manifest(await readFile(bundled ? join(dir,'release.json') : join(cache,slot+'.json')), bundled);
   return verify(m,await readFile(bundled ? join(dir,filename) : join(cache,m.sha256+'.html')));
 }
 
@@ -104,6 +104,12 @@ async function save(dir,next,current) {
 
 export async function loadGame({dir=root,mode='normal',fetchImpl=fetch,log=console.log}={}) {
   if (mode==='bundled') return local(dir,'bundled');
+  // The preview is an explicit, local playtest. Do not replace the live cache
+  // or select a cached live build if someone starts the Node file directly.
+  try {
+    const info=manifest(await readFile(join(dir,'release.json')),true);
+    if (info.channel==='eclipse-preview') return local(dir,'bundled');
+  } catch (err) { if (err.code && err.code!=='ENOENT') throw err; }
   const read=async slot=>{
     try { return { ...await local(dir,slot),slot }; }
     catch (err) { if (err.code!=='ENOENT') log('Ignoring '+slot+' copy: '+err.message); }

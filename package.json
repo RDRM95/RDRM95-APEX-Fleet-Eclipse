@@ -1,6 +1,6 @@
 {
   "name": "apex-fleet-eclipse",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Unofficial, non-commercial Mass Effect 3 fan project: a browser-based Reaper War naval warfare simulator with canon and alternate-timeline rule sets.",
   "type": "module",

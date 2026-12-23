@@ -81,6 +81,22 @@ test('corrupt, wrong channel, oversized, truncated or misleading updates leave t
   assert.equal(await s.start('normal',async()=>Response.json({object:{type:'blob',sha:'0'.repeat(40)}})),3);
   assert.equal(await s.start('offline'),3);
 });
+test('preview runs independently even next to a live cache and cannot arrive via live updates',async t=>{
+  const s=await setup(t), preview=fixture(4);
+  preview.meta.channel='eclipse-preview';
+  s.publish(fixture(3));
+  assert.equal(await s.start(),3);
+  s.publish(preview);
+  assert.equal(await s.start(),3);
+  const requests=s.calls.length;
+  await writeFile(join(s.dir,'release.json'),JSON.stringify(preview.meta));
+  await writeFile(join(s.dir,filename),preview.html);
+  assert.equal(await s.start(),4);
+  assert.equal(await s.start('bundled'),4);
+  assert.equal(s.calls.length,requests);
+  await writeFile(join(s.dir,filename),'damaged');
+  await assert.rejects(s.start(),/failed verification/);
+});
 test('bad bundle fails closed offline and recovers through the real update path',async t=>{
   const s=await setup(t);
   await writeFile(join(s.dir,filename),'broken');

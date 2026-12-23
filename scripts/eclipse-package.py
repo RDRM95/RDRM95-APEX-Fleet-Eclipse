@@ -15,7 +15,8 @@ assert match and b'-modified' not in match[1], 'Package from a clean revision'
 revision = match[1].decode()
 build = re.search(rb'name="apex-build" content="([0-9]+)"', html[:2048])
 assert build and re.fullmatch('[0-9a-f]{12}',revision), 'Package a numbered build from a Git checkout'
-release = dict(format=1,channel='eclipse-live',build=int(build[1]),revision=revision,bytes=len(html),sha256=sha256(html).hexdigest())
+channel = 'eclipse-preview' if b'name="eclipse-preview" content="true"' in html[:2048] else 'eclipse-live'
+release = dict(format=1,channel=channel,build=int(build[1]),revision=revision,bytes=len(html),sha256=sha256(html).hexdigest())
 name = f'APEX-Fleet-Eclipse-{version}'
 out = root/'windows-build'/name
 out.mkdir(parents=True,exist_ok=True)
