@@ -136,6 +136,16 @@ void main() {
     float rim = 1.-smoothstep(.002,.041,iris);
     light = vec3(1.95,.018,.051) * (haze + .13*rim*(1.-q)) * q
           + vec3(2.7,1.99,1.74) * lens * exp2(-1.6*pin*pin);
+    #ifdef ECLIPSE_STREAM
+      // Broken filaments collapse towards the centre during the gather.
+      // Reuse the lens quad. Keep the lens controlled under reduced flash.
+      float phase = atan(local.y,local.x+.0001);
+      float corona = r - (.56 - .21*q + .043*sin(phase*7.+q*15.) + .02*sin(phase*17.-q*6.));
+      float knots = smoothstep(.06,.89,cos(phase*4.-q*12.));
+      float hair = 1.-smoothstep(.004,.018+min(.04,fwidth(r)),abs(corona));
+      float scatter = (1.-smoothstep(.12,.95,r)) * q;
+      light += vec3(1.18,.037,.051) * (hair*knots*lens + .19*scatter);
+    #endif
   } else if (local.z < .5) {
     // The white spine stays continuous between pressure crests. Heat
     // peels back to carmine over the final ~0.16 s of local emission.
@@ -180,6 +190,11 @@ void main() {
                   * smoothstep(vec2(.55,.58),vec2(.88),vec2(grainy,1.-ridge));
     light += vec3(.43,.025,.009) * (filament.x + filament.y) * (1.-distant)*white*axial;
     #ifdef ECLIPSE_STREAM
+      // A pale, incandescent centre at peak pressure reads through the
+      // red mantle. Let the hot core die ahead of the displaced material.
+      float whiteLine = (1.-smoothstep(.08,.53+.2*pixel,r))*white*energy;
+      light += (vec3(.99,.73,.51)*whiteLine*fill*(.34+.66*pressure)
+                + vec3(.18,.018,.021)*aura*rounded*white)*axial;
       float strand = abs(y - (.25 + .069*eddy) * sin(1.32*t + ridge));
       float drops = (1.-smoothstep(.006,.061,strand)) * smoothstep(.54,.94,grainy);
       light += vec3(1.03,.127,.018) * drops * white * axial * (1.-distant);

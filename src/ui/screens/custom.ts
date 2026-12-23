@@ -1,3 +1,5 @@
+import { flightDecks } from './flightDecks';
+import { OCULUS_DEFAULT } from '@/scenarios/oculus';
 import { orbitalDefence } from './orbitalDefence';
 import { freshSeed } from '@/core/rng';
 import { FTL_COMMAND_KM, FTL_MIN_EXIT_KM, FTL_MIN_OPENING_KM, FTL_SPOOL_SECONDS } from '@/simulation/constants';
@@ -352,7 +354,8 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
     input.sideA.counts.normandy_sr2 && input.sideA.counts.normandy_sr3 && input.sideA.counts.utah_sr4;
   const updateReport = () => {
     const { starting, later, total, classes } = deploymentSummary(input);
-    const heavy = total >= HEAVY_BATTLE;
+    const air = flightDecks(input,app.prefs.reaperOculus ?? OCULUS_DEFAULT,!!currentRules().special.reaperHardcore);
+    const heavy = total + air.total >= HEAVY_BATTLE;
     const immediate = [...sideFleets('A'), ...sideFleets('B')].filter(f => !f.arrivalTime && hulls(f.counts, f.faction) > 0);
     const fighters = immediate.reduce((sum, fleet) => sum + Object.entries(fleet.counts)
       .reduce((n, [id, count]) => n + (getShipClass(id).role === 'fighter' ? count : 0), 0), 0);
@@ -366,7 +369,11 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
     report.replaceChildren(
       el('b', {}, formatCount(total) + (total === 1 ? ' vessel' : ' vessels') +
         ' · ' + classes + (classes === 1 ? ' ship class' : ' ship classes')),
-      el('small', {}, summary + ' · Excludes hangar craft'),
+      el('small', {}, summary + (air.total ? '' : ' · Excludes hangar craft')),
+      ...(air.total ? [el('small', { 'data-action':'flight-reserves',
+        title:'Potential first launches, including scheduled fleets. Already deployed fighters count as ships. Losses and orders can reduce launches.' },
+        'Up to +' + formatCount(air.total) + ' from bays · ' +
+        [air.embarked ? formatCount(air.embarked)+' fighters' : '', air.oculus ? formatCount(air.oculus)+' Oculus' : ''].filter(Boolean).join(' / '))] : []),
       ...(heavy ? [el('small', { class: 'heavy-warning' }, 'Heavy simulation · May run below real time')] : []),
     );
   };
@@ -413,7 +420,7 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
 
   /** Keep data-count prefixes stable for main and allied fleets. */
   const fleetCard = (f: CustomFleetInput, key: string, title: string, onRemove?: () => void) => {
-    const preview = formationPreview(f, key, () => input.seed);
+    const preview = formationPreview(f, key, () => input.seed, () => !!input.orbitalGrid);
     refreshCounts.push(preview.refresh);
     return el('div', { class: 'entry-block', 'data-fleet-card': key, tabIndex: -1 }, [
       el('div', { class: 'row', style: { justifyContent: 'space-between' } }, [el('b', {}, title), el('span', { class: 'mono dim', 'data-power': key }, `${hullCount(hulls(f.counts, f.faction))} · ${power(points(f.counts, f.faction))}`)]),
@@ -438,6 +445,7 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
       f.faction === 'reaper' ? el('label', { class: 'field' }, ['Oculus from each capital ship and Collector cruiser', el('select', { 'data-oculus': key, onchange: (e: Event) => {
         const value = (e.target as HTMLSelectElement).value;
         if (value === 'setting') delete f.oculus; else f.oculus = Number(value);
+        updateReport();
       } }, [['setting', 'As set in Settings'], ['0', 'None'], ['4', '4'], ['8', '8 (wings)'], ['16', '16 (swarm)'], ['24', '24 (the most a ship carries)']].map(([value, label]) =>
         el('option', { value, selected: value === (f.oculus === undefined ? 'setting' : String(f.oculus)) }, label)))]) : null,
       rosterEditor(key, f.faction, () => f.counts, next => { f.counts = next; }),
@@ -599,6 +607,7 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
             el('label', { class:'field' }, ['Fixed defences', el('select', {
               'data-action':'defence-layout', onchange:(e:Event)=>{
                 input.orbitalGrid=(e.target as HTMLSelectElement).value==='orbital';
+                syncCounts();
               } }, [
               el('option',{ value:'line', selected:!input.orbitalGrid },'Front line'),
               el('option',{ value:'orbital', selected:!!input.orbitalGrid },'Orbital grid · staggered arcs'),

@@ -113,3 +113,26 @@ describe('Shuffle cinema',()=>{
     expect(start.distanceTo(rig.camera.position)>.01).toBe(move!=='steady');
   });
 });
+
+it('anchors the orbital establishing shot to the real limb without rotating the formation',async()=>{
+  const {orbitalDefence} = await import('@/ui/screens/orbitalDefence');
+  const {FilmCamera} = await import('@/rendering/filmCamera');
+  const sim=new BattleSimulation(buildCustomBattle(orbitalDefence(52)));
+  const frame=new ShuffleDirector(42,sim).update(sim,[]);
+  expect(frame.view).toBe('wide');
+  expect(frame.move).toBe('limb');
+  expect(sim.getShip(frame.subjectId)?.classId).toBe('alliance_orbital_station');
+  const cam=new FilmCamera(), position=new Vector3(), heading=new Vector3(0,0,1);
+  for(const centre of [new Vector3(-7000,-22900,10400),new Vector3(0,0,22500),new Vector3(21700,6000,-5000)]){
+    cam.reset();
+    cam.compose(1/60,16/9,{position,velocity:new Vector3(),size:10,heading},{frame,horizon:{centre,radius:21000}});
+    const los=cam.look.clone().sub(cam.position).normalize(), radial=centre.clone().sub(cam.position);
+    const clearance=los.angleTo(radial)-Math.asin(21000/radial.length());
+    expect(clearance).toBeGreaterThan(.04);
+    expect(clearance).toBeLessThan(.12);
+    expect(Math.abs(los.dot(cam.up))).toBeLessThan(1e-6);
+    expect(cam.up.dot(radial)).toBeLessThan(0);
+    expect(heading.toArray()).toEqual([0,0,1]);
+    expect(position.length()).toBe(0);
+  }
+});

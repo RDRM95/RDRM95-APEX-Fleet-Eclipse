@@ -2,7 +2,8 @@ import { el } from '../dom';
 import { countsForFaction, type CustomFleetInput } from '@/scenarios';
 import { SHIP_CLASSES } from '@/data/ships';
 import { BATTLESPACE_SCALE } from '@/simulation/constants';
-import { isFixedDefence } from '@/simulation/defence';
+import { hullRadius } from '@/simulation/slotClearance';
+import { isFixedDefence, orbitalSlots } from '@/simulation/defence';
 import { assignSlots, fleetSlotSeed, type SlotShip } from '@/simulation/formations';
 import { FORMATION_LABELS, FORMATION_SPACING, type FormationSpacing, type FormationType } from '@/simulation/types';
 import type { Vec3 } from '@/core/vec3';
@@ -32,7 +33,7 @@ const dots = [
 
 /** The ordered layout before the approach tightens the screen. Keep the
  * preview local to the card, independent of the rest of the battlefield. */
-function project(fleet: CustomFleetInput, seed: number) {
+function project(fleet: CustomFleetInput, seed: number, orbital:boolean) {
   const counts = countsForFaction(fleet.counts, fleet.faction);
   const total = Object.values(counts).reduce((a,b)=>a+b,0);
   // Editing a huge count should never allocate that many DOM nodes or
@@ -45,6 +46,19 @@ function project(fleet: CustomFleetInput, seed: number) {
     for (let i=0; i<n; i++) ships.push({ id: String(ships.length), classId, role: def.role, lengthKm: def.lengthM.value / 1000 });
   }
   const slots = assignSlots(ships, fleet.formation, seed, fleet.spacing);
+  // Match the local defence arc. Final depth can be compressed by the
+  // opposing line and allied fleet clearance when the battle starts.
+  if (orbital) {
+    const posts=ships.filter(s=>isFixedDefence(s.classId!)).map(s=>({
+      id:s.id, radiusKm:hullRadius(s.lengthKm), pos:slots.get(s.id)!,
+    }));
+    if (posts.length>1) {
+      const pitch=Math.max(1.55, posts.reduce((r,p)=>Math.max(r,p.radiusKm),0)*1.1*2.7);
+      const rear=posts[0].pos.z;
+      const front=rear+Math.min(6,pitch*Math.min(2.8,Math.sqrt(posts.length)*.42));
+      for (const [s,p] of orbitalSlots(posts,{x:0,y:0,z:1},pitch,rear,front)) slots.set(s.id,p);
+    }
+  }
   const groups: Vec3[][] = dots.map(() => []);
   for (const ship of ships) {
     const marker = isFixedDefence(ship.classId!) ? 3 : ship.role === 'fighter' ? 0
@@ -95,7 +109,7 @@ function draw(canvas: HTMLCanvasElement, chart: ReturnType<typeof project>, aft:
   return chart.sample ? 'Sampled layout' : chart.count===1 ? 'One station' : km(sx)+' × '+km(sy)+' km';
 }
 
-export function formationPreview(fleet: CustomFleetInput, key: string, readSeed: ()=>number) {
+export function formationPreview(fleet: CustomFleetInput, key: string, readSeed: ()=>number, readOrbital=()=>false) {
   const fleetId='custom-'+key.replace('side','').toLowerCase();
   const canvas=el('canvas',{width:600,height:330,'aria-hidden':'true'});
   const readout=el('span',{class:'formation-view'});
@@ -130,7 +144,8 @@ export function formationPreview(fleet: CustomFleetInput, key: string, readSeed:
   let pending=0, previous='';
   const refresh=()=>{
     const seed=fleetSlotSeed(readSeed(),fleetId);
-    const signature=JSON.stringify([seed,fleet.formation,fleet.spacing,fleet.counts]);
+    const orbital=readOrbital();
+    const signature=JSON.stringify([seed,fleet.formation,fleet.spacing,fleet.counts,orbital]);
     if(signature===previous) return;
     previous=signature;
     caption.textContent=FORMATION_GUIDE[fleet.formation];
@@ -138,7 +153,8 @@ export function formationPreview(fleet: CustomFleetInput, key: string, readSeed:
     window.clearTimeout(pending);
     pending=window.setTimeout(()=>{
       if(!panel.isConnected) return;
-      chart=project(fleet,seed);
+      chart=project(fleet,seed,orbital);
+      if (orbital && chart.groups[3].length>1) caption.textContent='Orbital arcs ahead of the mobile screen. Switch views to inspect altitude.';
       display();
     },65);
   };

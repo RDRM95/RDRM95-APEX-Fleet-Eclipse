@@ -1,3 +1,4 @@
+import { isFixedDefence } from '@/simulation/defence';
 import { Rng } from '@/core/rng';
 import type { BattleEvent, ShipState } from '@/simulation/types';
 import type { BattleLike } from '@/simulation/battleLike';
@@ -117,9 +118,12 @@ export class ShuffleDirector {
     // Find alternate subjects in a single pass. Random tie-breaking among
     // viable hulls avoids following the first ship in deployment order.
     let lead: ShipState|undefined, bridge: ShipState|undefined, pilot: ShipState|undefined, duel: ShipState|undefined;
+    const establish = !this.shot && !this.avoid && sim.config?.worldState?.defence_grid==='orbital';
+    let landmark:ShipState|undefined;
     let high=-Infinity, onDeck=high, inSeat=high, paired=high;
     for (const ship of sim.ships) {
       if (!live(ship)) continue;
+      if (establish && (!landmark || ship.lengthKm>landmark.lengthKm) && isFixedDefence(ship.classId)) landmark=ship;
       const score=rng.next()*3+(ship.targetId ? .8 : 0)+(ship===actor ? 1 : 0)+
         (ship.isNormandy ? .3 : 0) - (ship.id===previous ? 7 : ship.id===this.previous ? 2 : 0);
       const hull=score+(heavy(ship) ? 1 : ship.role==='fighter' ? -.6 : 0);
@@ -136,8 +140,8 @@ export class ShuffleDirector {
     }
     const first=!this.shot;
     const initial=first && this.selected ? sim.getShip(this.selected) : undefined;
-    let subject=live(initial) ? initial : lead;
-    const preferred:View|undefined=first && !this.avoid ? rng.chance(.55) ? 'wide' : 'track' :
+    let subject=live(initial) ? initial : landmark ?? lead;
+    const preferred:View|undefined=landmark ? 'wide' : first && !this.avoid ? rng.chance(.55) ? 'wide' : 'track' :
       major ? event.beat==='jump' ? 'wide' : event.beat==='rift' ? 'reverse' : 'track' : undefined;
     const chosen=this.nextView(v=>v==='fighter'?!!pilot:v==='bridge'?!!bridge:v==='reverse'?!!duel:true,preferred);
     let view: FilmView=chosen, beat:FilmBeat=first ? 'open' : 'action';
@@ -162,7 +166,7 @@ export class ShuffleDirector {
     if (lookId && !live(sim.getShip(lookId))) lookId=undefined;
     const duration=!subject ? .7 : wreck ? 2.1 : this.calm ? rng.range(7,10) :
       view==='wide' ? rng.range(4.9,6.3) : view==='fighter'||view==='bridge' ? rng.range(3.1,4.6) : rng.range(3.4,5.5);
-    const move:FilmMove=this.calm ? 'steady' : view==='track' ?
+    const move:FilmMove=this.calm ? 'steady' : view==='wide' && (establish || rng.chance(.68)) ? 'limb' : view==='track' ?
       (wreck ? 'crane' : rng.pick(['crane','crossing','standard'] as const)) :
       view==='chase' && rng.chance(.6) ? 'outrigger' : 'standard';
     const grade:Grade= this.calm ? 'film' : wreck || (subject?.faction==='reaper' && rng.chance(.58)) ? 'ember' :

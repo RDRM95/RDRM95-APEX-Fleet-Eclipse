@@ -1893,6 +1893,9 @@ export class BattleView {
         const lag = this.timeScale > 0 ? (1 - this.alpha) * SIM_DT / this.timeScale : 0;
         const frame = { ...request, elapsed: Math.max(0, request.elapsed - lag) };
         const film = (this.filmSubjects ??= new FilmSubjects()).resolve(sim, lead, frame, this.alpha);
+        const globe = this.env.planet;
+        if (film.frame.move==='limb' && globe && globe.geometry instanceof THREE.SphereGeometry)
+          film.horizon={centre:globe.position,radius:globe.geometry.parameters.radius};
         this.rig.update(this.timeScale > 0 ? dt : 0, { subject, film, fleetCentre: this.rig.focus });
         this.syncInterior(dt, subject);
         return;

@@ -39,7 +39,7 @@ describe('orbital guard',()=>{
     const sim=start();
     const posts=sim.ships.filter(s=>isFixedDefence(s.classId)).map(s=>({s,p:{...s.pos}}));
     while(sim.time<25&&!sim.finished) sim.step();
-    expect(sim.pendingFleets).toHaveLength(0);
+    expect(sim.events.some(e=>e.type==='reinforcement_arrival' && e.fleetId==='custom-a2')).toBe(true);
     expect(sim.ships.some(s=>s.faction==='turian')).toBe(true);
     expect(posts.some(({s})=>s.stats.shotsFired>0)).toBe(true);
     for(const {s,p} of posts) if(s.alive) expect(s.pos).toEqual(p);

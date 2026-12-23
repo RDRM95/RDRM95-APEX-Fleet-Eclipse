@@ -16,7 +16,7 @@ assert.equal(manifest.source,from);
 const reviewed = {
   'src/scenarios/index.ts': '514ca6dfddaa45ce29db828804dc346612507b21a9edc4a95fd6ede8b2ec6e30',
   'src/simulation/battle.ts': '23db5483f4bcdbb4a9ed38b5b5db3d9f09a0c42a28b4d96465854e757a83fe58',
-  'src/simulation/defence.ts': '0e013c5324f8edb4caa9e51e4e076de48fab3904d7f31f3213f800bcc8beb455',
+  'src/simulation/defence.ts': 'da27fa0c1a98fdf6ec98c55673760bb759a7f3567e8c04ec88adf2b31efaaf04',
   'src/simulation/separation.ts': 'c439a8053cdb2cd3183705b1273f07b567fd0666060b570180f25ca62bf76175',
 
   'src/simulation/missileField.ts': 'a4b301248ebd1105e8daf7f7f1cd2e7024a154356e2d53193c9b9ac833200e1e',

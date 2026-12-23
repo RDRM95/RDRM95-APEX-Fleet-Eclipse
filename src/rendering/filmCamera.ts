@@ -11,10 +11,11 @@ const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 
 /** World positions are resolved at draw time. No camera decision changes a
  * pilot's AI target, heading, orders, time step or random number stream. */
-export type FilmMove = 'standard' | 'crane' | 'crossing' | 'outrigger' | 'steady';
+export type FilmMove = 'standard' | 'crane' | 'crossing' | 'outrigger' | 'steady' | 'limb';
 export interface FilmShot {
   frame: FilmFrame & { move?: FilmMove };
   attention?: Vector3;
+  horizon?: { centre:Vector3; radius:number };
   wing?: { centre: Vector3; radius: number; hulls: readonly { centre: Vector3; radius: number }[] };
 }
 
@@ -142,6 +143,7 @@ export class FilmCamera {
   private readonly target = new Vector3();
   private readonly offset = new Vector3();
   private readonly cross = new Vector3();
+  private readonly radial = new Vector3();
   private readonly turn = new Quaternion();
   private radius = 0;
   private serial?: number;
@@ -292,6 +294,24 @@ export class FilmCamera {
       const outward = this.target.copy(f).multiplyScalar(-.86)
         .addScaledVector(right, side * (.64 - .38 * travel))
         .addScaledVector(up, .26 + .19 * travel).normalize();
+      // Skim the actual planet, independent of its size, location and the
+      // pilot's heading. Aim just above the limb through the formation,
+      // with a short sideways arc rather than a pan across empty sky.
+      if (frame.move==='limb' && shot.horizon) {
+        const {centre,radius}=shot.horizon;
+        const down=this.radial.subVectors(centre,this.look);
+        const d=down.length();
+        if (radius>0 && d>radius) {
+          down.multiplyScalar(1/d);
+          outward.addScaledVector(down,-outward.dot(down));
+          if (outward.lengthSq()<1e-7) outward.crossVectors(down,Math.abs(down.y)<.95 ? WORLD_UP : FORWARD);
+          const angle=Math.asin(radius/d)+radians(4.5);
+          outward.normalize().applyAxisAngle(down,side*radians(14*(.5-travel)))
+            .multiplyScalar(Math.sin(angle)).addScaledVector(down,-Math.cos(angle));
+          // Local vertical makes curved horizons legible on a tilted orbit.
+          this.up.copy(down).negate().addScaledVector(outward,down.dot(outward)).normalize();
+        }
+      }
       // Fit spheres to the actual lens edges. Using a sphere around the
       // whole formation makes a horizontal line tiny on wide screens.
       const x = this.horizontal.crossVectors(up, outward).normalize();

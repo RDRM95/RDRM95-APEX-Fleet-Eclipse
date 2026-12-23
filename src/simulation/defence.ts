@@ -94,8 +94,8 @@ export function formDefenceLine(ships: readonly ShipState[], fleets: ReadonlyMap
  * installations. The modest camber is a tactical formation, not a scaled
  * model of a planet. No extra cosmetic contacts, post-launch motion or RNG.
  */
-function orbitalSlots(posts: ShipState[], axis: Vec3, pitch: number, rear: number, front: number) {
-  const slots = new Map<ShipState,Vec3>();
+export function orbitalSlots<T extends {pos:Vec3; radiusKm:number}>(posts: T[], axis: Vec3, pitch: number, rear: number, front: number) {
+  const slots = new Map<T,Vec3>();
   const across = v3(axis.z, 0, -axis.x);
   let x = 0, y = 0;
   for (const s of posts) { x += dot(across, s.pos); y += s.pos.y; }

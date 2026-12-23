@@ -33,6 +33,14 @@ browsers or launch methods. To bring a copy over from Atlas, export
 there first, then use Settings > Import save data here. Imported settings
 can change your quality preset. Eclipse never reads Atlas storage.
 
+EARTH DEFENCE
+Choose Fleet builder > Battlefield > Load Earth defence grid. Launch,
+then press Shift+T to see the line from above the horizon. For other
+battles choose Fixed defences > Orbital grid and add stations or
+platforms. Front line keeps the standard placement.
+The starting total excludes possible later launches from hangars.
+The separate hangar count shows capacity, even if some bays never launch.
+
 FIRST SORTIE
 Choose Fleet builder and the Klendagon vs Sovereign AU preset.
 Set seed 52 for the signature duel. Or launch Battle of Earth.
