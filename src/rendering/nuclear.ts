@@ -238,6 +238,7 @@ interface Part {
   /** Where it is, measured from `anchor()` when it has one (a hull that moves), else in the world. */
   offset: THREE.Vector3;
   anchor?: () => THREE.Vector3 | undefined;
+  drift?: THREE.Vector3;
   direction: THREE.Vector3;
   from: number;
   to: number;
@@ -355,6 +356,7 @@ export class NuclearDetonations {
     const offset = anchor && centre ? local : moment.position;
     const hold = anchor && centre ? anchor : undefined;
     const flash = this.flashScale;
+    const first = this.parts.length;
     if (plan.kind === 'external') {
       // Off the surface that stopped it, on the side it came from.
       const stand = offset.clone().addScaledVector(moment.outward, plan.radius * 0.35);
@@ -382,6 +384,11 @@ export class NuclearDetonations {
       // A round of the heaviest tier goes on through: its vapour comes out of the far side.
       if (plan.cloud) this.add(CLOUD, offset.clone().addScaledVector(moment.outward, -plan.radius * 2.2), hold, 0, plan.cloud.radius, plan.cloud.life, 1.1);
     }
+    // Free plasma inherits the parent hull's motion after separation.
+    // Attached effects already receive the hull transform through hold.
+    if (!hold && moment.velocity.lengthSq() > 0) {
+      for (let i = first; i < this.parts.length; ++i) this.parts[i].drift = moment.velocity;
+    }
     this.onDetonation?.(moment);
   }
 
@@ -399,7 +406,10 @@ export class NuclearDetonations {
     const keep: Part[] = [];
     for (let i = 0; i < this.parts.length; i++) {
       const p = this.parts[i];
-      if (i < born) p.age += dt;
+      if (i < born) {
+        p.age += dt;
+        if (p.drift) p.offset.addScaledVector(p.drift, dt);
+      }
       if (p.age >= p.life) continue;
       keep.push(p);
       if (p.age < 0) continue; // a later pulse: not yet

@@ -28,6 +28,7 @@ function shieldMaterial(hdr: boolean, eclipse: boolean): THREE.ShaderMaterial {
       radii: { value: new THREE.Vector3() }, extent: { value: 1 }, collapse: { value: 0 },
       flashScale: { value: 1 },
       energy: { value: 0 }, spread: { value: 0 }, priorSpread: { value: 0 },
+      incident: { value: new THREE.Vector3() }, priorIncident: { value: new THREE.Vector3() },
       impact: { value: new THREE.Vector3() }, age: { value: 0 }, opacity: { value: 0 },
       priorImpact: { value: new THREE.Vector3() }, priorAge: { value: 0 }, priorOpacity: { value: 0 },
     },
@@ -53,7 +54,7 @@ function shieldMaterial(hdr: boolean, eclipse: boolean): THREE.ShaderMaterial {
       }`,
     fragmentShader: `${SCENE_COLOUR_GLSL}
       #include <logdepthbuf_pars_fragment>
-      uniform vec3 colour, centre, radii, impact, priorImpact;
+      uniform vec3 colour, centre, radii, impact, priorImpact, incident, priorIncident;
       uniform float extent, collapse, age, opacity, priorAge, priorOpacity, spread, priorSpread;
       varying vec3 vP, vN, vV;
 
@@ -94,27 +95,36 @@ function shieldMaterial(hdr: boolean, eclipse: boolean): THREE.ShaderMaterial {
 
       // Measure radial distance from a strike in hull units. A second,
       // transverse test keeps a hit on the far flank from painting this one.
-      vec4 pulse(vec3 at, float time, float width, float broken, vec3 radial, float rim) {
+      vec4 pulse(vec3 at, vec3 bearing, float time, float width, float broken, vec3 radial, float rim) {
         vec3 offset = (vP - at) / extent;
         float arc = .5 * length(radial - unit((at - centre) / radii));
-        float d = (length(offset) + arc * .077) / max(width, .001);
+        // A grazing strike runs farther along its incoming bearing,
+        // shearing across the curved hull instead of expanding as a disk.
+        // No bearing (e.g. area effects) retains the radial response.
+        float axial = dot(offset,bearing);
+        float chord = sqrt(max(0., dot(offset,offset) - .37 * axial * axial));
+        float d = (chord + .058*arc - .14*axial) / max(width, .001);
         float aa = clamp(fwidth(d), .003, .14);
         // The unstruck surface contributes exactly zero colour and opacity.
         if (d >= 1.0 || arc > .91) return vec4(0.);
         float mask = (1. - smoothstep(.48,1.,d)) * (1. - smoothstep(.62,.91,arc));
-        float grain = sin(dot(offset,vec3(97.,-134.,241.)) + time*11.) *
-                      sin(dot(offset,vec3(143.,203.,-86.)) - time*7.);
-        float tear = sin(dot(offset,vec3(-386.,218.,319.)) - grain * 3.);
-        float front = .06 + (1. - exp(-time * 5.2)) * .77;
-        float phase = d - front + .023 * grain + broken * (.066 * grain + .018 * tear);
-        float arcLight = bell(phase / (.019 + aa));
-        float haze = bell(phase / (.097 + aa));
-        float wake = bell((phase + .13 + grain * .032) / (.028 + aa));
-        float flash = bell(d / (.16 + aa)) * exp(-time * 10.);
-        float surface = bell(d / .59) * exp(-time * 4.);
+        float resolved = 1. - smoothstep(.035,.13,aa);
+        float grain = sin(dot(offset,vec3(53.,-69.,127.)) + time*11.) *
+                      sin(dot(offset,vec3(86.,107.,-45.)) - time*7.) * resolved;
+        float front = .06 + (1. - exp(-time * 6.4)) * .81;
+        float phase = d - front + .013 * grain + broken * .066 * grain;
+        // A cold refracting edge, a narrow trailing caustic and a
+        // slower field wash. Dampen fine detail below a pixel.
+        float arcLight = bell(phase / (.014 + aa));
+        float haze = bell(phase / (.104 + aa));
+        float wake = bell((phase + .071 + .036*grain) / (.012 + aa));
+        float flash = bell(d / (.123 + aa)) * exp(-time * 12.);
+        float surface = bell(d / .66) * exp(-time * 5.3);
         vec3 cold = mix(colour, vec3(.79,.94,1.), .69);
-        vec3 light = colour * (.42 * haze + .31 * wake + (.54 + rim * .62) * surface)
-                   + cold * (1.65 * flash + .88 * arcLight);
+        float forward = clamp(.5 + .5*axial / max(.0001,length(offset)),0.,1.);
+        float crest = .54 + .38*forward + .18*grain;
+        vec3 light = colour * (.33*haze + .37*wake + (.43 + rim*.86)*surface)
+                   + cold * (1.24*flash + crest*arcLight);
         // A diffuse blue-green patch spreads along the hull. Keep the
         // exact same contact, occlusion, prior hit and rupture masks.
         if (energy > .5) {
@@ -126,10 +136,12 @@ function shieldMaterial(hdr: boolean, eclipse: boolean): THREE.ShaderMaterial {
         if (broken > .5) {
           // The centre is punched out first. A short ragged edge runs off
           // the surface, revealing the live armour under the fracture.
-          float edge = d - time * 4.55 + .061 * grain + .025 * tear;
-          float seam = bell(edge / (.047 + aa));
-          light += vec3(.89,.89,1.) * seam * (.98 + .36 * tear);
-          mask *= smoothstep(-.095,.005,edge);
+          float tear = sin(dot(offset,vec3(-159.,131.,201.)) - grain * 2.) * resolved;
+          float edge = d - time * 4.55 + .046 * grain + .016 * tear;
+          float seam = bell(edge / (.033 + aa));
+          float failure = smoothstep(-.22,.62,tear + grain);
+          light = light*(.44 + .36*failure) + cold * seam * (.36 + .62*failure);
+          mask *= smoothstep(-.062,.0,edge);
         }
         return vec4(light * (1. + grain * .14), dim) * mask;
       }
@@ -142,9 +154,9 @@ function shieldMaterial(hdr: boolean, eclipse: boolean): THREE.ShaderMaterial {
           // can only modulate the local energy that survives the contact mask.
           vec2 cell = field((vP - centre) * (64. / extent));
         #endif
-        vec4 result = pulse(impact,age,spread,collapse,radial,rim*rim) * opacity;
+        vec4 result = pulse(impact,incident,age,spread,collapse,radial,rim*rim) * opacity;
         if (priorOpacity > .001)
-          result += pulse(priorImpact,priorAge,priorSpread,0.,radial,rim*rim) * priorOpacity;
+          result += pulse(priorImpact,priorIncident,priorAge,priorSpread,0.,radial,rim*rim) * priorOpacity;
         if (max(max(result.r,result.g),max(result.b,result.a)) < .0001) discard;
         float extinction = min(.6, result.a);
         vec3 light = result.rgb;
@@ -268,14 +280,24 @@ export class HullBarriers {
     } else if (shell.life > 0 && u.age.value > .055 && !u.collapse.value) {
       u.priorSpread.value = u.spread.value;
       u.priorImpact.value.copy(u.impact.value);
+      u.priorIncident.value.copy(u.incident.value);
       u.priorAge.value = u.age.value;
       u.priorOpacity.value = u.opacity.value;
       shell.priorStrength = shell.strength;
     }
     if (reuse) contact.copy(u.impact.value).applyMatrix4(source.matrixWorld);
-    else u.impact.value.copy(contact).applyMatrix4(this.inverse);
+    else {
+      u.impact.value.copy(contact).applyMatrix4(this.inverse);
+      // surface() has converted the incoming origin to this frame. Store
+      // that direction locally, so the wave follows a turning hull.
+      if (origin) u.incident.value.subVectors(u.impact.value, this.origin).normalize();
+      else u.incident.value.set(0,0,0);
+    }
     shell.source = source;
-    u.spread.value = fieldReach(damage, collapse);
+    // A separate barriers_down event may carry zero drain. Preserve the
+    // previous strike's footprint as the field peels open.
+    const reach = fieldReach(damage, collapse);
+    u.spread.value = reuse ? Math.max(u.spread.value, reach) : reach;
     shell.duration = collapse ? TEAR_SECONDS : PULSE_SECONDS;
     shell.life = shell.duration;
     shell.strength = collapse ? .98 : Math.min(.98, .56 + Math.sqrt(damage) / 68);

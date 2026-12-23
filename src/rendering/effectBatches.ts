@@ -28,6 +28,7 @@ varying vec4 vTint;
 #ifdef ECLIPSE_SPARKS
   // For a streak xyz is its own short displacement. Expanding fire
   // pockets use stationary xyz seeds and a negative age code instead.
+  // w = 2 marks an impact chip with its own hull-relative wake.
   attribute vec4 motion;
   varying vec3 vShape;
 #endif
@@ -40,7 +41,18 @@ void main() {
   vec4 mvPosition = modelViewMatrix * vec4(centre.xyz, 1.0);
   #ifdef ECLIPSE_SPARKS
     vShape = vec3(0., 0., motion.w);
-    if (motion.w > 0.) {
+    if (motion.w > 1.5) {
+      vec3 axis = mat3(modelViewMatrix) * motion.xyz;
+      // Suppress foreshortened tails. A fragment seen end on stays a
+      // pinprick, with a well-defined basis even when its velocity is zero.
+      vec2 projected = axis.xy + axis.z * mvPosition.xy / max(.001,-mvPosition.z);
+      float len = length(projected);
+      vec2 along = len > .00001 ? projected / len : vec2(1.,0.);
+      vec2 across = vec2(-along.y,along.x);
+      vShape.x = smoothstep(.01,.85,len / max(.001,centre.w));
+      mvPosition.xyz -= axis * (1.-uv.x) * vShape.x;
+      mvPosition.xy += (along*position.x + across*position.y * (1.-.26*vShape.x)) * centre.w;
+    } else if (motion.w > 0.) {
       vec3 slip = mat3(modelViewMatrix) * motion.xyz;
       // Project the real displacement into the tangent plane. A particle
       // travelling straight towards us is a dot, never a sideways streak.
@@ -133,6 +145,16 @@ void main() {
       vec3 tint = textureLod(map, vec2(.61, .5), 0.).rgb;
       pocket.rgb = tint.r < .5 ? tint * .31 : pocket.rgb * tint;
       gl_FragColor = mix(gl_FragColor, pocket * vTint, resolved);
+    } else if (vShape.z > 1.5) {
+      float u = vUv.x;
+      float d = abs(vUv.y-.5);
+      float edge = 1.-smoothstep(.82,1.,u);
+      float point = exp2(-145.*(u-.79)*(u-.79)-150.*d*d);
+      float thread = exp2(-d*d*362.) * smoothstep(.0,.69,u);
+      float vapour = exp2(-d*d*31.)*u*u;
+      vec3 fire = mix(vec3(1.2,.10,.006),vec3(1.45,.61,.12),u);
+      gl_FragColor = mix(gl_FragColor, vTint * vec4(fire + vec3(.8,1.3,1.86)*point,
+                 (point*.84+thread*.78+vapour*.26)*edge),vShape.x);
     } else if (vShape.z > 0.) gl_FragColor = streak(vUv) * vTint;
   #endif
   #include <tonemapping_fragment>
@@ -192,13 +214,14 @@ export class SparkBatch {
 
   /** Add one spark: world position, world size, linear colour and opacity. Returns false when the batch is full. */
   push(x: number, y: number, z: number, scale: number, r: number, g: number, b: number, opacity: number,
-    motion?: THREE.Vector3, elapsed = 0, life = 1, expanding = false): boolean {
+    motion?: THREE.Vector3, elapsed = 0, life = 1, expanding = false, chip = false): boolean {
     if (this.used >= this.capacity) return false;
     const o = this.used * STRIDE;
     this.centres[o] = x; this.centres[o + 1] = y; this.centres[o + 2] = z; this.centres[o + 3] = scale;
     this.tints[o] = r; this.tints[o + 1] = g; this.tints[o + 2] = b; this.tints[o + 3] = opacity;
     if (this.motion) {
       if (!motion) this.motion.setXYZW(this.used, 0, 0, 0, 0);
+      else if (chip) this.motion.setXYZW(this.used, motion.x * elapsed, motion.y * elapsed, motion.z * elapsed, 2);
       else if (expanding) this.motion.setXYZW(this.used, x - elapsed * motion.x, y - elapsed * motion.y, z - elapsed * motion.z, -1 - elapsed / life);
       else {
         const window = Math.min(.058, elapsed);

@@ -11,7 +11,7 @@ import { isPlating, type HullDamage } from './hullDamage';
  * In particular, gaps between a fuselage and its nacelles stay open.
  */
 type Loop = THREE.Vector3[];
-type Node = { point: THREE.Vector3; neighbours: Set<Node> };
+type Node = { point: THREE.Vector3; neighbours: Set<Node>; pathIndex: number };
 
 function traceMesh(mesh: THREE.Mesh, transform: THREE.Matrix4, normal: THREE.Vector3,
                    offset: number, length: number, loops: Loop[]): void {
@@ -32,7 +32,7 @@ function traceMesh(mesh: THREE.Mesh, transform: THREE.Matrix4, normal: THREE.Vec
     const key = Math.round(a.x*precision) + '/' + Math.round(a.y*precision) + '/' + Math.round(a.z*precision);
     let node = nodes.get(key);
     if (!node) {
-      node = { point: a.clone(), neighbours: new Set() };
+      node = { point: a.clone(), neighbours: new Set(), pathIndex: -1 };
       nodes.set(key, node);
     }
     return node;
@@ -49,25 +49,37 @@ function traceMesh(mesh: THREE.Mesh, transform: THREE.Matrix4, normal: THREE.Vec
     left.neighbours.add(right);
     right.neighbours.add(left);
   }
-  // Process open strips first. Do not bridge the ends of an open antenna,
-  // single sheet or unconnected component with an invented wall.
-  function walk(start: Node) {
-    const ring = [start.point];
-    let current = start;
-    while (current.neighbours.size) {
+  // A fin can meet a sealed hull in a single vertex. Starting at the
+  // free end of that strip and looking only for a return to its start
+  // used to consume the entire hull outline. Walk each edge once, keeping
+  // the path to each junction so *any* closed circuit seals a compartment.
+  // A sheet without a circuit still has no bulkhead. Use an explicit
+  // stack because a merged model can have thousands of intersections.
+  const path: Node[] = [];
+  for (const root of nodes.values()) {
+    if (!root.neighbours.size) continue;
+    root.pathIndex = 0;
+    path.push(root);
+    while (path.length) {
+      const current = path[path.length - 1];
+      if (!current.neighbours.size) {
+        current.pathIndex = -1;
+        path.pop();
+        continue;
+      }
       const next = current.neighbours.values().next().value!;
       current.neighbours.delete(next);
       next.neighbours.delete(current);
-      if (next === start) {
-        if (ring.length >= 3) loops.push(ring);
-        return;
+      if (next.pathIndex < 0) {
+        next.pathIndex = path.length;
+        path.push(next);
+      } else if (path.length - next.pathIndex >= 3) {
+        const loop: Loop = [];
+        for (let i = next.pathIndex; i < path.length; i++) loop.push(path[i].point);
+        loops.push(loop);
       }
-      ring.push(next.point);
-      current = next;
     }
   }
-  for (const start of nodes.values()) if (start.neighbours.size === 1) walk(start);
-  for (const start of nodes.values()) while (start.neighbours.size) walk(start);
 }
 
 /** Both faces of a break share the same traced outline. Never retain models

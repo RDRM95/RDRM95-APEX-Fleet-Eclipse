@@ -124,12 +124,20 @@ uniform float uGrain;
 uniform float uDead;
 uniform float uOrganic;
 varying vec3 vHullPos;
+varying vec3 vHullView;
 float hdHash(vec3 p) { p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float hdNoise(vec3 x) {
   vec3 i = floor(x), f = fract(x);
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(hdHash(i), hdHash(i + vec3(1.0, 0.0, 0.0)), f.x), mix(hdHash(i + vec3(0.0, 1.0, 0.0)), hdHash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
              mix(mix(hdHash(i + vec3(0.0, 0.0, 1.0)), hdHash(i + vec3(1.0, 0.0, 1.0)), f.x), mix(hdHash(i + vec3(0.0, 1.0, 1.0)), hdHash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+}
+// Width is in cell units. Fade sub-pixel structure before the line becomes
+// a full cell wide. Derivatives are taken before any branching in OPEN.
+float hdRib(float station, float width, float pixel) {
+  float aa = max(.002, pixel * .54);
+  return (1.0 - smoothstep(width - aa, width + aa, abs(fract(station) - .5)))
+       * (1.0 - smoothstep(.19, .74, pixel));
 }
 // What a cut leaves of this fragment: discards it on the far side; returns how near the torn edge it is, 0 to 1.
 // The teeth belong to the plane, not to the side kept: the section on the other side of the same cut (the same
@@ -151,12 +159,18 @@ float hdGlow = 0.0;
 float hdChar = 0.0;
 float hdRelief = 0.0;
 float hdMetal = 0.0;
+float hdCavity = 0.0;
+float hdSteel = 0.0;
+float hdEdge = 0.0;
 {
   // Geometric orientation also protects narrow vanes whose entire
   // thickness can fit inside an ordinary surface mark.
   vec3 facet = cross(dFdx(vHullPos),dFdy(vHullPos));
-  float grazing = -.22 * length(facet);
+  float grazing = -.08 * length(facet);
   vec3 p = vHullPos * uGrain;
+  float pixel = max(length(dFdx(p)), length(dFdy(p)));
+  float chips = 1.0 - smoothstep(.024, .12, pixel);
+  float fine = 1.0 - smoothstep(.009, .044, pixel);
   float n = hdNoise(p) * 0.7 + hdNoise(p * 3.7) * 0.3;
   float soot = hdNoise(p * vec3(0.9, 0.9, 0.33) + 5.1) * 0.6 + n * 0.4;
   hdChar = smoothstep(1.0 - uChar * 1.02, 1.08 - uChar * 0.62, soot) * min(1.0, 0.5 + uChar);
@@ -165,6 +179,11 @@ float hdMetal = 0.0;
   float heat = edge * uCutHeat;
   float lip = 0.0;
   float breach = 0.0;
+  float strikeSize = 0.0;
+  float mantle = 0.0;
+  float temper = 0.0;
+  vec3 facing = vec3(0.0);
+  float nearest = 2.0;
   if (uBurn.w > 0.0) {
     float d = length(vHullPos - uBurn.xyz) / max(uBurn.w, 0.00001) + (n - 0.5) * 0.46;
     float front = 1.0 - smoothstep(0.0, 0.28, abs(d - 0.89));
@@ -186,47 +205,118 @@ float hdMetal = 0.0;
     vec3 tangent = way.xyz - face.xyz * dot(way.xyz, face.xyz);
     float extent = min(way.w, 1.28 * w.w);
     float along = clamp(dot(rel, tangent), -0.16 * extent, extent);
-    rel += 4.0 * depth * face.xyz - tangent * along;
+    rel += 1.65 * depth * face.xyz - tangent * along;
     float taper = 1.0 + 0.54 * max(0.0, along) / w.w;
     float d = length(rel) * taper / w.w;
     if (d > 2.1) continue;
-    d *= 1.20 + (n - 0.5) * 1.12;
-    float bed = 1.0 - smoothstep(0.21, 0.78, d);
-    float rim = 1.0 - smoothstep(0.015, 0.25, abs(d - 0.59));
-    // Exits peel outward, entries compress inward. The two scars have
-    // their own coordinates on real triangles. Both retain solid depth.
-    breach = max(breach, abs(face.w) * bed);
-    lip = max(lip, rim * (1.0 + 0.36 * face.w));
-    heat = max(heat, (bed * 0.79 + rim * 0.43) * uWoundHeat[i]);
-    exposed = max(exposed, bed);
-    hdChar = max(hdChar, 1.0 - smoothstep(0.52, 1.86, d));
+    // Keep the dominant strike normal. Its pressure-cell frame and all
+    // torn edges are hull-locked, even on a sharply angled plate.
+    d = max(d * (1.16 + (n - .5) * .95), abs(depth) / w.w * 4.15);
+    if (d < nearest) {
+      nearest = d;
+      facing = face.xyz;
+      mantle = face.w;
+      strikeSize = w.w * uGrain;
+    }
+    temper = max(temper, uWoundHeat[i] * (1.0 - smoothstep(.76, 1.52, d)));
   }
-  hdChar = max(hdChar, max(edge * 0.91, uCrumble * 0.85));
-  if (exposed + lip > 0.001) {
-    vec3 grain = p * vec3(5.8, 8.1, 3.5);
-    float fleck = hdNoise(grain + 4.17);
-    float veins = hdNoise(grain * 0.55 + 1.8 * n);
-    float fissure = 1.0 - smoothstep(0.008, 0.066, abs(veins - 0.51));
-    float molten = smoothstep(0.29, 0.74, fleck) * smoothstep(0.32, 0.69, n);
-    float ridges = 0.5 + 0.5 * sin(16.0 * p.y + 10.0 * p.z + 4.0 * veins);
-    // A scar exposes plate layers or mantle fibres behind the blackened
-    // edge. Their structure stays visible even after the heat dies away.
-    float lattice = mix(ridges, 1.0 - abs(veins - .5)*2.0, uOrganic);
-    hdMetal = lip * (0.18 + 0.65 * fleck)
-            + exposed * (.13 + .29 * lattice + .17 * fissure) * (1.0 - .66 * breach);
-    hdRelief = (0.34 * lip - exposed * (0.61 + 0.47 * fleck - 0.11 * ridges)) / uGrain;
-    float ember = min(1.0, uInner * 0.42) * exposed;
-    hdGlow = (heat * (0.07 + 1.05 * molten + 0.73 * fissure)
-      + ember * (0.09 + 0.8 * fissure + 0.33 * ridges * fleck)) * (1.0 - uCrumble);
-    hdGlow = clamp(hdGlow * (1.0 + .68 * breach), 0.0, 1.12);
+  hdChar = max(hdChar, max(edge * .91, uCrumble * .85));
+  if (exposed > .001 || nearest < 1.79) {
+    // Three scales of hammering split the return lip into facets. The
+    // coating stays opaque, even when the cell beneath it is incandescent.
+    float scale = hdNoise(p * vec3(6.4, 7.2, 6.3) + 4.17);
+    float flake = .5;
+    float grit = .5;
+    if (chips > .001) flake = mix(.5, hdNoise(p * 18.65 + 3.8), chips);
+    if (fine > .001) grit = mix(.5, hdNoise(p * 49.5 + 1.9), fine);
+    float rough = .31 * (scale - .5) + .26 * (flake - .5) + .13 * (grit - .5);
+    // Shallow hits plough a hot channel through surface laminate.
+    // Only a deep impact should reveal several rows of the interior.
+    float depthScale = max(abs(mantle), smoothstep(.36, 1.82, strikeSize) * .68);
+    float d = nearest + rough;
+    float feather = min(.19, pixel * 1.5);
+    float shell = 1.0 - smoothstep(.52 - feather, .62 + feather, d);
+    float scorched = 1.0 - smoothstep(.73, 1.43, d - .34 * rough);
+    float torn = 1.0 - smoothstep(.026, .123 + feather, abs(d - .55));
+    // Exit petals catch the light. An entry compresses its lip inwards.
+    breach = abs(mantle) * shell;
+    lip = torn * (1.0 + .39 * mantle);
+    hdChar = max(hdChar, scorched);
+    exposed = max(exposed, shell);
+    float inner = 1.0 - smoothstep(.24, .53, d);
+    float wall = 1.0 - smoothstep(.026, .122 + feather, abs(d - .426));
+    // A second layer behind the torn surface. The shift is bounded at
+    // grazing angles to keep a rib behind its own armour, never in space.
+    vec3 view = vHullView / max(.00001, length(vHullView));
+    vec3 recessed = p - (view - facing * dot(view, facing))
+                     * (.022 + depthScale * .076) * inner;
+    vec3 an = abs(facing);
+    vec2 deck = an.z > max(an.x, an.y) ? recessed.xy :
+      an.x > an.y ? recessed.zy : recessed.zx;
+    float truss, cable, fire;
+    if (uOrganic > .5) {
+      // Lapped mantle fibres and finer conducting bundles follow the spine.
+      float strand = deck.y * 9.8 + sin(deck.x * 5.7 + deck.y * 1.3) * .63
+                     + rough * .81 + (n - .5) * 1.36;
+      float vane = deck.x * 6.1 - 1.5 * abs(deck.y) + .22 * sin(strand);
+      truss = hdRib(vane, .108, pixel * 7.) * (.51 + .46 * scale);
+      float fibre = hdRib(strand, .092, pixel * 12.);
+      float nerve = hdRib(strand * 2.43 + .19 * sin(vane * 2.3), .073, pixel * 28.);
+      cable = fibre + nerve * .48;
+      fire = (fibre * .83 + nerve) * smoothstep(.24, .78, .62 * flake + .38 * scale)
+           * (.96 - .65 * truss);
+    } else {
+      // Bent longitudinal spars over recessed, staggered pressure decks.
+      vec2 q = deck * vec2(5.6, 19.4) + rough * vec2(.42, 1.12);
+      float bank = floor((q.y + .5) * .333);
+      q.x += hdHash(vec3(bank, .17, 2.19)) + .13 * sin(q.y);
+      float rail = hdRib(q.y, .089, pixel * 19.);
+      float spar = hdRib(q.x, .064, pixel * 6.);
+      float brace = hdRib(q.x + .5 * q.y, .041, pixel * 13.);
+      float cell = hdHash(vec3(floor(q + .5), 2.19));
+      float warp = smoothstep(.21, .72, .55 * scale + .45 * flake);
+      truss = max(spar, rail) * (.12 + .88 * warp) + .48 * brace * step(.59, cell);
+      cable = hdRib(q.y * 1.9 + sin(q.x) * .27, .056, pixel * 34.);
+      fire = (1.0 - min(1.0, truss)) * (smoothstep(.71, .98, cell) *
+               (.22 + .84 * warp) + .47 * cable) * chips;
+    }
+    // Blackened voids are occluded by webs of cut metal and hot seams.
+    // Even a cooled puncture keeps the deck structure in reflected light.
+    float fuel = smoothstep(.24, .84, scale * .43 + flake * .37 + grit * .2);
+    float fillet = 1.0 - smoothstep(.006, .055 + feather * .38, abs(scale + .49 * rough - .49));
+    float crust = smoothstep(.26, .73, flake + .48 * (grit - .5));
+    // Ordinary impacts leave gouged, folded material in the centre.
+    // The deeper channels reveal the internal layers instead.
+    float depthFade = max(depthScale, edge);
+    float shallow = shell * (1. - depthScale);
+    float scoring = hdRib(deck.y * 24. + deck.x * 1.9 + .84 * rough + scale, .117, pixel * 26.);
+    float laminate = shallow * (.07 + .36 * crust + .34 * scoring) * (.47 + .72 * flake);
+    hdEdge = max(edge, lip) * (.14 + .77 * crust);
+    hdCavity = exposed;
+    hdSteel = laminate + exposed * (.72 * truss + .29 * cable) * (.16 + grit * .91) * depthFade;
+    hdMetal = clamp(hdEdge * .65 + hdSteel * .48 + wall * crust * .18, 0., 1.);
+    hdRelief = (.042 * hdEdge - exposed * (.055 + .015 * flake) + .024 * hdSteel
+      - .062 * breach + .014 * (grit - .5) * scorched) / uGrain;
+    float ignition = max(heat, temper);
+    float fracture = (fillet * .53 + .018) * exposed * (.17 + fuel);
+    float rim = max(edge, max(torn * .42, wall)) * (.07 + .92 * crust) * (.18 + .85 * fuel);
+    float bed = exposed * (fire * depthFade + .22 * fracture + .035 * fuel) * (.49 + .34 * breach)
+              + laminate * fuel * .37;
+    float ember = min(1.0, uInner * .28);
+    hdGlow = clamp((ignition * (rim + bed + fracture) + ember * (bed + fracture + rim * .24))
+                    * (1.0 - uCrumble), 0., 1.43);
   }
 }
 `;
 
 const PAINT = /* glsl */`
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.029, .024, .027)
-  + hdMetal * mix(vec3(.26, .22, .18), vec3(.23, .16, .19), uOrganic), .87 * hdChar);
-if (!gl_FrontFacing) diffuseColor.rgb *= 0.36;
+// Apply after the factory coating so a torn cell cannot inherit pristine
+// hull paint or a bright window from the original material.
+vec3 hdOxide = mix(vec3(.023,.021,.028), vec3(.027,.016,.023), uOrganic);
+vec3 hdAlloy = mix(vec3(.32,.28,.25), vec3(.24,.17,.19), uOrganic);
+vec3 hdBed = hdOxide * (1. - .66 * hdCavity) + hdMetal * hdAlloy;
+diffuseColor.rgb = mix(diffuseColor.rgb, hdBed, max(hdChar * .986, hdCavity));
+if (!gl_FrontFacing) diffuseColor.rgb *= .36;
 `;
 
 // Screen derivatives recover a gradient in the surface tangent plane without
@@ -245,10 +335,11 @@ const RELIEF = /* glsl */`
 `;
 
 const LIGHT = /* glsl */`
-totalEmissiveRadiance *= (1.0 - hdChar) * (1.0 - uDead);
-vec3 hdEmber = mix(vec3(1.0, 0.15, 0.014), vec3(0.99, 0.036, 0.009), uOrganic);
+totalEmissiveRadiance *= (1.0 - max(hdChar, hdCavity)) * (1.0 - uDead);
+totalEmissiveRadiance += vec3(.033,.041,.055) * (hdSteel + .38 * hdEdge) * (1. - uCrumble);
+vec3 hdEmber = mix(vec3(1.0, .104, .006), vec3(.99, .024, .005), uOrganic);
 vec3 hdHot = mix(vec3(1.0, 0.78, 0.45), vec3(1.0, 0.35, 0.14), uOrganic);
-totalEmissiveRadiance += mix(hdEmber, hdHot, smoothstep(0.48, 1.08, hdGlow)) * hdGlow * 2.45;
+totalEmissiveRadiance += mix(hdEmber, hdHot, smoothstep(.54, 1.18, hdGlow)) * hdGlow * 2.06;
 `;
 
 /** The one program every patched material of a given base material compiles to. */
@@ -260,6 +351,9 @@ const PROGRAM_KEY = 'hull-damage-3';
  */
 export function patchHullMaterial<T extends THREE.Material>(material: T, damage: HullDamage): T {
   material.side = THREE.DoubleSide;
+  // Close fittings can be borrowed from a decal pass. A damaged copy
+  // blocks light behind the plating even if the donor did not write depth.
+  material.depthWrite = true;
   // A hull's plating (plating.ts) is part of its material's shader, which a copy of the material does not carry: it is put back here.
   const plating = platingOf(material);
   const surface = material.userData.atlasSurface;
@@ -270,18 +364,18 @@ export function patchHullMaterial<T extends THREE.Material>(material: T, damage:
     else applySurface(shader, surface);
     Object.assign(shader.uniforms, damage.uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform mat4 uHullInverse;\nvarying vec3 vHullPos;')
+      .replace('#include <common>', '#include <common>\nuniform mat4 uHullInverse;\nvarying vec3 vHullPos;\nvarying vec3 vHullView;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef USE_INSTANCING
   vHullPos = (uHullInverse * modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
 #else
   vHullPos = (uHullInverse * modelMatrix * vec4(transformed, 1.0)).xyz;
-#endif`);
+#endif
+  vHullView = (uHullInverse * vec4(cameraPosition, 1.0)).xyz - vHullPos;`);
     let fragment = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${DECLARE}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${OPEN}`);
-    if (fragment.includes('#include <color_fragment>')) fragment = fragment.replace('#include <color_fragment>', `#include <color_fragment>\n${PAINT}`);
-    fragment = fragment.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${RELIEF}`);
+    fragment = fragment.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${PAINT}\n${RELIEF}`);
     // Unlit materials have no emission channel.
     if (fragment.includes('#include <emissivemap_fragment>')) fragment = fragment.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${LIGHT}`);
     shader.fragmentShader = fragment;

@@ -36,16 +36,18 @@ const vertex = /* glsl */`
 attribute vec4 originRadius;
 attribute vec4 tipFlags;
 attribute vec3 timing;
-attribute vec2 travel;
+attribute vec3 travel;
 varying vec3 local;
 varying vec4 packet;
 varying vec4 flow;
+varying float fieldContact;
 void main() {
   vec3 a = (viewMatrix * vec4(originRadius.xyz, 1.)).xyz;
   vec3 b = (viewMatrix * vec4(tipFlags.xyz, 1.)).xyz;
   float style = position.z;
   float radius = originRadius.w;
   local = position;
+  fieldContact = travel.z;
   packet = vec4(length(b-a), tipFlags.w, radius, timing.z);
   // Interpolation gives every slice its own time of emission. The offset
   // keeps both pressure and range fade continuous as the tail leaves.
@@ -84,6 +86,7 @@ uniform float strength;
 varying vec3 local;
 varying vec4 packet;
 varying vec4 flow;
+varying float fieldContact;
 
 // Smooth one-dimensional noise along the flow. No sampled textures or
 // per-particle draw calls, even for the flecks shed by a cooling stream.
@@ -136,7 +139,11 @@ void main() {
   } else if (local.z < .5) {
     // The white spine stays continuous between pressure crests. Heat
     // peels back to carmine over the final ~0.16 s of local emission.
-    float t = flow.x / max(.08,packet.z) - seconds * 3.35;
+    // A rolling skin of entrained metal over quicker pressure fronts.
+    // Sample in muzzle distance even after separation. A band's speed
+    // in the image stays low enough for the eye to track its shape.
+    float t = flow.x / max(.08,packet.z) - seconds * 8.25;
+    float crest = .5+.5*cos(22.*age - 1.35*noiseAt(.17*t));
     float pixel = min(1.,fwidth(local.y)*2.25);
     float distant = smoothstep(.13,.59,max(pixel, fwidth(t)*.43));
     float eddy = noiseAt(.34*t);
@@ -145,30 +152,37 @@ void main() {
     float opening = 1. - smoothstep(.04,.28,age);
     float white = smoothstep(.03,.205,packet.w-age);
     float energy = (.80 + .25*pressure + .19*opening) * (1.-.13*u);
-    float y = local.y*2.25 - (.093*(eddy-.5)+.055*(ridge-.5)) * (1.-.81*distant);
-    float width = (.165 + .044*ridge + .045*pressure) * (.85+.23*eddy);
+    float y = local.y*2.25 - (.080*(eddy-.5)+.035*(ridge-.5)) * (1.-.81*distant);
+    float width = (.142 + .053*ridge + .099*pressure) * (.85+.27*eddy);
     float extent = max(width, .78*pixel);
     float fill = width/extent;
     float r = abs(y) / extent;
     float body = (1.-smoothstep(.60,1.18,r)) * fill;
-    float vein = abs(y/extent + .41*(ridge-.5)*(1.-distant));
-    float spine = (1.-smoothstep(.18,.85,vein)) * (.78 + .34*grainy);
-    float current = 1. - smoothstep(.05,.24+.3*pixel,abs(vein-.68+.25*(eddy-.5)));
-    float hot = max(spine,.39*current) * white;
-    float joint = smoothstep(0.,.65,local.x * packet.x / max(.08,packet.z));
-    float aura = exp2(-3.95*abs(y)) * (1.-smoothstep(.55,2.24,abs(y)));
-    vec3 fringe = vec3(.69,.010,.022) * aura * (.7+.37*energy);
-    vec3 mantle = vec3(1.65,.045,.046) + vec3(2.15,1.41,1.09) * hot;
-    light = (body*mantle*energy + fringe) * mix(.59,1.,joint);
-    opacity = body*.87*joint;
-    // Detached filaments are visible only when the column is resolved.
-    float fleck = abs(y - sign(eddy-.5) * (width + .19*ridge + .12*grainy));
-    light += vec3(.60,.041,.036) * (1.-smoothstep(.006,.043,fleck))
-           * smoothstep(.56,.9,grainy) * (1.-distant) * white;
+    float vein = abs(y/extent + .64*(ridge-.5)*(1.-distant));
+    float spine = (1.-smoothstep(.07,.60+.26*pressure,vein)) * (.64 + .39*grainy);
+    float current = 1.-smoothstep(.025,.12+.44*pixel,abs(vein-.67+.48*(eddy-.5)));
+    float hot = max(spine,.27*current) * white * (.53 + .44*pressure + .17*crest);
+    float joint = smoothstep(0.,.83,local.x * packet.x / max(.08,packet.z));
+    float aura = exp2(-4.55*abs(y)) * (1.-smoothstep(.71,2.22,abs(y)));
+    vec3 fringe = vec3(.36,.003,.009) * aura * (.7+.43*energy);
+    vec3 mantle = vec3(1.47,.022,.023) + vec3(2.74,1.49,.89) * hot*hot;
+    // The leading edge softens into the end cap instead of a square
+    // cross section ending in empty space. A held contact keeps its core.
+    float gap = (1.-local.x)*packet.x / max(.08,packet.z);
+    float rounded = smoothstep(0.,.34 + 1.5*abs(y),gap);
+    float axial = mix(.60,1.,joint) * mix(rounded,1.,struck);
+    light = (body*mantle*energy + fringe*rounded) * axial;
+    opacity = body*.87*joint*axial;
+    // Two slivers of hot material peel from opposite sides. A continuous
+    // offset avoids teleporting a particle across the spine on a sign flip.
+    vec2 peel = abs(vec2(y,-y) - width - vec2(.142*ridge+.073*eddy,.196*(1.-eddy)+.07*grainy));
+    vec2 filament = (1.-smoothstep(vec2(.003),vec2(.029+.16*pixel),peel))
+                  * smoothstep(vec2(.55,.58),vec2(.88),vec2(grainy,1.-ridge));
+    light += vec3(.43,.025,.009) * (filament.x + filament.y) * (1.-distant)*white*axial;
     #ifdef ECLIPSE_STREAM
-      float strand = abs(y - (.29 + .095*eddy) * sin(2.21*t + ridge));
+      float strand = abs(y - (.25 + .069*eddy) * sin(1.32*t + ridge));
       float drops = (1.-smoothstep(.006,.061,strand)) * smoothstep(.54,.94,grainy);
-      light += vec3(1.09,.127,.018) * drops * white * (1.-distant);
+      light += vec3(1.03,.127,.018) * drops * white * axial * (1.-distant);
     #endif
   } else {
     float r = length(local.xy);
@@ -182,23 +196,29 @@ void main() {
     } else if (struck < .5) {
       // A blunt front pushed up against the authoritative leading edge.
       float fold = noiseAt(9.*local.x - seconds*3.);
-      vec2 nose = vec2((local.x + .19)*.83,local.y+.029*(fold-.5));
+      vec2 nose = vec2((local.x + .09)*.57,local.y+.013*(fold-.5));
       float edge = length(nose);
-      float mass = 1.-smoothstep(.092,.132+.035*fold,edge);
-      float wake = smoothstep(0.,.098,-local.x);
-      light = vec3(2.48,.87,.71) * mass * (.54 + .46*pressure) * (1.-wake*.79*fold)
-            + vec3(.51,.018,.028)*glow;
-      opacity = mass*.85;
+      float mass = (1.-smoothstep(.043,.095+.013*fold,edge))*smoothstep(0.,.058,-local.x);
+      light = vec3(1.85,.36,.18) * mass * (.48 + .52*pressure)
+            + vec3(.21,.002,.006)*glow;
+      opacity = mass*.82;
+    } else if (fieldContact > .5) {
+      // A held strike scatters blue-white light against the field.
+      // Reserve the incandescent trailing spray for exposed plating.
+      vec2 sheet = vec2(local.x*2.6,local.y);
+      float focus = exp2(-95.*dot(sheet,sheet));
+      float scatter = exp2(-7.*abs(sheet.x) - 6.*abs(sheet.y)) * (1.-smoothstep(.4,.95,r));
+      light = (vec3(.08,.29,.64)*scatter + vec3(1.06,1.51,2.1)*focus) * (.37+.37*pressure);
     } else {
       // Oblique ejecta spray back along the incoming stream on contact.
       float ray = atan(local.y, local.x + .00001) * 4.3;
       float seed = grain(floor(ray));
       float spray = abs(fract(ray) - .23 - .54*seed);
       float flight = fract((1.67 + seed * 1.05)*seconds + seed);
-      float streak = (1.-smoothstep(.019,.10,spray)) * (1.-smoothstep(.12,.85,r))
+      float streak = (1.-smoothstep(.019,.076,spray)) * (1.-smoothstep(.12,.85,r))
                    * (1.-smoothstep(.016,.17,abs(flight*.84-r)))
                    * (1.-smoothstep(-.35,.27,local.x));
-      light = vec3(1.98,.12,.048)*glow + vec3(2.63,1.58,.95)*exp2(-76.*r*r) + vec3(2.1,.63,.14)*streak;
+      light = vec3(1.27,.084,.029)*glow + vec3(2.63,1.58,.95)*exp2(-107.*r*r) + vec3(2.1,.63,.14)*streak;
       light *= .72 + .78*pressure;
       #ifdef ECLIPSE_STREAM
         float theta = atan(local.y,local.x + .00001);
@@ -255,7 +275,7 @@ export class MoltenStreams {
     this.geometry.setAttribute('originRadius', this.origins = buffer(4));
     this.geometry.setAttribute('tipFlags', this.tips = buffer(4));
     this.geometry.setAttribute('timing', this.timing = buffer(3));
-    this.geometry.setAttribute('travel', this.travel = buffer(2));
+    this.geometry.setAttribute('travel', this.travel = buffer(3));
   }
   begin(max: number, time: number, reduced = false): void {
     if (max > this.origins.count) this.resize(THREE.MathUtils.ceilPowerOfTwo(max));
@@ -269,24 +289,24 @@ export class MoltenStreams {
     if (!(charge > .02 && hullLength > 0)) return;
     this.origins.setXYZW(this.count, at.x, at.y, at.z, hullLength*.135);
     this.timing.setXYZ(this.count, Math.min(1,charge), 0, 1);
-    this.travel.setXY(this.count, 0, 0);
+    this.travel.setXYZ(this.count, 0, 0, 0);
     this.tips.setXYZW(this.count++, at.x, at.y, at.z, 4);
   }
   /** No emitter or impact cap, no tracking and no damage. */
   cool(start: THREE.Vector3, end: THREE.Vector3, width: number, age: number): void {
     this.origins.setXYZW(this.count, start.x, start.y, start.z, width);
     this.timing.setXYZ(this.count, age, 0, 2);
-    this.travel.setXY(this.count, 0, 0);
+    this.travel.setXYZ(this.count, 0, 0, 0);
     this.tips.setXYZW(this.count++, end.x, end.y, end.z, -1);
   }
   /** Distances (including detached offset from the original emitter) are
    * render units. The shot clock advances in simulated seconds. */
   add(start: THREE.Vector3, end: THREE.Vector3, width: number, detached: boolean, hit: boolean,
-      ageSeconds = this.time % 2.8, speed = 1040, duration = 2.8, range = 0, offset = 0): void {
+      ageSeconds = this.time % 2.8, speed = 1040, duration = 2.8, range = 0, offset = 0, held = false): void {
     if (start.distanceToSquared(end) < 1e-8) return;
     this.origins.setXYZW(this.count, start.x, start.y, start.z, width);
     this.timing.setXYZ(this.count, ageSeconds, 1 / Math.max(.001,speed), Math.max(.001,duration));
-    this.travel.setXY(this.count, offset, range > 0 ? 1 / range : 0);
+    this.travel.setXYZ(this.count, offset, range > 0 ? 1 / range : 0, Number(hit && held));
     this.tips.setXYZW(this.count++, end.x, end.y, end.z, (detached ? 0 : 2) + Number(hit));
   }
   end(): void {

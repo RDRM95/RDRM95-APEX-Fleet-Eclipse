@@ -61,7 +61,7 @@ vec3 eclipseSurface(vec3 n, vec3 v, vec3 soil, vec3 ocean, float land, vec2 uv,
   float city;
   if(region==0 && mapped) {
     vec2 cityUV = chartUV(terrestrial*n,spin);
-    float grid = atlas(cityMap,cityUV).r;
+    float grid = atlas(cityMap,cityUV,vec2(1.),1.).r;
     float street = textureLod(noiseMap,cityUV*vec2(37.,19.),lod+2.).a;
     float glow = textureLod(cityMap,cityUV,max(3.,lod+1.6)).r;
     city = .18*glow + grid*(.31+1.45*street);

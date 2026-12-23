@@ -101,25 +101,34 @@ export function projectileBatch(bolt: THREE.BufferGeometry, capacity: number): T
         } else if (vTrack.z < 1.5) {
           // At Earth the head is an elongated white slash, followed
           // by ice blue and a hairline indigo wake. No hot motor disc.
-          float edge = smoothstep(0.,.048,t);
-          float line = 1.-smoothstep(.085,.52,t);
-          float fade = (1.-smoothstep(.19,1.,t)) * edge;
+          float edge = smoothstep(0.,.034,t);
+          float line = 1.-smoothstep(.073,.42,t);
+          float fade = (1.-smoothstep(.21,1.,t)) * edge;
           float r2 = vTrack.x * vTrack.x;
-          float width = mix(.187,.082,smoothstep(0.,.82,t));
+          float width = mix(.182,.058,smoothstep(.03,.75,t));
           float footprint = min(.62, fwidth(vTrack.x)*.38);
           float span = width + footprint;
-          float strand = exp2(-r2 / (span*span)) * sqrt(width/span);
-          float veil = exp2(-r2*6.4) * (.20 + .18*heavy);
+          float strand = exp2(-r2 / (span*span)) * sqrt(max(.0,width/span));
+          float veil = exp2(-r2*5.7) * (.16 + .18*heavy);
           float spine = exp2(-r2/(span*span*.54));
           float flash = line * hot;
           // Preserve the special tint on green-white lances and heavy
           // payloads. Ordinary APEX amber is confined to the muzzle.
           float special = step(.62,vTint.b);
-          vec3 tint = mix(vec3(.19,.72,1.),vTint,special*.68);
-          vec3 shadow = mix(vec3(.071,.13,.59),vTint,special*.30);
-          vec3 field = mix(shadow,tint,(1.-smoothstep(.1,.76,t))*(.38+.62*hot));
-          light = mix(field,vec3(.88,.98,1.),spine*hot*(1.-smoothstep(.04,.33,t)));
-          opacity = power * fade * cool * (strand*(.55+.79*flash)+veil*(.42+.58*flash));
+          vec3 tint = mix(vec3(.071,.47,1.),vTint,special*.86);
+          vec3 shadow = mix(vec3(.052,.072,.61),vTint,special*.36);
+          vec3 field = mix(shadow,tint,(1.-smoothstep(.16,.72,t))*(.38+.62*hot));
+          // Opposing blue folds in the mass field open behind the
+          // leading edge and draw back to a hairline as the wake cools.
+          // Both fade into the same strand at fleet viewing distances.
+          float bow = smoothstep(.018,.28,t)*(1.-smoothstep(.18,.84,t));
+          float fold = abs(vTrack.x)-(.112+.27*bow + .19*spent);
+          float sigma = .074+.21*footprint;
+          float sheath = exp2(-fold*fold/(sigma*sigma)) * bow * heavy
+                       * (1.-smoothstep(.07,.29,footprint));
+          light = mix(field,vec3(1.13,1.3,1.6),spine*hot*(1.-smoothstep(.045,.28,t)));
+          opacity = power * fade * cool *
+            (strand*(.60+.92*flash)+veil*(.50+.50*flash)+.27*sheath);
         } else {
           float r2 = dot(vTrack.xy, vTrack.xy);
           light = mix(vTint, vec3(.80, .92, 1.), .69);

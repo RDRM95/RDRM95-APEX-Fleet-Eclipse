@@ -2,7 +2,7 @@ import { VolumePlot } from './volumePlot';
 import * as THREE from 'three';
 import type { ShipState } from '@/simulation/types';
 import { buildBridge, type BridgeMaterials, type BuiltBridge } from './bridge';
-import { bridgeSpec, bridgeTier } from './bridgeSpec';
+import { bridgeSpec, bridgeTier, type BridgeSpec } from './bridgeSpec';
 import { clipPathOf, paneOutlines } from './panes';
 import { ATLAS_SIZE, DISPLAY_SIZE, conditionOf, inkOf, paintDisplay, paintInstruments, readInstruments } from './instruments';
 
@@ -98,6 +98,21 @@ export interface InteriorFrame {
   aspect: number;
   /** Seconds of the wall clock. */
   seconds: number;
+}
+
+/** Fraction of sunlight admitted by the centre and both sloping panes.
+ * The first plane met by a ray toward the star sets its vertical limits.
+ * Cross-fade over the frame depth to avoid popping on a turn. */
+export function cabinSunlight(spec: BridgeSpec, sun: THREE.Vector3): number {
+  const across = Math.abs(sun.x), forward = -sun.z;
+  const { halfWidth, nose, noseHalfWidth, shoulder } = spec;
+  const slope = (halfWidth - noseHalfWidth) / (nose - shoulder);
+  const inverseDistance = Math.max(forward / nose, (across + slope * forward) / (noseHalfWidth + slope * nose));
+  if (inverseDistance <= 0) return 0;
+  const height = sun.y / inverseDistance;
+  return THREE.MathUtils.smoothstep(forward - shoulder * inverseDistance, -0.06, 0.06)
+    * THREE.MathUtils.smoothstep(height - spec.sill, -0.25, 0.25)
+    * THREE.MathUtils.smoothstep(spec.brow - height, -0.25, 0.25);
 }
 
 /** The panel texture: plates, seams and wear, so that a wall is not one flat colour. Light grey; the paint is the vertex colour. */
@@ -205,7 +220,7 @@ export class InteriorView {
   /** The tactical display on the glass across the bow: a canvas and a picture of its own. */
   private readonly glassCtx?: CanvasRenderingContext2D;
   private readonly tactical?: THREE.CanvasTexture;
-  private readonly ambient = new THREE.AmbientLight(0xffffff, 0.21);
+  private readonly ambient = new THREE.AmbientLight(0xffffff, 0.295);
   private readonly sky = new THREE.HemisphereLight(0xffffff, 0x202020, 0.55);
   private readonly room = new THREE.PointLight(0xffffff, 9, 16, 1.6);
   private readonly helm = new THREE.PointLight(0xffffff, 5.8, 10, 1.85);
@@ -247,7 +262,7 @@ export class InteriorView {
       }
     }
     this.materials = {
-      structure: new THREE.MeshStandardMaterial({ vertexColors: true, map: this.panel ?? null, bumpMap: this.panel ?? null, bumpScale: 0.19, metalness: 0.44, roughness: 0.44 }),
+      structure: new THREE.MeshStandardMaterial({ vertexColors: true, map: this.panel ?? null, bumpMap: this.panel ?? null, bumpScale: 0.095, metalness: 0.32, roughness: 0.55 }),
       lights: new THREE.MeshBasicMaterial({ vertexColors: true }),
       trims: new THREE.MeshBasicMaterial({ vertexColors: true }),
       screens: new THREE.MeshBasicMaterial({ map: this.atlas ?? null, color: this.atlas ? 0xffffff : 0x0a1420 }),
@@ -351,9 +366,9 @@ export class InteriorView {
     this.ambient.color.copy(colour);
     this.sky.color.copy(this.room.color);
     this.sky.intensity = 0.46 * lamps.strips;
-    // The sun comes in by the windows: all of it from ahead and above, none from astern.
-    const through = THREE.MathUtils.smoothstep(-frame.sun.z, -0.15, 0.55) * 0.75 + THREE.MathUtils.smoothstep(frame.sun.y, 0.2, 0.9) * 0.25;
-    this.sun.intensity = 2.4 * through;
+    // Shade the room when the sun moves behind the sill, roof or aft
+    // bulkhead. Analytic visibility avoids a shadow pass for this scene.
+    this.sun.intensity = 1.88 * cabinSunlight(bridge.spec, frame.sun);
     this.sun.position.copy(frame.sun).multiplyScalar(30);
     this.sun.target.position.set(0, 0, 0);
     this.windows.color.setHex(this.light.flashColour);

@@ -1,3 +1,4 @@
+import { CoreDischarges } from './coreDischarge';
 import { ruptureTexture } from './ruptureTexture';
 import { spallMaterial, tornFragments } from './spall';
 import { RAIL_STREAK, explosionSize, explosionSmoke, impactSize, impactSparks, pointDefenceBrightness, tracerColour, tracerShown, tracerSize } from './visualWeight';
@@ -68,6 +69,8 @@ interface Spark {
   delay?: number;
   /** Direction relative to the parent, for a cooling tail. */
   ejecta?: THREE.Vector3;
+  /** Velocity relative to the moving hull for a single, tapered hot chip. */
+  splinter?: THREE.Vector3;
   /** Linear colour. */
   r: number; g: number; b: number;
 }
@@ -166,7 +169,7 @@ export class EffectsSystem {
   private readonly cloud = ruptureTexture();
   private readonly sparkTextures: THREE.Texture[] = [this.flashTex, this.fireTex, this.smokeTex, this.blueTex, this.redTex, this.cloud, this.softTex];
   private readonly cloudBatch = this.sparkTextures.indexOf(this.cloud);
-  private readonly sparkBatches = [...this.sparkTextures.map(texture => new SparkBatch(texture,true,1024,this.eclipse && (texture===this.fireTex || texture===this.redTex || texture===this.smokeTex), texture===this.cloud)), new SparkBatch(this.blueTex, false)];
+  private readonly sparkBatches = [...this.sparkTextures.map(texture => new SparkBatch(texture,true,1024,texture === this.fireTex || (this.eclipse && (texture === this.redTex || texture === this.smokeTex)), texture===this.cloud)), new SparkBatch(this.blueTex, false)];
   private readonly sparkColour = new THREE.Color();
   private nuclearRings: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; life: number; size: number; span: number }[] = [];
   private ringPool: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
@@ -174,6 +177,7 @@ export class EffectsSystem {
   get nuclearRingCount(): number { return this.nuclearRings.length; }
   /** Nuclear detonations: flash, vapour, light through plating (nuclear.ts). One draw call for all of them, two with light inside hulls. */
   readonly nuclear = new NuclearDetonations();
+  readonly discharges = new CoreDischarges();
   /** What is left of destroyed hulls: torn sections and whole pieces, drifting, cooling and crumbling (wrecks.ts). */
   readonly wrecks = new Wrecks({
     ember: (position, velocity, life, size, colour) => this.spark(position, velocity, life, size, size * 0.15, this.fireTex, colour),
@@ -232,6 +236,8 @@ export class EffectsSystem {
   private readonly fragmentBatches = this.debrisGeo.map(geometry => new FragmentBatch(geometry, this.debrisMat, this.group));
   private readonly fragmentDummy = new THREE.Object3D();
   private readonly sprayOut = new THREE.Vector3();
+  private readonly sprayAlong = new THREE.Vector3();
+  private readonly stationary = new THREE.Vector3();
 
   /** Point light reused for the biggest explosions. */
   readonly flashLight = new THREE.PointLight(0xffa060, 0, 400 * KM, 1.5);
@@ -249,7 +255,7 @@ export class EffectsSystem {
     this.group.add(this.pdLines);
 
     this.group.add(this.torpedoes.casings, this.torpedoes.trails);
-    this.group.add(this.flashLight, this.barriers.group, this.barriers.illumination, this.nuclear.group, this.wrecks.group);
+    this.group.add(this.flashLight, this.barriers.group, this.barriers.illumination, this.nuclear.group, this.discharges.mesh, this.wrecks.group);
     this.nuclear.onDetonation = (moment) => this.detonated(moment);
     for (const batch of this.sparkBatches) this.group.add(batch.mesh);
   }
@@ -272,9 +278,10 @@ export class EffectsSystem {
     target.commit();
   }
 
-  private spark(pos: THREE.Vector3, vel: THREE.Vector3, life: number, startScale: number, endScale: number, tex: THREE.Texture, color: number): void {
+  private spark(pos: THREE.Vector3, vel: THREE.Vector3, life: number, startScale: number, endScale: number, tex: THREE.Texture, color: number): Spark | undefined {
     if (this.sparks.length > 900) return;
     this.addSpark(this.sparkTextures.indexOf(tex), pos, vel, life, startScale, startScale, endScale, color);
+    return this.sparks[this.sparks.length - 1];
   }
 
   // ------------------------------------------------------------ event hooks
@@ -411,52 +418,75 @@ export class EffectsSystem {
   muzzleFlash(pos: THREE.Vector3, dir: THREE.Vector3, size: number, reaper = false): void {
     // A compact white release at the emitter. The flash stays at the
     // launch point instead of swelling and chasing the departing round.
-    this.spark(pos, dir.clone().multiplyScalar(size * .26), .12, size * .53, size * .24,
-      reaper ? this.redTex : this.flashTex, reaper ? 0xffe3c4 : 0xe0ecff);
+    const heavy = size > 1;
+    const tint = reaper ? 0xffe3c4 : heavy ? 0xcceaff : 0xffdebb;
+    this.spark(pos, dir.clone().multiplyScalar(size * .26), heavy ? .14 : .10, size * .53, size * .24,
+      reaper ? this.redTex : heavy ? this.softTex : this.flashTex, tint);
   }
 
-  /** Impact: barrier hit shimmer or hull hit sparks. */
-  impact(pos: THREE.Vector3, barrierDamage: number, hullDamage: number, targetRadiusUnits: number, targetPos: () => THREE.Vector3 | undefined, damageType: string, glancing = false): void {
+  /** Hull spray inherits the target's motion. Its short luminous tail is
+   * measured in that same frame, so a fast ship cannot bend it sideways. */
+  impact(pos: THREE.Vector3, barrierDamage: number, hullDamage: number, targetRadiusUnits: number,
+    targetPos: () => THREE.Vector3 | undefined, damageType: string, glancing = false,
+    incoming?: THREE.Vector3, drift = this.stationary): void {
     const total = barrierDamage + hullDamage;
-    if(glancing){
-      // Glancing rounds leave a short grazing flare. Avoid using the same
-      // large impact cloud as a direct HADES/NOVA penetration.
-      const size=Math.min(1.6,.24+Math.sqrt(total)*.016);
-      this.spark(pos,new THREE.Vector3(),.13,size*.4,size*1.1,
-        hullDamage <= 0 ? this.blueTex:this.fireTex,
-        hullDamage <= 0 ? 0x86c7ff:0xe8a876);
+    if (!(total > 0)) return;
+    const size = Math.min(impactSize(total), .25 + Math.max(0, targetRadiusUnits) * .87);
+    if (hullDamage <= 0) {
+      // A field strike produces a short contact glint. The travelling
+      // caustic comes from the actual local envelope, even on a graze.
+      const diameter = size * (glancing ? .35 : .63);
+      this.spark(pos, drift.clone(), .14, diameter, diameter * 1.36, this.blueTex, 0xb7dcff);
       return;
     }
-    const size = impactSize(total);
-    if (hullDamage <= 0 && barrierDamage > 0) {
-      this.spark(pos, new THREE.Vector3(), 0.2, size * 0.6, size * 1.4, this.blueTex, 0x9fd0ff);
-    } else if (total > 0) {
-      const tex = damageType === 'reaper_beam' ? this.redTex : this.fireTex;
-      this.spark(pos, new THREE.Vector3(), 0.25, size * 0.7, size * 1.6, tex, 0xffffff);
-      // What a round throws off a hull goes away from the hull: a spray out of the wound, not a ball round it.
-      const centre = targetPos();
-      const out = centre ? this.sprayOut.copy(pos).sub(centre) : this.sprayOut.set(0, 0, 0);
-      const aimed = out.lengthSq() > 1e-6;
-      if (aimed) out.normalize();
-      const n = impactSparks(hullDamage);
-      for (let i = 0; i < n; i++) {
-        const v = new THREE.Vector3(this.rng.gaussian(0, 1), this.rng.gaussian(0, 1), this.rng.gaussian(0, 1)).multiplyScalar(size * (aimed ? 1.3 : 2.5));
-        if (aimed) v.addScaledVector(out, size * (2.2 + 2.6 * this.rng.next()));
-        // White-hot as it leaves, orange as it goes.
-        const hot = i % 3 === 0;
-        this.spark(pos, v, 0.5 + this.rng.next() * 0.5, size * (hot ? 0.3 : 0.25), size * 0.04, this.fireTex, hot ? 0xfff0d0 : 0xffb060);
+    const centre = targetPos();
+    const out = centre ? this.sprayOut.copy(pos).sub(centre) : this.sprayOut.set(0, 0, 0);
+    const along = incoming ? this.sprayAlong.copy(pos).sub(incoming).normalize() : this.sprayAlong.set(0,0,0);
+    if (out.lengthSq() < 1e-6) out.copy(along).negate();
+    const aimed = out.lengthSq() > 1e-6;
+    if (aimed) {
+      out.normalize();
+      // Tangential momentum pulls hot chips along the plating.
+      along.addScaledVector(out, -along.dot(out));
+    }
+    if (glancing) {
+      const v = along.multiplyScalar(size * 2.7).addScaledVector(out, size * .48);
+      const chip = this.spark(pos, drift.clone().add(v), .19, size * .22, size * .045, this.fireTex, 0xffdbad);
+      if (chip) chip.splinter = v.clone();
+      return;
+    }
+    const reaper = damageType === 'reaper_beam', thanix = damageType === 'thanix_stream';
+    this.spark(pos, drift.clone(), .23, size * .52, size * 1.1, reaper ? this.redTex : this.fireTex, 0xffffff);
+    const n = impactSparks(hullDamage);
+    for (let i = 0; i < n; i++) {
+      const v = new THREE.Vector3(this.rng.gaussian(), this.rng.gaussian(), this.rng.gaussian());
+      v.multiplyScalar(size * (aimed ? .86 : 1.65));
+      if (aimed) {
+        // Keep fragments on the visible side of the impact. One in
+        // four skims the surface while the rest clear the wound.
+        const lift = i % 4 === 0 ? .36 : 1.58;
+        v.addScaledVector(out, size * (lift + 1.63 * this.rng.next()) - v.dot(out));
+        v.addScaledVector(along, size * (i % 4 === 0 ? 2.3 : .85));
       }
-      if (hullDamage > 400) {
-        // A heavy round: a white core for an instant, plating thrown clear, and what is left burning in the wound.
-        this.spark(pos, new THREE.Vector3(), 0.09, size * 0.9, size * 0.5, this.flashTex, 0xffffff);
-        const plates = Math.min(5, 1 + Math.floor(hullDamage / 900));
-        for (let i = 0; i < plates; i++) {
-          const v = new THREE.Vector3(this.rng.gaussian(0, 1), this.rng.gaussian(0, 1), this.rng.gaussian(0, 1)).multiplyScalar(size * 0.5);
-          if (aimed) v.addScaledVector(out, size * (0.6 + this.rng.next()));
-          this.shard(pos, v, size * (0.03 + 0.04 * this.rng.next()), 3 + this.rng.next() * 4);
-        }
-        this.spark(pos, aimed ? out.clone().multiplyScalar(size * 0.25) : new THREE.Vector3(0, 0.5, 0), 2.5, size * 0.8, size * 2.6, this.smokeTex, 0x888888);
+      const hot = i % 3 === 0;
+      const tint = hot ? 0xfff5e6 : reaper ? 0xff834c : 0xffba7a;
+      const chip = this.spark(pos, v, .42 + this.rng.next() * .46, size * (hot ? .119 : .084), size * .012, this.fireTex, tint);
+      if (chip) {
+        chip.splinter = v.clone();
+        v.add(drift);
       }
+    }
+    if (hullDamage > 400) {
+      // A tight flash at contact, then torn plates drifting with the hull.
+      this.spark(pos, drift.clone(), .094, size * .62, size * .31, this.softTex, thanix ? 0xc9e8ff : 0xffeed0);
+      const plates = Math.min(5, 1 + Math.floor(hullDamage / 900));
+      for (let i = 0; i < plates; i++) {
+        const v = new THREE.Vector3(this.rng.gaussian(), this.rng.gaussian(), this.rng.gaussian()).multiplyScalar(size * .43);
+        if (aimed) v.addScaledVector(out, size * (.5 + this.rng.next()));
+        this.shard(pos, v.add(drift), size * (.03 + .04 * this.rng.next()), 3 + this.rng.next() * 4);
+      }
+      this.spark(pos, drift.clone().addScaledVector(out,size * .23), .82, size * .12, size * .57, this.cloud,
+        reaper ? 0xff754d : 0xffc496);
     }
   }
 
@@ -509,10 +539,11 @@ export class EffectsSystem {
    * A drive core breaching as a hull parts: the flash and the cloud of a detonation in the open (nuclear.ts), sized
    * to the hull and to nothing in the simulation, which has already destroyed the ship.
    */
-  coreBreach(position: THREE.Vector3, lengthUnits: number, velocity: THREE.Vector3, detail = 1): void {
+  coreBreach(position: THREE.Vector3, lengthUnits: number, velocity: THREE.Vector3, detail = 1, orientation = new THREE.Quaternion()): void {
     // A cloud three tenths of the hull's length across.
     const payload = Math.max(60, 40 * (10 ** ((0.3 * lengthUnits - 0.9) / 1.5) - 1));
-    this.nuclear.detonate(planDetonation('external', Math.min(payload, 2900), lengthUnits, 1), position, new THREE.Vector3(0, 1, 0), velocity, undefined, detail);
+    this.nuclear.detonate(planDetonation('external', Math.min(payload, 2900), lengthUnits, 1), position, new THREE.Vector3(0, 1, 0).applyQuaternion(orientation), velocity, undefined, detail);
+    if (detail >= .5) this.discharges.start(position, velocity, orientation, lengthUnits, false);
   }
 
   /** A discharge: capacitors or a drive core letting go, in the ship's own drive colour, gone in an instant. */
@@ -866,7 +897,11 @@ export class EffectsSystem {
       slot.impact.position.copy(beam.end);
       slot.impact.scale.setScalar(coreR * 9);
       const mat = slot.impact.material as THREE.SpriteMaterial;
-      mat.map = reaper ? this.redTex : this.blueTex;
+      // Collectors leave an amber contact. Pooled slots can change
+      // faction every frame, so restore the tint as well as the texture.
+      mat.map = collector ? this.softTex : reaper ? this.redTex : this.blueTex;
+      mat.color.setHex(collector ? 0xffce54 : 0xffffff);
+      mat.opacity = .85 * this.nuclear.flashScale;
     }
     for (let i = used; i < this.beamPool.length; i++) {
       const slot = this.beamPool[i];
@@ -898,14 +933,23 @@ export class EffectsSystem {
       this.pdPositions[i+4]=l.to.y*positionScale;
       this.pdPositions[i+5]=l.to.z*positionScale;
       const reaper=l.reaper??(l.kind==='reaper_pd');
-      const glow=pointDefenceBrightness(reaper);
+      // The thin interceptor line fades with the flash clock. Keep its
+      // emitter brighter than the free tip, including on a paused frame.
+      const age = THREE.MathUtils.smoothstep(l.ttl ?? .1,0,.095);
+      const glow = pointDefenceBrightness(reaper) * (.31 + .69*age) * this.nuclear.flashScale;
       const r=(reaper?1:.5)*glow, g=(reaper?.25:.95)*glow, b=(reaper?.15:1)*glow;
       this.pdColors[i]=r;this.pdColors[i+1]=g;this.pdColors[i+2]=b;
-      this.pdColors[i+3]=r;this.pdColors[i+4]=g;this.pdColors[i+5]=b;
+      this.pdColors[i+3]=r*.61;this.pdColors[i+4]=g*.61;this.pdColors[i+5]=b*.61;
     }
     this.pdGeometry.setDrawRange(0,n*2);
-    (this.pdGeometry.attributes.position as THREE.BufferAttribute).needsUpdate=true;
-    (this.pdGeometry.attributes.color as THREE.BufferAttribute).needsUpdate=true;
+    if (n) {
+      for (const attr of [this.pdGeometry.attributes.position, this.pdGeometry.attributes.color]) {
+        const buffer = attr as THREE.BufferAttribute;
+        buffer.clearUpdateRanges();
+        buffer.addUpdateRange(0,n*6);
+        buffer.needsUpdate = true;
+      }
+    }
   }
 
   update(dt: number, eye?: THREE.Vector3): void {
@@ -945,6 +989,10 @@ export class EffectsSystem {
         const scale = s.startScale+(s.endScale-s.startScale)*t*(2-t);
         this.sparkBatches[s.batch].push(s.pos.x,s.pos.y,s.pos.z,scale,s.maxLife+s.startScale,
           s.g*(1-.9*t),s.b*(1-t)*(1-t),brightness*alpha*.84);
+      } else if (s.splinter) {
+        const span = Math.min(s.maxLife - s.life, .083 * (1 - .48*t));
+        this.sparkBatches[s.batch].push(s.pos.x,s.pos.y,s.pos.z,s.startScale+(s.endScale-s.startScale)*t,
+          s.r,s.g*(1-.8*t),s.b*(1-t)*(1-t),alpha*this.nuclear.flashScale,s.splinter,span,s.maxLife,false,true);
       } else {
         this.sparkBatches[s.batch].push(s.pos.x,s.pos.y,s.pos.z,s.startScale+(s.endScale-s.startScale)*t,s.r,s.g,s.b,brightness*alpha,
           s.profile === 'glow' ? undefined : s.vel, s.maxLife - s.life, s.maxLife, s.profile === 'cloud');
@@ -989,6 +1037,7 @@ export class EffectsSystem {
     this.wrecks.update(dt);
     this.barriers.update(dt, eye, this.nuclear.flashScale);
     this.nuclear.update(dt);
+    this.discharges.update(dt, this.nuclear.flashScale);
     if (this.flashLightLife > 0) {
       this.flashLightLife -= dt;
       this.flashLight.intensity *= Math.max(0, 1 - dt * 3);
@@ -1056,6 +1105,7 @@ export class EffectsSystem {
     this.drawFragments();
     this.barriers.clear();
     this.nuclear.clear();
+    this.discharges.clear();
     for (const ring of this.nuclearRings) { this.group.remove(ring.mesh); ring.mesh.visible = false; this.ringPool.push(ring.mesh); }
     this.nuclearRings = [];
     this.setBeams([]);

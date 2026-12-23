@@ -136,7 +136,10 @@ export const SCREENS = {
   power: [512, 512, 256, 256],
   comms: [768, 512, 256, 256],
   plate: [0, 768, 768, 128],
-  keys: [768, 768, 256, 256],
+  keys: [768, 768, 256, 192],
+  /** Soft spill on the metal around recessed light guides and station identifiers. */
+  spill: [768, 960, 128, 64],
+  deck: [896, 960, 128, 64],
   /** A band of figures that runs round the plot, the light its projector throws up under it, and the lock on the door. */
   band: [0, 896, 512, 128],
   beam: [512, 896, 128, 128],
@@ -438,18 +441,58 @@ export function paintInstruments(ctx: CanvasRenderingContext2D, d: InstrumentDat
   {
     const [x, y, w, h] = SCREENS.keys;
     ctx.fillStyle = '#000'; ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = ink.haptic;
-    for (let row = 0; row < 6; row++) for (let col = 0; col < 6; col++) {
-      // Keys light as if worked: a slow pattern, the same for the same instant.
-      const lit = Math.sin(row * 1.7 + col * 2.3 + Math.floor(seconds * 2) * (0.6 + 0.1 * ((row * 6 + col) % 5))) > 0.55;
-      ctx.fillStyle = row === 0 ? ink.light : col % 3 === 0 ? ink.plot : ink.haptic;
-      ctx.globalAlpha = lit ? 0.7 : 0.15;
-      ctx.fillRect(x + 14 + col * 39, y + 14 + row * 39, 32, 30);
-      ctx.globalAlpha = lit ? 1 : 0.45;
-      ctx.fillRect(x + 14 + col * 39, y + 14 + row * 39, 32, 4);
-      ctx.fillRect(x + 19 + col * 39, y + 32 + row * 39, 8 + (col + row) % 4 * 4, 3);
+    // The inner arc shows drive demand. Six staggered touch zones and
+    // two columns of selectors surround it, grouped by their illumination.
+    const cx = x + 73, cy = y + 87;
+    for (let j = 0; j < 4; j++) {
+      ctx.strokeStyle = ink.haptic; ctx.globalAlpha = 0.58;
+      ctx.lineWidth = j % 2 ? 3 : 5;
+      ctx.beginPath(); ctx.arc(cx, cy, 57, j * Math.PI / 2, (j + 0.84) * Math.PI / 2); ctx.stroke();
+    }
+    ctx.lineWidth = 7; ctx.globalAlpha = 0.85; ctx.strokeStyle = ink.plot;
+    ctx.beginPath(); ctx.arc(cx, cy, 43, -Math.PI / 2, Math.PI * (2 * d.thrust - 0.5)); ctx.stroke();
+    ctx.textAlign = 'center'; ctx.fillStyle = ink.light; ctx.font = 'bold 19px ' + FONT;
+    ctx.fillText(pct(d.thrust), cx, cy + 7);
+    for (let i = 0; i < 8; i++) {
+      const u = x + 147 + i % 2 * 46, v = y + 22 + 33 * Math.floor(i / 2);
+      ctx.fillStyle = i < 2 ? ink.plot : ink.haptic;
+      ctx.globalAlpha = i === 1 || i === 4 ? 0.52 : 0.18;
+      ctx.fillRect(u, v, 38, 27);
+      ctx.globalAlpha = 0.88;
+      ctx.fillRect(u, v, 38, 3);
+      ctx.fillRect(u + 5, v + 15, i % 3 === 0 ? 23 : 12, 3);
+    }
+    for (let i = 0; i < 23; i++) {
+      ctx.fillStyle = i > 17 ? ink.alert : ink.plot;
+      ctx.globalAlpha = i / 23 < d.heat ? 0.87 : 0.18;
+      ctx.fillRect(x + 16 + i * 10, y + 164, 8, 10);
     }
     ctx.globalAlpha = 1;
+  }
+  {
+    // Bake into the existing emissive batch. The soft fringe needs no
+    // additional light, texture upload or full-screen blur pass.
+    const [x, y, w, h] = SCREENS.spill;
+    ctx.fillStyle = '#000'; ctx.fillRect(x, y, w, h);
+    ctx.save();
+    ctx.translate(x + w / 2, y + h / 2);
+    ctx.scale(w / 2, h / 2);
+    const haze = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    haze.addColorStop(0, d.condition === 'critical' ? ink.alert : ink.plot);
+    haze.addColorStop(1, '#000');
+    ctx.globalAlpha = 0.34; ctx.fillStyle = haze;
+    ctx.fillRect(-1, -1, 2, 2);
+    ctx.restore();
+    const [u, v, sw, sh] = SCREENS.deck;
+    ctx.fillStyle = '#000'; ctx.fillRect(u, v, sw, sh);
+    ctx.textAlign = 'left'; ctx.fillStyle = ink.light;
+    ctx.font = 'bold 21px ' + FONT; ctx.fillText('CIC', u + 13, v + 40);
+    ctx.fillStyle = d.condition === 'critical' ? ink.alert : ink.plot;
+    for (let i = 0; i < 3; i++) {
+      const x0 = u + 64 + i * 16;
+      ctx.beginPath(); ctx.moveTo(x0, v + 40); ctx.lineTo(x0 + 8, v + 22);
+      ctx.lineTo(x0 + 19, v + 22); ctx.lineTo(x0 + 11, v + 40); ctx.closePath(); ctx.fill();
+    }
   }
   // --- The band that runs round the plot: a scale of ticks and figures, moving. Each mark is drawn where it is
   // and once more a band's length away, so that the band has no seam.

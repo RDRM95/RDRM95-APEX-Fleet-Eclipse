@@ -1171,7 +1171,8 @@ export class BattleView {
       const size = own ? width * OWN_BEAM_IN_SIGHT : width;
       this.outflow.observe(weapon, start, end, size, contact, duration - age + offset / speed);
       if (!pulse.hit) this.outflow.extend(weapon, start, end, size, age, speed, duration, range, offset);
-      molten.add(start, end, size, pulse.detached, contact, age, speed, duration, range, offset);
+      molten.add(start, end, size, pulse.detached, contact, age, speed, duration, range, offset,
+        pulse.barrierDamage > 0 && !pulse.barriersCollapsed && pulse.hullDamage <= 0);
     }
     this.outflow.finish(molten);
     molten.end();
@@ -1473,9 +1474,12 @@ export class BattleView {
       // A Reaper's limbs come away whole, outward from the break; its body is what is torn.
       if (v.reaperRig) this.effects.throwPieces(pos, explosionSize(length), collectLimbs(group), vel, true);
       this.effects.rupture(pos, length, vel, plan.flash, plan.shards, reaper);
-      if (plan.core) {
+      if (plan.core || plan.staged) {
         const core = plan.burn ? new THREE.Vector3(plan.burn.centre[0], plan.burn.centre[1], plan.burn.centre[2]).multiplyScalar(length).applyQuaternion(group.quaternion).add(pos) : pos;
-        this.effects.coreBreach(core, length, vel, this.detonationDetail(core, 600));
+        const detail = this.detonationDetail(core, 600);
+        if (plan.core) this.effects.coreBreach(core, length, vel, detail, group.quaternion);
+        // Organic field collapse has no second warhead event, camera kick or audio.
+        else if (detail) this.effects.discharges.start(core, vel, group.quaternion, length, true);
       }
       sections = this.effects.wrecks.breakUp(group, damage, plan, length, this.hullBox(ship.classId), vel, reaper, ship.id);
       // The wreck has the hull's materials now, and ends them when it is gone.
@@ -1660,7 +1664,9 @@ export class BattleView {
             this.breaches.disruptor(pos, incoming, t, e.barrierDamage + e.hullDamage, v?.built.group ?? field);
           } else if (t) this.breaches.impact(e, pos, barrierContact, incoming, t, v?.built.group ?? field);
           this.effects.terminalTracer(e, pos, ordnance);
-          this.effects.impact(pos, e.barrierDamage, e.hullDamage, v ? v.built.lengthUnits * 0.55 : 2, () => (v && !v.removed ? v.built.group.position : undefined), e.damageType, e.glancing);
+          this.effects.impact(pos, e.barrierDamage, e.hullDamage, v ? v.built.lengthUnits * .55 : t ? t.lengthKm * KM * .55 : 2,
+            () => v && !v.removed ? v.built.group.position : t && this.tmpA.set(t.pos.x, t.pos.y, t.pos.z).multiplyScalar(KM),
+            e.damageType, e.glancing, incoming, t && this.tmpD.set(t.vel.x, t.vel.y, t.vel.z).multiplyScalar(KM));
           break;
         }
         case 'blast': {
