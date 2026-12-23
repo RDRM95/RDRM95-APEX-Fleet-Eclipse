@@ -1,58 +1,77 @@
 import { distance, type Vec3 } from '@/core/vec3';
 import type { Missile, Side } from './types';
 
-// Missiles stay put throughout the ship pass. Only appends and interceptions can
-// change the set. Partition by side and X before testing full 3D distance.
+// Missile positions are fixed during the ship pass. Launches append to
+// the roster and interceptions only clear alive. Store the immutable XYZ
+// next to the original launch index and recheck alive on every match.
 const WIDTH = 6;
+const STRIDE = 64;
+const MASK = STRIDE - 1;
+const PLANE = STRIDE * STRIDE;
+
 export class MissileField {
-  private readonly columns = { A: new Map<number, number[]>(), B: new Map<number, number[]>() };
-  private readonly pool: number[][] = [];
+  // Separate X/Z grids per side share a bounded 32 KiB lookup. Wrapping
+  // coordinates can add distant candidates, never hide a nearby one.
+  private readonly slots = new Uint32Array(2 * PLANE);
+  private readonly cells: number[][] = [];
   private used = 0;
+  private sides = 0;
   private indexed = 0;
   private readonly hits: number[] = [];
 
   reset(): void {
-    this.columns.A.clear();
-    this.columns.B.clear();
-    this.used = this.indexed = 0;
+    if (this.used) this.slots.fill(0);
+    this.sides = this.used = this.indexed = 0;
   }
 
   /** Borrowed until the next query. Preserve launch order, including exact ties. */
   nearby(missiles: readonly Missile[], side: Side, p: Vec3, range: number): readonly number[] {
     const hits = this.hits;
     hits.length = 0;
+    const { cells, slots } = this;
     for (; this.indexed < missiles.length; this.indexed++) {
       const m = missiles[this.indexed];
       if (!m.alive) continue;
-      const x = Math.floor(m.pos.x / WIDTH);
-      const grid = this.columns[m.side];
-      let column = grid.get(x);
-      if (!column) {
-        column = this.pool[this.used++] ??= [];
-        column.length = 0;
-        grid.set(x, column);
+      const a = m.side === 'A', q = m.pos;
+      this.sides |= a ? 1 : 2;
+      const x = Math.floor(q.x / WIDTH), z = Math.floor(q.z / WIDTH);
+      const key = (a ? 0 : PLANE) + (x & MASK) * STRIDE + (z & MASK);
+      let index = slots[key];
+      if (!index) {
+        index = slots[key] = ++this.used;
+        (cells[index] ??= []).length = 0;
       }
-      column.push(this.indexed);
+      cells[index].push(q.x, q.y, q.z, this.indexed);
     }
-    const grid = this.columns[side === 'A' ? 'B' : 'A'];
-    if (!grid.size) return hits;
-    const lo = Math.floor((p.x - range - 1e-6) / WIDTH);
-    const hi = Math.floor((p.x + range + 1e-6) / WIDTH);
-    if (!Number.isSafeInteger(lo) || !Number.isSafeInteger(hi) || hi - lo > 64) {
+    if (!(this.sides & (side === 'A' ? 2 : 1))) return hits;
+    const x0 = Math.floor((p.x - range - 1e-6) / WIDTH), x1 = Math.floor((p.x + range + 1e-6) / WIDTH);
+    const z0 = Math.floor((p.z - range - 1e-6) / WIDTH), z1 = Math.floor((p.z + range + 1e-6) / WIDTH);
+    // Never visit a wrapped slot twice. Large or non-finite queries use
+    // the original ordered scan, also avoiding unbounded cell walks.
+    if (!Number.isSafeInteger(x0) || !Number.isSafeInteger(x1) || !Number.isSafeInteger(z0) || !Number.isSafeInteger(z1)
+      || x1 - x0 >= STRIDE || z1 - z0 >= STRIDE || (x1 - x0 + 1) * (z1 - z0 + 1) > 64) {
       for (let i = 0; i < missiles.length; i++) {
         const m = missiles[i];
         if (m.alive && m.side !== side && distance(p, m.pos) <= range) hits.push(i);
       }
       return hits;
     }
-    for (let x = lo; x <= hi; x++) {
-      const column = grid.get(x);
-      if (column) for (let j = 0; j < column.length; j++) {
-        const i = column[j], m = missiles[i];
-        if (m.alive && distance(p, m.pos) <= range) hits.push(i);
+    const base = side === 'A' ? PLANE : 0;
+    for (let x = x0; x <= x1; x++) {
+      const slab = base + (x & MASK) * STRIDE;
+      for (let z = z0; z <= z1; z++) {
+        const list = cells[slots[slab + (z & MASK)]];
+        if (!list) continue;
+        for (let j = 0; j < list.length; j += 4) {
+          const dx = p.x - list[j], dy = p.y - list[j + 1], dz = p.z - list[j + 2];
+          if (Math.sqrt(dx * dx + dy * dy + dz * dz) <= range) {
+            const i = list[j + 3];
+            if (missiles[i].alive) hits.push(i);
+          }
+        }
       }
     }
-    if (lo !== hi && hits.length > 1) hits.sort((a, b) => a - b);
+    if (hits.length > 1) hits.sort((a, b) => a - b);
     return hits;
   }
 }

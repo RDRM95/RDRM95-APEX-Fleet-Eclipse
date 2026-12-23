@@ -1,0 +1,49 @@
+name: Eclipse 02 worker comparison
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/eclipse-showcase]
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[pace]')
+    strategy:
+      fail-fast: false
+      matrix:
+        phase: [opening, sustained, replay]
+    name: Eclipse 02 parity and pace (${{ matrix.phase }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 36
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 8cd44fc06f9ee52743dd2b2da48bc72e9b87bda6
+          path: baseline
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - name: Check exact replay on the combined deployment, reserves and Armada
+        if: matrix.phase == 'replay'
+        run: node scripts/eclipse-replay.mjs baseline --minute --reserves
+      - name: Time alternating fresh Chrome workers
+        if: matrix.phase != 'replay'
+        run: |
+          set -euo pipefail
+          export CHROMIUM_EXECUTABLE_PATH="$(command -v google-chrome)"
+          cp scripts/worker-pace.mjs baseline/scripts/worker-pace.mjs
+          (cd baseline && npm ci --no-audit --no-fund && npx --no-install vite build > /dev/null)
+          npx --no-install vite build > /dev/null
+          node scripts/compare-armada.mjs ${{ matrix.phase }} --minute
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.phase != 'replay'
+        with:
+          name: worker-timings-${{ matrix.phase }}
+          path: |
+            worker-traces.json
+            worker-report.json
