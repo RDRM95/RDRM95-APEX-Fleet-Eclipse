@@ -1,5 +1,6 @@
 // World-space rays: aim with the camera, never with the viewport.
 // The procedural colours are display-referred in both the HDR and direct paths.
+import { limbGLSL } from './depth';
 import { eclipseAtmosphere } from './eclipseAtmosphere';
 import { solSurface } from './sol';
 import { outerGalaxy } from './outerGalaxy';
@@ -40,7 +41,8 @@ uniform mat3 terrestrial, lunar;
 uniform float companionRadius;
 uniform vec3 air, shore, terrain, water, ice, axisOfGlobe;
 uniform float sea, clouds, seed;
-uniform vec3 planet, sun, moon, companion;
+uniform vec3 planet, sun, moon, companion, cluster;
+uniform vec2 shell;
 uniform float radius, moonRadius, spin, sunVisibility;
 uniform int region;
 const mat2 turn = mat2(.819,.574,-.574,.819);
@@ -113,7 +115,20 @@ vec3 galaxy(vec3 v) {
     vec4 polar = textureLod(noiseMap,p.xz*.677,lod-.56);
     bg=mix(bg,polarBase + polarTint*polar.b,smoothstep(.64,.79,abs(p.y)));
   }
-  if (region==7) bg += vec3(.19,.055,.31)*(.38+wisps)*(.4+.6*b.y);
+  // Emission behind the lane and cool reflection in front. Both layers
+  // use the existing dust tile. No extra sky pass or noise fetches.
+  float alignment = dot(v,cluster);
+  if (alignment>.815) {
+    float radius2 = 1.-alignment;
+    float cavity = exp(-35.*radius2);
+    float knot = smoothstep(.25,.73,.41*c.r+.32*d.b+.27*b.g);
+    float screenDust = clamp(.74*darkness+.34*lane,0.,1.);
+    vec3 clouds = region==7 ? vec3(.52,.115,.69) : vec3(.57,.153,.21);
+    bg += clouds * cavity * (.076+.28*knot) * (1.-screenDust);
+    bg += vec3(.42,.675,1.) * (.043+.29*wisps) * exp(-157.*radius2) * (1.-.55*lane);
+    bg += vec3(.21,.31,.55) * (.13+knot*.8)*cavity*screenDust*(1.-darkness)*.45;
+  }
+  if (region==7) bg += vec3(.144,.041,.249)*(.38+wisps)*(.4+.6*b.y);
   return bg;
 }
 
@@ -130,6 +145,7 @@ vec4 atlas(sampler2D chart, vec2 uv, vec2 tiles, float footprint) {
   return textureGrad(chart,uv*tiles,u*tiles*footprint,v*tiles*footprint);
 }
 
+${limbGLSL}
 ${eclipseAtmosphere}
 float crater(vec2 uv,vec2 light);
 
@@ -413,18 +429,10 @@ void main() {
 #endif
 
 #ifdef ECLIPSE_ORBIT
-  rgb = eclipseHorizon(rgb,v,facing,ds);
+  rgb = eclipseHorizon(rgb,v,facing,ds,source);
 #else
   float twilight = exp(-6.7*ds)*sunVisibility;
-  float halo = exp(-airDist * (h<0.?46.:112.));
-  float line = exp(-airDist * (h<0.?185.:590.));
-  // At the tangent point the normal is (disc*v - planet)/radius.
-  // A night-side limb only picks up a faint trace of scattered light.
-  float incidence = dot(sun,disc*v-planet)/max(.0001,radius);
-  bool airless = region==3 || region==16 || region==20;
-  float optical = airless ? 0. : .08+.815*smoothstep(-.43,.58,incidence);
-  rgb += optical*(air*(halo + .21*exp(-airDist*24.)) + line*vec3(.72,.865,1.));
-  if (!airless) rgb += twilight*halo*vec3(.87,.473,.188);
+  rgb += limbLight(v,facing);
   rgb += twilight*vec3(.172,.112,.04);
   float haze = .42*exp(-10.*ds) + .47*exp(-27.*ds) + .94*exp(-73.*ds);
   float streak = .28*exp(-9.*ds - 450.*abs(v.y-sun.y));

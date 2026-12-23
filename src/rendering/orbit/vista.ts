@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { eclipseEnabled } from '../eclipse'
+import { scattering, stellarBearing } from './depth'
 import { cityLights } from './cityLights'
 import { SCENE_COLOUR_GLSL, sceneDefines } from '../sceneColour'
 import type { EnvironmentBuild, PlanetStyle } from '../environment'
@@ -19,6 +20,11 @@ function starfield(uniforms: Record<string, T.IUniform>, count: number, hdr: boo
   const info = new Float32Array(count * 2)
   const tilt = new T.Quaternion().setFromUnitVectors(unit(0, 1, 0), unit(0.17, 0.976, -0.125))
   const tmp = new T.Vector3()
+  const cluster = uniforms.cluster.value as T.Vector3
+  const east = new T.Vector3(0,1,0).cross(cluster).normalize()
+  const north = new T.Vector3().crossVectors(cluster,east)
+  const knot = sequence(21974)
+  const clustered = cluster.lengthSq() > 0
   for (let k = 0; k < count; ++k) {
     const theta = random() * 2 * Math.PI,
       diffuse = outside || k < count * .648
@@ -30,6 +36,15 @@ function starfield(uniforms: Record<string, T.IUniform>, count: number, hdr: boo
       .toArray(pos, k * 3)
     info[k * 2] = Math.pow(random(), 6) * (diffuse ? 1 : 0.32)
     info[k * 2 + 1] = random()
+    // A small fraction of the dim belt population belongs to the blue
+    // association. Preserve the original bright stars and point budget.
+    if (clustered && !diffuse && k%16===0 && info[k*2]<.14) {
+      const spread = .045+.32*knot()
+      const x = (knot()+knot()+knot()-1.5)*spread
+      const y = (knot()+knot()+knot()-1.5)*spread*.56
+      tmp.copy(cluster).addScaledVector(east,x).addScaledVector(north,y-.28*x).normalize().toArray(pos,k*3)
+      info[k*2+1] *= .67
+    }
   }
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.BufferAttribute(pos, 3))
@@ -43,6 +58,7 @@ function starfield(uniforms: Record<string, T.IUniform>, count: number, hdr: boo
       uniform int region;
       uniform mat3 toSky;
       uniform float radius, moonRadius, companionRadius, screen;
+      uniform vec2 shell;
       varying vec3 tint;
       varying float light;
       void main() {
@@ -65,7 +81,7 @@ function starfield(uniforms: Record<string, T.IUniform>, count: number, hdr: boo
         tint = mix(tint,vec3(1.,.64,.34),smoothstep(.77,1.,m));
         float glare = region==8 || region==9 ? 1. : smoothstep(.025,.22,distance(position,sun));
         float edge = sqrt(max(0.,1.-radius*radius))-dot(position,planet);
-        glare *= smoothstep(0.,.026*radius+.00001,edge);
+        glare *= smoothstep(0.,.026*radius*shell.x+.00001,edge);
         tint *= (.162+light*1.04)*glare;
         gl_PointSize = (3.5+light*3.1+pow(max(0.,light),27.)*15.) * pow(max(0.,screen),.79);
 #else
@@ -190,6 +206,7 @@ export function orbitalVista(profile: Orbit, hdr: boolean, quality: OrbitQuality
     terrestrial: { value: earthFrame(!!portrait) },
     lunar: { value: region === 16 ? lunarFrame(moonCentre,centre) : lunarFrame(centre,moonCentre) },
     noiseMap: { value: makeField() }, screen: { value: 1 }, spin: { value: 0 },
+    shell: { value: scattering(region) }, cluster: { value: stellarBearing(region) },
     sun: { value: sun }, sunVisibility: { value: 1 }, planet: { value: planetDirection }, radius: { value: 0 },
     moon: { value: moonDirection }, companion: { value: companionCentre.clone().normalize() }, companionRadius: { value: .033 },
     moonRadius: { value: drawMoon ? .062 : 0 }, region: { value: region }, toSky: { value: toSky },

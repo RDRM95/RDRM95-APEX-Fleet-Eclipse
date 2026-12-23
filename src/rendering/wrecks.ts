@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DriftField } from './driftField';
 import { buildRuptureFace, traceTears, type RuptureFace } from './ruptureFace';
 import { Rng } from '@/core/rng';
 import { keeps, sectionShape, type Cut, type DestructionPlan, type HullBox, type V3 } from './destruction';
@@ -55,6 +56,7 @@ interface Body {
   length: number;
   reaper: boolean;
   rng: Rng;
+  driftSeed?: string;
 }
 
 /** Sections and pieces drawn at once. Past this the oldest begin to crumble early. */
@@ -79,6 +81,20 @@ function extinguish(hull: THREE.Object3D): void {
 export class Wrecks {
   readonly group = new THREE.Group();
   private bodies: Body[] = [];
+  private field?: DriftField;
+
+  /** Opt in for the battlefield. Preview renderers only need the detailed breakup. */
+  enableDrift(): void {
+    if (this.field) return;
+    this.field = new DriftField();
+    this.group.add(this.field.mesh);
+  }
+
+  /** Losses without a full model (including fighters and instanced hulls). */
+  drift(at: THREE.Vector3, velocity: THREE.Vector3, length: number, reaper: boolean, seed: string): void {
+    this.field?.release(at, velocity, length, reaper, seed);
+  }
+
   private readonly q = new THREE.Quaternion();
   private readonly axis = new THREE.Vector3();
   private readonly a = new THREE.Vector3();
@@ -147,7 +163,7 @@ export class Wrecks {
         age: 0, life: section.life, crumble: section.crumble, cookoff: section.cookoff, burning: section.burning, nextFire: rng.range(0.2, 0.7),
         heat: plan.edgeHeat, cooling: plan.cooling, inner: Math.max(plan.inner, u.uInner.value),
         burn: plan.burn ? { radius: plan.burn.radius * length, rate: plan.burn.radius * length / Math.max(0.1, plan.burn.seconds) } : undefined,
-        cuts: section.cuts, centre, reach: shape.reach, box, length, reaper, rng: rng.fork('s' + i),
+        cuts: section.cuts, centre, reach: shape.reach, box, length, reaper, rng: rng.fork('s' + i), driftSeed: seed + ':section:' + i,
       };
       if (plan.burn && u.uBurn.value.w <= 0) u.uBurn.value.set(plan.burn.centre[0] * length, plan.burn.centre[1] * length, plan.burn.centre[2] * length, 0.001);
       this.add(body);
@@ -175,7 +191,7 @@ export class Wrecks {
     damage.uniforms.uDead.value = 1;
     const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
     this.add({ root, frame: root, damage, velocity, spin, age: 0, life, crumble: 4, burning: 0, nextFire: 0, heat: 0, cooling: 4, inner: 0,
-      cuts: [], centre: new THREE.Vector3(), reach: half.length(), length: size, reaper, rng: new Rng('piece:' + seed),
+      cuts: [], centre: new THREE.Vector3(), reach: half.length(), length: size, reaper, rng: new Rng('piece:' + seed), driftSeed: seed + ':piece',
       box: { min: [-half.x, -half.y, -half.z], max: [half.x, half.y, half.z] } });
     this.stats.pieces++;
   }
@@ -210,6 +226,7 @@ export class Wrecks {
   }
 
   update(dt: number): void {
+    this.field?.update(dt);
     if (!this.bodies.length) return;
     const keep: Body[] = [], busy = this.fx.busy();
     const sparse = busy > 0.7 ? 0 : busy > 0.4 ? 0.4 : 1;
@@ -262,6 +279,12 @@ export class Wrecks {
         u.uCrumble.value = gone * gone * (3 - 2 * gone);
         const loose = 5 * sparse * dt * (1 - gone);
         if (rng.next() < loose) this.scatter(body, 1, 0.06);
+        // Ease into the long coast while the section is still breaking into
+        // plates. Keep its momentum without advancing the breakup's RNG.
+        if (body.driftSeed && this.field && gone >= .24) {
+          this.field.release(root.position, body.velocity, Math.min(body.length, 1.5*body.reach), body.reaper, body.driftSeed, u.uCutHeat.value);
+          body.driftSeed = undefined;
+        }
         if (gone >= 1) {
           retire(body);
           this.stats.crumbled++;
@@ -285,6 +308,7 @@ export class Wrecks {
   }
 
   clear(): void {
+    this.field?.clear();
     for (const body of this.bodies) retire(body);
     this.bodies = [];
   }

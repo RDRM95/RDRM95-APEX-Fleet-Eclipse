@@ -57,7 +57,9 @@ vec3 eclipseSurface(vec3 n, vec3 v, vec3 soil, vec3 ocean, float land, vec2 uv,
   ground *= insolation * (1. - .68*shadow);
   ground += air*(.026 + .148*grazing);
   ground += vec3(.007,.017,.043)*(1.-day)*(1.-land);
-  vec3 cityTint = region==1 ? vec3(1.,.29,.08) : vec3(1.,.65,.26);
+  bool burning = region==1 || region==14;
+  vec3 cityTint = burning ? vec3(1.,.29,.08) :
+    (region==2 || region==13 ? vec3(.415,.87,1.) : vec3(1.,.65,.26));
   float city;
   if(region==0 && mapped) {
     vec2 cityUV = chartUV(terrestrial*n,spin);
@@ -71,11 +73,16 @@ vec3 eclipseSurface(vec3 n, vec3 v, vec3 soil, vec3 ocean, float land, vec2 uv,
     city = smoothstep(.45,.81,.5*(ridge.r+detail.r)+.20*detail.g) * coast
            * (.07+smoothstep(.53,.945,texture2D(noiseMap,uv*3.48).a));
   }
-  if (region==1) {
+  // Match the surface populations of the standard path. Keep the bright
+  // Illium coast distinct from the sparse outposts on the colder worlds.
+  if (region==13) city = min(1.,city*1.87+.12*ridge.b);
+  if (region==4 || region==10 || region==15) city *= .18;
+  if (burning) {
     float fires = smoothstep(.52,.73,ridge.b*.52+detail.r*.48);
     ground += vec3(1.,.135,.028)*fires*fires*land*(1.-day*.89);
   }
-  ground += cityTint * city * land * (1.-day);
+  float lights = city*land*(1.-smoothstep(-.152,.013,incidence));
+  ground += cityTint*lights;
 
   // Back-to-front integration. Denser lower layers lie in the shadow of the
   // cloud itself, with a hotter forward-scattering edge on the upper deck.
@@ -95,41 +102,22 @@ vec3 eclipseSurface(vec3 n, vec3 v, vec3 soil, vec3 ocean, float land, vec2 uv,
     optical += density;
   }
   // The last light reaches the stratosphere beyond the surface terminator.
-  ground += vec3(.82,.28,.074)*dusk*(.083+.074*optical);
+  // Lower decks conceal street detail but catch diffuse light beneath.
+  ground += cityTint*lights*(.17*min(1.,optical));
+  ground += vec3(.97,.335,.084)*dusk*(.089+.078*optical);
+  ground += air*(1.-day)*smoothstep(-.27,-.033,incidence)*(.047+.087*grazing);
   vec3 scatter = vec3(.054,.085,.13) + air*.53;
   return mix(ground, scatter*(.38+day), .05+.58*grazing);
 }
 
-// Ray height above the limb in planet radii. Daylight, sunset and nightside
-// airglow all use the same world-space sun vector as the fleet's key light.
-vec3 eclipseHorizon(vec3 rgb, vec3 v, float facing, float ds) {
-  float span = max(.00001,length(cross(v,planet)));
-  float altitude = span / max(.001,radius) - 1.;
-  vec3 tangent = (v*facing - planet)/span;
-  float incident = dot(tangent,sun);
-  float irradiance = smoothstep(-.17,.33,incident);
-  float twilight = exp(-8.4*abs(incident+.016));
-  float thickness = region==3 ? .09 : 1.;
-  if (radius>.0 && facing>.0) {
-    float nearRim = exp(-abs(altitude)*(altitude<0.?46.:121.));
-    float highAir = exp(-abs(altitude)*(altitude<0.?14.:39.));
-    float border = exp(-abs(altitude)*(altitude<0.?217.:424.));
-    vec3 body = air * (.69*nearRim+.19*highAir) + vec3(.56,.81,1.)*border;
-    body *= .34+.66*irradiance;
-    body += vec3(.93,.33,.09) * twilight * (.22*nearRim+.31*border);
-    rgb += body*thickness;
-  }
-  // Block solar glare behind the globe and lunar discs as the camera moves.
-  float solarRadius = max(.0001,.010*radius);
-  float visibility = smoothstep(-solarRadius,solarRadius,sqrt(max(0.,1.-radius*radius))-dot(sun,planet));
-  visibility *= smoothstep(-.001,.001,sqrt(max(0.,1.-moonRadius*moonRadius))-dot(sun,moon));
-  if (region==1) visibility *= smoothstep(-.001,.001,sqrt(max(0.,1.-companionRadius*companionRadius))-dot(sun,companion));
+// The shared solar visibility already accounts for both moons and the
+// companion. Evaluate it once per camera, not three times per fragment.
+vec3 eclipseHorizon(vec3 rgb, vec3 v, float facing, float ds, float disc) {
+  rgb += limbLight(v,facing);
+  float visibility = sunVisibility;
   float glare = .17*exp(-6.7*ds)+.42*exp(-10.*ds)+.47*exp(-27.*ds)+.94*exp(-73.*ds);
   float streak = .23*exp(-9.*ds - 450.*abs(v.y-sun.y));
   rgb += vec3(1.,.673,.337) * (glare+streak) * visibility;
-  float disc = facing>0. && altitude<0. ? 0. : 1.;
-  if(dot(v,moon)>sqrt(max(0.,1.-moonRadius*moonRadius))) disc=0.;
-  if(region==1 && dot(v,companion)>sqrt(max(0.,1.-companionRadius*companionRadius))) disc=0.;
   rgb += vec3(1.,.884,.632)*(1.-smoothstep(.008,.011,ds))*disc;
   rgb = min(vec3(.63),rgb) + .37*(1.-exp(-2.55*max(rgb-.63,vec3(0.))));
   return rgb + vec3(.58,.82,.955) * exp(-ds*110.) * visibility;

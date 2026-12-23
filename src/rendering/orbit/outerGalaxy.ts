@@ -51,8 +51,14 @@ vec3 ogNucleus(vec3 direction) {
   light += gas * (.21+.79*filaments)*ridge*reach;
   light += vec3(1.,.78,.52)*(.62*glow + .235*ridge*glow);
   light += vec3(.35,.52,.98)*filaments*exp(-5.1*abs(y-.26))*reach*.5;
+  // Deeply embedded red filaments behind the nearer obscuring lane.
+  // Hot knots on our side of the dust carry a colder line of reflected light.
+  float cloudEdge = dust*(1.-dust)*4.;
+  float lace = smoothstep(.39,.78,.48*k.g+.31*h.b+.21*n.g);
+  light += vec3(.61,.095,.044)*ridge*reach*lace*(.27+.65*glow);
   light *= trans;
-  light += vec3(.92,.214,.062)*4.*dust*(1.-dust)*veil*reach*.18;
+  light += vec3(.167,.28,.54)*cloudEdge*lace*veil*reach*.44;
+  light += vec3(.92,.214,.062)*cloudEdge*veil*reach*.18;
   float d = distance(direction,normalize(vec3(1350.,-350.,610.)));
   light += vec3(1.,.62,.26)*exp(-d*10.)*(.22+.65*trans);
   light += vec3(1.,.849,.624)*exp(-d*61.)*1.86;
@@ -133,7 +139,12 @@ vec3 outerGalaxy(vec3 direction) {
   vec3 discLight = edge*(tint*old + icy*young);
   discLight += vec3(.94,.114,.26)*edge*nursery*taper*(.092+mass*.78);
   discLight += vec3(.69,.824,1.)*stars*edge*(old*.52+young*.93);
+  // Separate the blue arm from its red star-forming edge. Foreground
+  // dust obscures the old population, leaving just a thin illuminated seam.
+  float seam = extinction*(1.-extinction)*4.*lane*edge;
+  discLight += vec3(1.,.174,.127)*seam*formation*(.093+.54*young);
   discLight *= exp(-extinction*(.72+1.35*lane)*taper);
+  discLight += vec3(.205,.35,.68)*seam*stars*(.147+young);
   discLight += vec3(.69,.846,1.)*clusters*edge*(.071+old*.25+young*1.36);
 
   vec2 major = ogRotation(-.22)*disk;
@@ -142,7 +153,9 @@ vec3 outerGalaxy(vec3 direction) {
   vec3 bulge = warm * (.56*exp(-bar*.96) + .435*exp(-core*.67));
   bulge += vec3(1.,.91,.712) * .84*exp(-core*2.8);
   float fringe = exp(-34.*abs(plane.y+.031+disturbance*.3));
-  bulge *= exp(-fringe*extinction*1.88);
+  // Several thin, broken clouds against the bright near face of the bulge.
+  float gaps = smoothstep(.21,.83,.56*fil.g+.44*grain.r);
+  bulge *= exp(-fringe*extinction*(1.17+1.94*gaps));
   return bg + (discLight + bulge) * (1.-smoothstep(1.25,1.86,r));
 }
 `;

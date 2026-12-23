@@ -423,6 +423,7 @@ export class BattleView {
     this.fillLight = new THREE.DirectionalLight(0xb4ccff, FILL_LIGHT);
     this.scene.add(this.fillLight, this.fillLight.target);
     this.scene.add(this.breaches.mesh, this.molten.mesh, this.effects.group, this.instances.group, this.emitterLights.group);
+    this.effects.wrecks.enableDrift();
     const farGeom = new THREE.BufferGeometry();
     farGeom.setAttribute('position', new THREE.BufferAttribute(this.farPositions, 3).setUsage(THREE.DynamicDrawUsage));
     farGeom.setAttribute('color', new THREE.BufferAttribute(this.farColours, 3).setUsage(THREE.DynamicDrawUsage));
@@ -1491,6 +1492,7 @@ export class BattleView {
     }
     if (!sections) {
       this.effects.explosion(pos, length, reaper, [], vel);
+      this.effects.wrecks.drift(pos, vel, length, reaper, ship.id);
       this.scene.remove(group);
       if (v.damage) { disposeHullDamage(v.damage); v.damage = v.seamMats = v.emberMats = v.lightMats = v.driveMats = undefined; }
     }
@@ -1740,7 +1742,10 @@ export class BattleView {
             const ship = this.sim.getShip(e.shipId);
             if (ship) {
               const at = new THREE.Vector3(ship.pos.x, ship.pos.y, ship.pos.z).multiplyScalar(KM);
-              this.effects.explosion(at, getShipTemplate(ship.classId).lengthUnits, ship.faction === 'reaper');
+              const length = getShipTemplate(ship.classId).lengthUnits;
+              this.effects.explosion(at, length, ship.faction === 'reaper');
+              this.effects.wrecks.drift(at, new THREE.Vector3(ship.vel.x, ship.vel.y, ship.vel.z).multiplyScalar(KM * .5),
+                length, ship.faction === 'reaper', ship.id);
               // No hero mesh, so no staged death is shown: the breakup is now.
               if (isStagedDeath(ship.role)) this.onBreakup?.(ship.role, at);
             }
