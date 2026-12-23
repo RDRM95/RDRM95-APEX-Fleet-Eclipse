@@ -1,0 +1,74 @@
+APEX FLEET   /   ECLIPSE
+1.1.0   •   Build 02   •   Live   •   506068f1d2f9
+
+PLAY
+Extract the full ZIP into a new folder. Keep your Atlas installation.
+Double-click PLAY_ECLIPSE.cmd using Node.js 24. Leave the launcher open.
+It checks the public eclipse-live branch on each launch. Only the game
+HTML is downloaded on a new release and verified before use. The game
+runs on this computer at http://127.0.0.1:5196/ in the default browser.
+Press F11 for full screen. Close the launcher after playing.
+
+If GitHub is unavailable, the last verified player will run offline.
+Open the HTML file directly to play the bundled build without checking.
+To keep localhost saves, use these options in a terminal in this folder.
+
+  .\PLAY_ECLIPSE.cmd --offline   Latest local copy, no network
+  .\PLAY_ECLIPSE.cmd --previous  Previous verified copy for this run
+  .\PLAY_ECLIPSE.cmd --bundled   Included version for this run
+
+SAVES
+Use the same browser, profile and launch method each time. A direct
+file and a local server have separate browser storage. File storage
+can vary by browser. For reliable saves use the local server.
+Back up your game in Settings > Export save data before changing folders,
+browsers or launch methods. To bring a copy over from Atlas, export
+there first, then use Settings > Import save data here. Imported settings
+can change your quality preset. Eclipse never reads Atlas storage.
+
+FIRST SORTIE
+Choose Fleet builder and the Klendagon vs Sovereign AU preset.
+Set seed 52 for the signature duel. Or launch Battle of Earth.
+Use Shipyard > Expand to inspect articulated poses and armour.
+Press ? in battle to search the full shortcut guide.
+
+Space      Pause / resume          1    Tactical
+2          Cinematic director      3    Follow
+4          Free flight             8    Main gun camera
+9          Bridge / next fighter   O    Toggle tactical contacts
+C          Take or release helm    N    Follow next friendly fighter
+T          Theatre                 H    Cycle HUD
+F8         Download the 3D frame as a PNG without the interface
+           (unavailable during a timed benchmark)
+
+READ THE SIGHT
+Follow a warship with 3, then press 9 once to enter its bridge.
+Open brackets mark the current target. The rails show charge. TRACK means
+in arc and range. AWAY records a launch. Watch for a separate contact
+mark when a shot lands. A tracked ship can still evade. Use 8 and Z
+to inspect the main gun alone and toggle its optical zoom.
+
+RTX 5090
+Fresh installs use Eclipse Ultra at native pixel density with a simulation
+worker. Set Windows to 3840 x 2160, full screen, 100% Ultra render scale.
+Check the actual drawing-buffer size in Settings > Benchmark.
+Try 125% or 150% for stills. 150% at 4K renders 5760 x 3240. Supersampling
+uses more GPU memory and time. Use High for the lighter renderer.
+Bloom Auto enables the HDR and contact shading pass. Reduced flash is
+available in Settings. The 3D cockpit appears in captures, HTML labels do not.
+
+For comparable results, warm up the scene and run Fleet action (2,208)
+three times. Export each JSON trace. Repeat for Armada (4,096).
+For the largest test use Settings > Benchmark > Four fleets (12,351 ships).
+Compare simulation pace separately from frame rate. Keep LOD and render
+scale identical between builds.
+GPU timings depend on browser timer support. A missing reading is unknown.
+No frame generation or upscaling is applied by Eclipse.
+
+ROLLBACK
+Keep each version in its own folder. Restore a matching save export if
+needed. To uninstall, close the game and launcher and delete this folder.
+Browser data remains until cleared. Keep backups before clearing site data.
+
+Unofficial, non-commercial fan project. Original APEX procedural models.
+See licenses/ for the map credits and bundled library and font licences.
