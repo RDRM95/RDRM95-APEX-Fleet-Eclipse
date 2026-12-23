@@ -2,16 +2,16 @@
   "scene": "Four fleets (12,351 ships)",
   "deployment": "Prime APEX · Deep Space 3D · 24 km · seed 42 · 9,245 vs 3,106",
   "ships": 12351,
-  "seconds": 62.7308,
+  "seconds": 61.1309,
   "simulation": {
-    "ticks": 195,
-    "seconds": 9.750000000000004,
-    "pace": 0.1554260427094825
+    "ticks": 219,
+    "seconds": 10.95000000000002,
+    "pace": 0.17912381463384347
   },
   "build": {
     "version": "1.1.0",
-    "source": "5a04b3ac0ae0",
-    "capturedUTC": "2026-12-23T15:58:02.456Z"
+    "source": "506068f1d2f9",
+    "capturedUTC": "2026-12-23T16:19:03.955Z"
   },
   "scenario": {
     "benchmark": "four-fleets",
@@ -40,31 +40,31 @@
   "height": 630,
   "pixelRatio": 1,
   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
-  "triangles": 1418816,
-  "frames": 5,
+  "triangles": 1422862,
+  "frames": 6,
   "fps": {
     "average": 0.1,
     "onePercentLow": 0.1,
     "pointOnePercentLow": 0.1
   },
   "frameMs": {
-    "median": 12816.1,
-    "p95": 14132.7,
-    "p99": 14132.7,
-    "worst": 14132.7
+    "median": 11799.5,
+    "p95": 12316.2,
+    "p99": 12316.2,
+    "worst": 12316.2
   },
   "workMs": {
-    "sim": 128.64,
-    "update": 303.58,
-    "render": 104.44,
-    "overlay": 28.62,
-    "hud": 11.54,
-    "total": 576.82
+    "sim": 166.32,
+    "update": 162.22,
+    "render": 93.35,
+    "overlay": 22.43,
+    "hud": 20.75,
+    "total": 465.07
   },
   "longFrames": 0,
   "drawCalls": {
-    "mean": 22,
-    "most": 28
+    "mean": 24,
+    "most": 35
   },
   "software": true
 }

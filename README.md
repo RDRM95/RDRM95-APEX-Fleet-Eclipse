@@ -10,9 +10,9 @@
 
 Without Node, open **player → APEX Fleet - Eclipse.html** in Chrome or Edge. Use the same browser and launch method each time to keep your saves available.
 
-Check **Eclipse / Build 02** under the logo. This branch includes the tested offline player from `5a04b3ac0ae0`. The existing Eclipse 01 and Atlas launchers remain separate. Export your save in Settings before changing folders or launch methods.
+Check **Eclipse / Build 02** under the logo. This branch includes the tested offline player from `506068f1d2f9`. The existing Eclipse 01 and Atlas launchers remain separate. Export your save in Settings before changing folders or launch methods.
 
-![SSV Kilimanjaro in orbit](docs/cinematic/cockpit.jpg)
+![SSV Kilimanjaro tracking a Reaper](docs/cinematic/track.jpg)
 
 ## Changes in Build 02
 
@@ -20,6 +20,7 @@ Check **Eclipse / Build 02** under the logo. This branch includes the tested off
 - Try **Settings → Benchmark → Four fleets (12,351 ships)** with the Atlas P9 simulation, formation planner and large-fleet optimisations. Both workers are bundled for offline play.
 - Follow a warship and press **9** for its bridge. The new command decks have curved armour, recessed doors, luminous trim, suspended instruments and a clear view over the plot.
 - Compare a field interception, a direct hit and a core rupture. New impact lighting, molten filaments, fine mass-round trails, layered hull wounds and sealed wreck faces share the same battle events.
+- Press **O** to toggle tactical contacts. Follow a ship with **3**, then use **9** for the cockpit or **8** for the gun camera. A tracked target can evade. The brackets pulse on a confirmed contact.
 - Eclipse keeps its own orbital lighting, shadows, supersampling, GPU timings, image capture and save storage.
 
 ## Lineage and isolation

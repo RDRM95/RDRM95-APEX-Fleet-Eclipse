@@ -14,6 +14,26 @@ The offline player rendered this view over Earth with the external interface hid
 | --- | --- |
 | ![Earlier rear wall](aft-earlier.png) | ![New pressure door](aft.png) |
 
+## Read the sight
+
+![The command glass tracking a Reaper capital from the SSV Kilimanjaro](track.jpg)
+
+Press **O** for contacts. The example shows **MASS 2.6 S**. That is the recharge time. The two short rails fill as the weapon charges. The target stays visible through the centre. One bearing at the edge points towards an off-screen contact ahead of the follow camera.
+
+| Indication | Meaning |
+| --- | --- |
+| TRACK | The target is in range and inside the arc. The battery can still miss or take another target. |
+| ALIGN · OUT OF RANGE | The designation is outside the arc or range of the displayed mount. |
+| HOLD · VENTING · EMPTY | Fire is held, the ship is shedding heat or the magazine is spent. |
+| AWAY · FIRING | A launch was reported on this track or a stream is active. |
+| FIELD HIT · HULL HIT · GLANCE | The simulation reported a contact. The same marks stay dark on an unconfirmed pass. |
+
+Use **8** to check the main battery by itself. **Z** toggles optical zoom. A delayed projectile impact has its own timestamp. A torpedo strike cannot trigger a main-gun confirmation. An impact event does not include an individual shell ID, so the readout reports the battery family and target. It leaves unobserved outcomes open.
+
+![Guided casing under way from several angles and at fleet distance](torpedoes.jpg)
+
+The torpedo casing carries a rotating disruption field and twin exhaust filaments. In the isolated renderer check a close shot remained at two draws and 756 triangles. Eight distant trails shared one draw and 160 triangles.
+
 ## Watch a barrier fail
 
 The following plates use controlled game scenes, fixed cameras and test lighting so the surrounding battle does not mask the effects. The flight study places separate projectiles together for comparison.
@@ -51,8 +71,8 @@ The camera stays fixed for each pair. A rupture pushes a distorted sheet of ligh
 
 ![Eclipse 02 main menu](menu2.jpg)
 
-The [source checks](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/actions/runs/51374572876) for the bundled player at `5a04b3ac0ae0` include 2,097 unit tests, a 148-file Atlas parity check and offline Chrome launches using both the simulation worker and main thread. Each launch also exercised the formation planning worker.
+The [source checks](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/actions/runs/51379242658) for the bundled player at `506068f1d2f9` include 2,115 unit tests, a 148-file Atlas parity check and offline Chrome launches using both the simulation worker and main thread. Each launch also exercised the formation planning worker.
 
-In **Settings → Benchmark**, run **Four fleets (12,351 ships)**. The local test used Prime APEX, Deep Space 3D, 24 km, seed 42 and the normal worker. It started with 9,245 against 3,106. At tick 80 there were 12,671 vessels including launched craft.
+In **Settings → Benchmark**, run **Four fleets (12,351 ships)**. The local test used Prime APEX, Deep Space 3D, 24 km, seed 42 and the normal worker. It started with 9,245 against 3,106. A snapshot at tick 90 showed 12,671 vessels including launched craft.
 
-[Raw benchmark JSON](report.json) records software WebGL on a shared CPU at 1120 × 630, Ultra, shadows and LOD enabled. It delivered five frames in 62.73 seconds, rounded to 0.1 FPS, and 195 simulation ticks covering 9.75 seconds at 0.155×. The run verifies that the full benchmark finishes. Frame percentiles on five frames are unreliable. GPU performance and sustained late combat need a hardware run. To compare against Eclipse 01, first use the same Armada preset, scale and LOD setting on both versions.
+[Raw benchmark JSON](report.json) records software WebGL on a shared CPU at 1120 × 630, Ultra, shadows and LOD enabled. It delivered 6 frames in 61.13 seconds, rounded to 0.1 FPS, and 219 simulation ticks covering 10.95 seconds at 0.179×. The run verifies that the full benchmark finishes. Frame percentiles on so few frames are unreliable. GPU performance and sustained late combat need a hardware run. To compare against Eclipse 01, first use the same Armada preset, scale and LOD setting on both versions.
