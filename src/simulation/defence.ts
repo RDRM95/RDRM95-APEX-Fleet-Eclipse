@@ -19,7 +19,7 @@ const CLEARANCE = 1.1;
  * Only uncommitted ships from this wave can be placed. Never move a deployed
  * platform to follow an advancing task force.
  */
-export function formDefenceLine(ships: readonly ShipState[], fleets: ReadonlyMap<string, FleetState>, first: number): void {
+export function formDefenceLine(ships: readonly ShipState[], fleets: ReadonlyMap<string, FleetState>, first: number, orbital = false): void {
   const live = (s: ShipState) => s.alive && !s.escaped;
   const fixed = ships.filter(s => live(s) && isFixedDefence(s.classId));
   if (!fixed.length) return;
@@ -59,7 +59,16 @@ export function formDefenceLine(ships: readonly ShipState[], fleets: ReadonlyMap
     const gap = radius + DEFENCE_GAP_KM;
     const front = Math.max(own, Math.max(incomingEdge, supportEdge) + gap);
     const line = Math.min(limit - radius, Number.isFinite(established) ? established : front);
-    const offset = Math.min(0, (posts.length ? line - gap : limit) - incomingEdge);
+    // Bow the new screen towards the attacker without crossing the midpoint.
+    // Reserve room behind the arc when a short deployment already fills the gap.
+    const newPosts = orbital ? incoming.filter(s => isFixedDefence(s.classId)) : [];
+    const pitch = Math.max(1.55, radius * 2.7);
+    const thickness = newPosts.length < 2 ? 0 :
+      Math.min(6, pitch * Math.min(2.8, Math.sqrt(newPosts.length) * .42));
+    const outer = Math.min(limit - radius, line + thickness);
+    const rear = Math.max(Math.min(line, supportEdge + gap), outer - thickness);
+    const grid = newPosts.length > 1 ? orbitalSlots(newPosts, axis, pitch, rear, outer) : undefined;
+    const offset = Math.min(0, (posts.length ? rear - gap : limit) - incomingEdge);
     const translated = new Set<FleetState>();
     for (const s of incoming) {
       const fleet = fleets.get(s.fleetId)!;
@@ -68,7 +77,7 @@ export function formDefenceLine(ships: readonly ShipState[], fleets: ReadonlyMap
         translated.add(fleet);
       }
       if (isFixedDefence(s.classId)) {
-        s.pos = addScaled(s.pos, axis, line - depth(s.pos));
+        s.pos = grid?.get(s) ?? addScaled(s.pos, axis, line - depth(s.pos));
         s.openingSlot = undefined;
       } else if (offset) {
         s.pos = addScaled(s.pos, axis, offset);
@@ -77,6 +86,39 @@ export function formDefenceLine(ships: readonly ShipState[], fleets: ReadonlyMap
     }
   }
   if (moved.size) clearLine(ships.filter(live), fleets, moved);
+}
+
+/**
+ * Concentric, inclined defence arcs in the local orbital frame. Spread the
+ * largest hulls between decks first, then fill the intervals with smaller
+ * installations. The modest camber is a tactical formation, not a scaled
+ * model of a planet. No extra cosmetic contacts, post-launch motion or RNG.
+ */
+function orbitalSlots(posts: ShipState[], axis: Vec3, pitch: number, rear: number, front: number) {
+  const slots = new Map<ShipState,Vec3>();
+  const across = v3(axis.z, 0, -axis.x);
+  let x = 0, y = 0;
+  for (const s of posts) { x += dot(across, s.pos); y += s.pos.y; }
+  x /= posts.length; y /= posts.length;
+  posts.sort((a,b)=>b.radiusKm-a.radiusKm);
+  const decks = Math.min(posts.length, Math.max(1, Math.round(Math.sqrt(posts.length / 3.6))));
+  const cols = Math.ceil(posts.length / decks);
+  const half = Math.max(.5, (cols - 1) * .5);
+  const roll = axis.z >= 0 ? .18 : -.18;
+  const c = Math.cos(roll), sn = Math.sin(roll);
+  for (let i = 0; i < posts.length; i++) {
+    const row = i % decks, col = Math.floor(i / decks);
+    const n = Math.ceil((posts.length - row) / decks);
+    const band = (row % 2 === 0 ? -1 : 1) * Math.ceil(row / 2) + (decks % 2 ? 0 : -.5);
+    const slot = (col % 2 === 0 ? -1 : 1) * Math.ceil(col / 2) + (n % 2 ? 0 : -.5);
+    const u = slot / half;
+    const lateral = (slot + (row % 2 ? .22 : -.22)) * pitch;
+    const altitude = pitch * (band * 1.34 - .19 * half * u * u + .08 * Math.sin(col * 2.4 + row));
+    const depth = rear + (front - rear) * (.68 * (1 - u * u) + .32 * (1 - (row % 3) / 2));
+    const p = addScaled(v3(0, y + lateral*sn + altitude*c, 0), across, x + lateral*c - altitude*sn);
+    slots.set(posts[i], addScaled(p, axis, depth));
+  }
+  return slots;
 }
 
 /** Projecting several fleets onto one plane can put their installations in

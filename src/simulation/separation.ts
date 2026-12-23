@@ -431,16 +431,20 @@ export class SeparationField {
     // Use the largest eligible hull to bound the scan. Round outward at
     // cell boundaries, but retain the exact reach and clearance tests below.
     const widest = (selfRadius + this.sideRadius[selfSide]) * 1.08;
-    const radius = Math.ceil(Math.min(reach, LANE_WIDTH * widest + 1e-6) / this.cellSize);
-    const cx = this.cellX[self], cy = this.cellY[self], cz = this.cellZ[self] - this.zBase;
-    const { zStride, neighbour, columnY, zStarts, order, side } = this;
-    const zLo = Math.max(0, cz - radius), zHi = Math.min(zStride - 1, cz + radius + 1);
-    const first = this.slabStart[Math.max(0, cx - radius - this.minX)];
-    const limit = this.slabStart[Math.min(this.spanX, cx + radius + 1 - this.minX)];
+    // Centre the search on the actual ship, not its entire grid cell.
+    // The outward margin covers boundary rounding. Position and reach
+    // only restrict candidate cells, never the order or force calculation.
+    const width = Math.min(reach, LANE_WIDTH * widest) + 1e-6;
+    const { cellSize, zStride, neighbour, columnY, zStarts, order, side } = this;
+    const zLo = Math.max(0, Math.floor((sz - width) / cellSize) - this.zBase);
+    const zHi = Math.min(zStride - 1, Math.floor((sz + width) / cellSize) - this.zBase + 1);
+    const first = this.slabStart[Math.max(0, Math.floor((sx - width) / cellSize) - this.minX)];
+    const limit = this.slabStart[Math.min(this.spanX, Math.floor((sx + width) / cellSize) + 1 - this.minX)];
+    const yLo = Math.floor((sy - width) / cellSize), yHi = Math.floor((sy + width) / cellSize);
     const reachSq = reach * reach;
     let laneX = 0, laneY = 0, laneZ = 0;
     for (let k = first; k < limit; k++) {
-      if (Math.abs(columnY[k] - cy) > radius) continue;
+      if (columnY[k] < yLo || columnY[k] > yHi) continue;
       const base = k * zStride, end = zStarts[base + zHi];
       for (let j = zStarts[base + zLo]; j < end; j++) {
         const row = j * 8, size = neighbour[row + 3];

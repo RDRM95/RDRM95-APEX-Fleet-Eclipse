@@ -120,6 +120,15 @@ const atlas = new Map([
 // Eclipse changes only the browser namespace in this tracked file.
 // Keep the upstream manifest and Atlas revision table intact.
 const eclipse = new Map([['src/core/storage.ts', 'cebe4ca44430a3ad4fc2541f1290bc4467d4176a845ae3f93ccfd5893ecb8825']])
+// Retain every older source pin and check it against the Atlas manifest.
+// Only an explicitly listed Eclipse replacement may supersede a pin.
+const overrides = new Map([
+  ['src/scenarios/index.ts', '514ca6dfddaa45ce29db828804dc346612507b21a9edc4a95fd6ede8b2ec6e30'],
+  ['src/simulation/battle.ts', '23db5483f4bcdbb4a9ed38b5b5db3d9f09a0c42a28b4d96465854e757a83fe58'],
+  ['src/simulation/separation.ts', 'c439a8053cdb2cd3183705b1273f07b567fd0666060b570180f25ca62bf76175'],
+])
+const origins = JSON.parse(read('./eclipse-atlas.json')).files
+let replacements = 0
 let checkedRevisions = 0
 let failures = 0
 for (const entry of entries) {
@@ -127,7 +136,12 @@ for (const entry of entries) {
   try {
     const revision = revised.get(path) ?? convergence.get(path) ?? atlas.get(path) ?? eclipse.get(path)
     if (revision) checkedRevisions++
-    if (hash(read('../' + path)) === (revision ?? expected)) continue
+    const replacement = overrides.get(path)
+    if (replacement) {
+      if (origins[path] !== revision) throw Error('Original pin mismatch at ' + path)
+      replacements++
+    }
+    if (hash(read('../' + path)) === (replacement ?? revision ?? expected)) continue
     console.error('Changed', path)
   } catch (error) {
     console.error(error.code || 'Unreadable', path)
@@ -135,10 +149,11 @@ for (const entry of entries) {
   failures++
 }
 
+if (replacements !== overrides.size) throw Error('Unknown Eclipse replacement')
 if (checkedRevisions !== revised.size + convergence.size + atlas.size + eclipse.size) throw Error('A revision is missing from the original manifest.')
 if (failures) {
   console.error(`${failures} of ${entries.length} tracked files failed verification.`)
   process.exitCode = 1
 } else {
-  console.log(`Verified ${entries.length - checkedRevisions} files identical to edd9068 with ${revised.size} pinned simulation revisions, ${convergence.size} Convergence revisions, ${atlas.size} Atlas revisions and one Eclipse storage namespace.`)
+  console.log(`Verified ${entries.length - checkedRevisions} files identical to edd9068 with ${revised.size} pinned simulation revisions, ${convergence.size} Convergence revisions, ${atlas.size} Atlas revisions and one Eclipse storage namespace, with ${replacements} reviewed replacements.`)
 }

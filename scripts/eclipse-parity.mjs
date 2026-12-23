@@ -11,11 +11,20 @@ const inventory=Object.fromEntries(paths.flatMap(folder=>readdirSync(folder, { r
 const names=Object.keys(inventory);
 const manifest=JSON.parse(readFileSync('scripts/eclipse-atlas.json','utf8'));
 assert.equal(manifest.source,from);
-// Keep the Atlas source manifest intact. The Eclipse-only spatial lookup
-// has separate order/tie tests and a byte-level replay against live Build 02.
+// Keep the Atlas source manifest intact. The additional lookups and optional
+// orbital setup have dedicated tests plus a replay against live Build 02.
 const reviewed = {
+  'src/scenarios/index.ts': '514ca6dfddaa45ce29db828804dc346612507b21a9edc4a95fd6ede8b2ec6e30',
+  'src/simulation/battle.ts': '23db5483f4bcdbb4a9ed38b5b5db3d9f09a0c42a28b4d96465854e757a83fe58',
+  'src/simulation/defence.ts': '0e013c5324f8edb4caa9e51e4e076de48fab3904d7f31f3213f800bcc8beb455',
+  'src/simulation/separation.ts': 'c439a8053cdb2cd3183705b1273f07b567fd0666060b570180f25ca62bf76175',
+
   'src/simulation/missileField.ts': 'a4b301248ebd1105e8daf7f7f1cd2e7024a154356e2d53193c9b9ac833200e1e',
 };
 assert.equal(manifest.files['src/simulation/missileField.ts'],'01202a8248322bdf0ae52710ccebfa7609fd201278c8ad239e4430fce4f62c8f');
+assert.equal(manifest.files['src/scenarios/index.ts'],'a810b6da82159f80e0ddecc89fb44c12fc640666da5531830031cdc700260141');
+assert.equal(manifest.files['src/simulation/battle.ts'],'c33159dc4f2ef5cf285e37617f79dcabd8fd1fe13e93d78a08aaa17b37ff9af6');
+assert.equal(manifest.files['src/simulation/defence.ts'],'786a27402fb8a748ff1fe85ae08f58591180af54627bf42c9beab1ad37028bf5');
+assert.equal(manifest.files['src/simulation/separation.ts'],'1db0f014b0a48315f65152bba41794fd23900d7200c57ebed7fbfed60cdba2c5');
 assert.deepStrictEqual(inventory,{...manifest.files,...reviewed});
 console.log('Verified '+names.length+' files against Atlas '+from+' and '+Object.keys(reviewed).length+' Eclipse revision(s).');

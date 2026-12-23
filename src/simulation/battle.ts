@@ -181,7 +181,7 @@ export class BattleSimulation implements AiContext {
       if ((f.arrivalTime ?? 0) <= 0) this.deployFleet(f);
       else this.pendingFleets.push(f);
     }
-    formDefenceLine(this.ships, this.fleets, 0);
+    formDefenceLine(this.ships, this.fleets, 0, this.config.worldState?.defence_grid === 'orbital');
     if (config.scenarioId === 'custom') this.guarding = guardLine(this.ships, this.fleets, true, canonHarvest(this));
     this.pendingFleets.sort((a, b) => (a.arrivalTime ?? 0) - (b.arrivalTime ?? 0));
     if (config.scenarioId === SECOND_EARTH) {
@@ -202,7 +202,7 @@ export class BattleSimulation implements AiContext {
     assertLoreCompatible({ ...this.config, fleets: [next] });
     const first = this.ships.length;
     this.deployFleet(next, carried, arrival);
-    formDefenceLine(this.ships, this.fleets, first);
+    formDefenceLine(this.ships, this.fleets, first, this.config.worldState?.defence_grid === 'orbital');
     this.invalidateRoster();
   }
 
@@ -892,7 +892,7 @@ export class BattleSimulation implements AiContext {
     }
 
     const wave = this.ships.length > firstArrival;
-    if (wave) formDefenceLine(this.ships, this.fleets, firstArrival);
+    if (wave) formDefenceLine(this.ships, this.fleets, firstArrival, this.config.worldState?.defence_grid === 'orbital');
     if (this.guarding || (wave && this.config.scenarioId === 'custom')) this.guarding = guardLine(this.ships, this.fleets, wave, canonHarvest(this));
     this.approach?.step(this, dt, event => this.emit(event));
 

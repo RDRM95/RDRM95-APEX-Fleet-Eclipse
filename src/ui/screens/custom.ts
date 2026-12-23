@@ -1,3 +1,4 @@
+import { orbitalDefence } from './orbitalDefence';
 import { freshSeed } from '@/core/rng';
 import { FTL_COMMAND_KM, FTL_MIN_EXIT_KM, FTL_MIN_OPENING_KM, FTL_SPOOL_SECONDS } from '@/simulation/constants';
 import { fleetNumbers } from './fleetNumbers';
@@ -574,6 +575,9 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
               el('button', { class: 'btn small view-location', 'data-action': 'view-location',
                 onclick: () => openAtlas(app, place, id => { setLocation(id); render(); }, true) },
                 'Inspect in orbital atlas'),
+              el('button', { class:'btn small view-location', 'data-action':'preset-orbital-grid',
+                title:'Replace both fleets and waves with an Alliance defence of Earth. Keeps your seed.',
+                onclick:()=>loadDeployment(orbitalDefence(input.seed)) }, 'Load Earth defence grid'),
               place === 'collector_base' || place === 'dark_space' ? el('button', {
                 class: 'btn small', 'data-action': 'location-roster', onclick: () => loadEncounter(place),
                 title: 'Replace both fleets and reinforcements with a custom encounter for this location',
@@ -592,6 +596,13 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
               el('option', { value: 'three_dimensional', selected: input.theatreLayout === 'three_dimensional' }, 'OPEN 3D — MULTI-LEVEL FLEETS'),
               el('option', { value: 'legacy_plane', selected: input.theatreLayout !== 'three_dimensional' }, 'ORIGINAL — REPLAY COMPATIBLE'),
             ])]),
+            el('label', { class:'field' }, ['Fixed defences', el('select', {
+              'data-action':'defence-layout', onchange:(e:Event)=>{
+                input.orbitalGrid=(e.target as HTMLSelectElement).value==='orbital';
+              } }, [
+              el('option',{ value:'line', selected:!input.orbitalGrid },'Front line'),
+              el('option',{ value:'orbital', selected:!!input.orbitalGrid },'Orbital grid · staggered arcs'),
+            ]), el('small',{class:'dim'},'Places stations and platforms ahead of each fleet. Curved arcs change opening distances.')]),
             approachControls(input),
             seedControls(),
             el('label', { class: 'field' }, ['Time limit (s)', el('input', { type: 'number', value: input.maxDuration ?? 420, min: 60, onchange: (e: Event) => (input.maxDuration = Math.max(60, Number((e.target as HTMLInputElement).value) || 420)) })]),

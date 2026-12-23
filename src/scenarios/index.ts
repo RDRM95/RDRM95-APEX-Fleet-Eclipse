@@ -687,6 +687,8 @@ export interface CustomBattleInput {
   seed: number;
   /** Spatial staging selected by the user. Existing old presets stay unchanged. */
   theatreLayout?: 'three_dimensional' | 'legacy_plane';
+  /** Opt-in only. Original deployments and saved scenarios retain their positions. */
+  orbitalGrid?: boolean;
   rulesId: string;
   /** Explicit UI roster selection; old setups default to Mass Effect. */
   rosterMode?: 'mass_effect' | 'multiverse';
@@ -785,7 +787,8 @@ export function buildCustomBattle(input: CustomBattleInput, rules?: RuleSet): Ba
     maxDuration: input.maxDuration ?? 420,
     perspectiveSide: 'A',
     objective: 'Destroy the enemy force.',
-    worldState: { theatre_layout: input.theatreLayout ?? 'legacy_plane' },
+    worldState: { theatre_layout: input.theatreLayout ?? 'legacy_plane',
+      ...(input.orbitalGrid ? { defence_grid: 'orbital' } : {}) },
     fleets: fleets.filter(f => f.ships.length > 0),
   };
   assertLoreCompatible(config);
