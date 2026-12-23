@@ -57,29 +57,29 @@ describe('visual weight of weapon fire', () => {
     for (const calibre of [BELT_CALIBRE, 65, 70, 199, MAIN_CALIBRE, 40000]) for (let serial = 0; serial < 8; serial++) expect(tracerShown(calibre, serial)).toBe(true);
   });
 
-  it('in the Battle of Earth the main guns take half of the tracer picture instead of a tenth of it, and fighter cannon a twentieth', () => {
-    const sim = new BattleSimulation(buildScenario('battle_of_earth', 'prime_apex', 1));
-    let mainBefore = 0, allBefore = 0, mainNow = 0, allNow = 0, fighterNow = 0, fighterUnthinned = 0, next = 30;
-    while (!sim.finished && sim.time < 120) {
-      sim.step();
-      if (sim.time < next) continue;
-      // A look every second. It was every ten: a main round is in the air for under a second, dreadnoughts fire
-      // in volleys, and at this seed all seven looks of a 90 s battle once fell between volleys and saw none.
-      next += 1;
-      for (const p of sim.projectiles) {
-        const calibre = p.weapon.damage, speed = Math.hypot(p.vel.x, p.vel.y, p.vel.z);
-        const was = area(calibre, speed, before(calibre)), drawn = area(calibre, speed, tracerSize(calibre));
-        const now = tracerShown(calibre, p.id) ? drawn : 0;
-        allBefore += was; allNow += now;
-        if (calibre >= MAIN_CALIBRE) { mainBefore += was; mainNow += now; }
-        if (p.weapon.id === 'fighter_gun') { fighterNow += now; fighterUnthinned += drawn; }
+  it('keeps the Battle of Earth legible across five deployments', async () => {
+    // A single deployment is no longer representative. Main rounds alone
+    // account for 24–37% of the old budget across these seeds, even before
+    // resizing. Integrate every tick to remove aliasing from volley cadence.
+    let mainBefore = 0, allBefore = 0, mainNow = 0, allNow = 0, fighterNow = 0, fighterUnthinned = 0;
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const sim = new BattleSimulation(buildScenario('battle_of_earth', 'prime_apex', seed));
+      while (!sim.finished && sim.time < 120) {
+        sim.step();
+        if (sim.time < 30) continue;
+        for (const p of sim.projectiles) {
+          const calibre = p.weapon.damage, speed = Math.hypot(p.vel.x, p.vel.y, p.vel.z);
+          const was = area(calibre, speed, before(calibre)), drawn = area(calibre, speed, tracerSize(calibre));
+          const now = tracerShown(calibre, p.id) ? drawn : 0;
+          allBefore += was; allNow += now;
+          if (calibre >= MAIN_CALIBRE) { mainBefore += was; mainNow += now; }
+          if (p.weapon.id === 'fighter_gun') { fighterNow += now; fighterUnthinned += drawn; }
+        }
       }
+      await new Promise(resolve => setTimeout(resolve, 0));
     }
-    // Measured with a look every second: main guns were 12 % of the area tracers cover and are 70 %; fighter
-    // cannon are 5 %, and would be 16 % if every round were drawn; all tracers together cover 17 % of what they
-    // did. (On the build before this one, looked at the same way: 7 % and 51 %, 4 % and 16 %, 14 %.) The main
-    // guns' share moves with how many main rounds are in the air at the looks: at ten-second looks it read 53 %,
-    // 63 % and 75 % at this seed as battles changed.
+    // Guard the secondary battery budget independently of the mix of fire.
+    expect(allNow - mainNow).toBeLessThan(.12 * (allBefore - mainBefore));
     expect(mainBefore / allBefore).toBeLessThan(0.35);
     // No absolute floor on the main guns' share: it follows the count of main rounds in the air and not the
     // drawing rules. What the rules control is held: main rounds unchanged, their share at least doubled, light
@@ -93,10 +93,9 @@ describe('visual weight of weapon fire', () => {
     expect(mainNow).toBeLessThan(mainBefore * 1.3);
     expect(tracerSize(WEAPONS.alliance_dn_main.damage)).toEqual(before(WEAPONS.alliance_dn_main.damage));
     expect(fighterNow / allNow).toBeLessThan(0.08);
-    // Drawn round for round they would take about three times as much of the picture (how much that is moves with
-    // how many fighters are firing at the looks: 15 % and 17 % at this seed as battles changed).
+    // The belt must still cut fighter coverage by at least a factor of 2.5.
     expect(fighterUnthinned / (allNow - fighterNow + fighterUnthinned)).toBeGreaterThan(2.5 * fighterNow / allNow);
-  });
+  }, 180_000);
 
   it('point-defence lasers are faint and a distant fighter is a faint mote', () => {
     expect(pointDefenceBrightness(false)).toBeLessThan(0.35);

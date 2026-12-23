@@ -1,13 +1,14 @@
-import { MetalStream } from './stream';
+import { isSignatureSound, SIGNATURE_SOUNDS, SignatureSynth, type SignatureSound } from './signatures';
+import { MetalStream, type StreamPosition } from './stream';
 import { ConvergenceScore } from './convergence';
-import { activityAfter, Ambience, distanceCutoff, Exterior } from './field';
+import { activityAfter, Ambience, distanceCutoff, Exterior, exteriorGain, MIN_EVENT_LEVEL } from './field';
 
 /**
  * Procedural Web Audio sound design. No recorded assets: every sound is
  * synthesised (noise bursts, filtered oscillators, modulated drones). Audio
  * starts only after a user gesture, per browser policy.
  */
-export type SoundId =
+export type SoundId = SignatureSound
   | 'oculus_pulse'
   | 'gunner_spinal'
   | 'gunner_beam'
@@ -73,11 +74,15 @@ export interface AudioSettings {
 const OUTSIDE: ReadonlySet<SoundId> = new Set<SoundId>(['oculus_pulse', 'ma_small', 'ma_large', 'hades_internal', 'nuclear_internal', 'nuclear_external', 'thanix', 'reaper_beam',
   'field_rupture', 'hades_entry', 'hull_rupture',
   'impact_barrier', 'impact_hull', 'explosion_small', 'explosion_large', 'reaper_death', 'reaper_death_small', 'gardian', 'torpedo', 'rail_fire', 'barrier_down', 'fighter_launch', 'fighter_pass',
-  'klendagon_charge', 'klendagon_release', 'klendagon_contact']);
+  'klendagon_charge', 'klendagon_release', 'klendagon_contact', ...SIGNATURE_SOUNDS]);
 
 // Preserve a few slots for contact cues even during a large simultaneous salvo.
 // Longer voices need time to decay before another can start.
 const MIN_INTERVAL: Partial<Record<SoundId, number>> = {
+  mac_charge: .28, mac_fire: .35, mac_fire_heavy: .6, mac_impact: .18,
+  projector_charge: .4, projector_fire: .55, pulse_laser: .15, plasma_cannon: .09, plasma_impact: .16,
+  archer_launch: .15, javelin_launch: .12, overload_launch: .12, overload_impact: .18,
+  plasma_torpedo_launch: .22, shield_hit: .15, shield_down: .3,
   klendagon_charge: 0.18, klendagon_release: 0.65, klendagon_contact: 0.58,
   field_rupture: 0.24, hades_entry: 0.145, hull_rupture: 0.205,
   impact_hull: 0.088, impact_barrier: 0.092, barrier_down: 0.31,
@@ -88,6 +93,7 @@ const MIN_INTERVAL: Partial<Record<SoundId, number>> = {
 const FOREGROUND: ReadonlySet<SoundId> = new Set<SoundId>([
   'klendagon_charge', 'klendagon_release', 'klendagon_contact',
   'field_rupture', 'hades_entry', 'hull_rupture',
+  'mac_fire_heavy', 'projector_fire', 'shield_down',
   'impact_hull', 'impact_barrier', 'barrier_down', 'explosion_large', 'reaper_death', 'reaper_death_small', 'fighter_pass',
 ]);
 
@@ -100,6 +106,10 @@ export function spaceOf(id: SoundId): number {
   if (id.startsWith('ui') || id === 'alert' || id === 'target_lock' || id === 'battery_ready' || id === 'gunner_glance' || id === 'gunner_warning' || id === 'console_blip') return 0;
   if (id === 'field_rupture' || id === 'hull_rupture') return 0.41;
   if (id === 'hades_entry') return 0.24;
+  if (id === 'mac_fire' || id === 'mac_fire_heavy') return 0.5;
+  if (id === 'pulse_laser' || id === 'overload_launch') return 0.06;
+  if (id === 'plasma_impact' || id === 'shield_down') return 0.42;
+  if (id === 'mac_impact' || id === 'projector_charge' || id === 'mac_charge' || id === 'shield_hit' || id === 'overload_impact' || id === 'plasma_torpedo_launch') return 0.32;
   if (id.startsWith('deck_')) return 0.09;
   if (id.startsWith('klendagon_')) return id === 'klendagon_charge' ? 0.26 : 0.5;
   if (id.startsWith('nuclear_') || id === 'explosion_large' || id === 'reaper_death' || id === 'rail_fire') return 0.5;
@@ -154,7 +164,9 @@ export class AudioEngine {
   private sfxBus?: GainNode;
   private musicBus?: GainNode;
   private noiseBuffer?: AudioBuffer;
+  private signatures?: SignatureSynth;
   private ambience?: Ambience;
+  private ambienceRequested = false;
   private convergenceActive = false;
   private convergence?: ConvergenceScore;
   private transit?: ConvergenceScore;
@@ -183,10 +195,36 @@ export class AudioEngine {
     return !!this.ctx;
   }
 
+  /** A separate output from the same final mix. Disconnect only this tap
+   * on stop so a film never reroutes speakers or requests input devices. */
+  captureMix(): { stream: MediaStream; release: () => void } | undefined {
+    this.init();
+    const master = this.master;
+    if (!master || !this.ctx?.createMediaStreamDestination) return;
+    const output = this.ctx.createMediaStreamDestination();
+    master.connect(output);
+    return {
+      stream: output.stream,
+      release() {
+        master.disconnect(output);
+        for (const track of output.stream.getTracks()) track.stop();
+      },
+    };
+  }
+
+  /** Focus and visibility events can race autoplay restrictions. Leave a
+   * rejected context available for the next actual input gesture. */
+  resumeIfInterrupted(): void {
+    const ctx = this.ctx;
+    if (!ctx || (ctx.state !== 'suspended' && String(ctx.state) !== 'interrupted')) return;
+    try { void ctx.resume().catch(() => {}); }
+    catch { /* Some engines throw synchronously if a device was removed. */ }
+  }
+
   /** Must be called from a user gesture. */
   init(): void {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      this.resumeIfInterrupted();
       return;
     }
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -250,27 +288,29 @@ export class AudioEngine {
     this.space.connect(wet).connect(this.sfxBus);
     this.applySettings();
     // A direct scenario launch can precede the first gesture that enables audio.
-    if (this.convergenceActive) this.startAmbience('convergence');
+    if (this.ambienceRequested) this.startAmbience(this.convergenceActive ? 'convergence' : undefined);
   }
 
   /** A sound's own way to the listener: placed left or right, and a share of it sent into the space. */
-  private voice(id: SoundId, pan: number, distance: number, endPan?: number): AudioNode {
+  private voice(id: SoundId, pan: number, distance: number, endPan?: number, moving?: StreamPosition, aboard = false): AudioNode {
     const ctx = this.ctx!;
-    const field = OUTSIDE.has(id) ? this.exterior : undefined;
+    const field = !aboard && OUTSIDE.has(id) ? this.exterior : undefined;
     // A distant salvo loses brightness before it loses body. Substitute this
     // filter for the input gain, keeping the same per-event node count.
     let out: AudioNode;
-    if (field && distance > 2) {
+    if (field && (distance > 2 || moving)) {
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
       filter.frequency.value = Math.min(ctx.sampleRate * 0.45, distanceCutoff(distance));
       filter.Q.value = -2;
+      if (moving) moving.cutoff = filter.frequency;
       out = filter;
     } else out = ctx.createGain();
     let last: AudioNode = out;
-    if ((pan || endPan) && typeof ctx.createStereoPanner === 'function') {
+    if ((pan || endPan || moving) && typeof ctx.createStereoPanner === 'function') {
       const panner = ctx.createStereoPanner();
       panner.pan.value = Math.max(-1, Math.min(1, pan));
+      if (moving) moving.stereo = panner.pan;
       if (endPan !== undefined) {
         // The drive crosses the listener just as the pitched component bends down.
         panner.pan.setTargetAtTime(Math.max(-1, Math.min(1, endPan)), ctx.currentTime + 0.125, 0.105);
@@ -368,13 +408,13 @@ export class AudioEngine {
    * with distance (not physically accurate — space is silent — but a
    * cinematic convention). `pan` places it, −1 left to 1 right (see panOf).
    */
-  play(id: SoundId, distance = 0, intensity = 1, pan = 0, endPan?: number): void {
+  play(id: SoundId, distance = 0, intensity = 1, pan = 0, endPan?: number, hold?: number, aboard = false): void {
     if (!this.ctx || !this.sfxBus || this.settings.muted || this.settings.master <= 0 || this.settings.sfx <= 0) return;
-    const outside = OUTSIDE.has(id);
+    const outside = !aboard && OUTSIDE.has(id);
     if (this.settings.vacuum && outside) return;
-    let att = intensity / (1 + Math.max(0, distance) / 25);
+    let att = outside ? intensity * exteriorGain(distance) : intensity / (1 + Math.max(0, distance) / 25);
     // Inaudible events must not take a slot from the next nearby ship.
-    if (!Number.isFinite(att) || att < 0.02) return;
+    if (!Number.isFinite(att) || att < (outside ? MIN_EVENT_LEVEL : .02)) return;
     const now = this.ctx.currentTime;
     if (now - this.budgetTime > 0.1) {
       this.budgetTime = now;
@@ -401,7 +441,13 @@ export class AudioEngine {
     this.played.set(id, count);
     // Each playing is tuned a little off the last (the interface is not: its tones are its own).
     const j = id.startsWith('ui') || id === 'alert' ? 1 : detuneOf(count);
-    const bus = this.voice(id, pan, distance, endPan);
+    const bus = this.voice(id, pan, distance, endPan, undefined, aboard);
+    if (isSignatureSound(id)) {
+      if (!this.noiseBuffer) return;
+      this.signatures ??= new SignatureSynth(this.ctx, this.noiseBuffer, this.tone.bind(this), this.noise.bind(this), detuneOf);
+      this.signatures.play(id, att, bus, j, count, hold);
+      return;
+    }
     switch (id) {
       case 'ui_open':
         // Soft command-terminal wake: low contact tone and delayed data chirp.
@@ -746,35 +792,38 @@ export class AudioEngine {
     if (!ctx || !this.noiseBuffer || muted || master <= 0 || sfx <= 0 || (vacuum && !aboard)) return;
     const id = aboard ? 'gunner_beam' : 'reaper_beam';
     const small = kind === 'destroyer';
-    const level = aboard ? .57 : (small ? .64 : 1) / (1 + Math.max(0, distance) / 25);
-    if (!Number.isFinite(level) || level < .035) return;
+    const power = small ? .64 : 1;
+    const level = aboard ? .57 : power * exteriorGain(distance);
+    if (level < MIN_EVENT_LEVEL) return;
+    const moving: StreamPosition | undefined = aboard ? undefined : { power, level, distance, pan };
     const count = (this.played.get(id) ?? 0) + 1;
     this.played.set(id, count);
     const pitch = (small ? 1.46 : kind === 'ascendant' ? .84 : 1) * detuneOf(count, .039);
-    const bus = this.voice(id, aboard ? 0 : pan, aboard ? 0 : distance);
+    const bus = this.voice(id, aboard ? 0 : pan, aboard ? 0 : distance, undefined, moving);
     // Very short interrupted discharges can restart between two accelerated
     // frames. Keep the wash, but never stack a screenful of opening horns.
     if (attack && ctx.currentTime - this.lastStream[kind] >= .26) {
       this.lastStream[kind] = ctx.currentTime;
       this.activity = activityAfter(this.activity, 0, .23 * level);
-      // The pressure front arrives before an inharmonic, descending horn.
-      // Both decay early. There is no pitched carrier for the sustained part.
-      this.sweep(bus, 152 * pitch, 35 * pitch, .017, .42, .49 * level, 'triangle');
-      this.sweep(bus, 74 * pitch, 26 * pitch, .032, .69, .36 * level);
-      this.noise(.28, 'lowpass', 690 * pitch, 1, .72 * level, bus);
+      // The initial knock is over in tens of milliseconds. Its lower
+      // modes ring across the first pressure crest. Aboard, keep only
+      // vibrations conducted by the structure and lose the airier crack.
+      this.sweep(bus, 103 * pitch, 42 * pitch, .007, .24, .63 * level, 'triangle');
+      this.sweep(bus, 64 * pitch, 37 * pitch, .027, .45, .46 * level);
+      this.noise(.24, 'lowpass', 910 * pitch, 2, 1.12 * level, bus);
+      this.sweep(bus, 133 * pitch, 106 * pitch, .045, .32, .17 * level, 'triangle', .011);
       if (!aboard) {
-        this.noise(.082, 'highpass', 2750, 1, .245 * level, bus);
-        this.noise(.26, 'bandpass', 1330 * pitch, 1.6, .35 * level, bus, .027);
+        this.noise(.061, 'highpass', 1950, 1, .315 * level, bus);
+        this.noise(.48, 'bandpass', 528 * pitch, 1.25, .72 * level, bus, .018);
       }
-      this.sweep(bus, 58 * pitch, 35 * pitch, .081, .81, .24 * level, aboard ? 'triangle' : 'sawtooth', .037);
-      this.sweep(bus, 116.8 * pitch, 81 * pitch, .105, .66, .109 * level, 'triangle', .042);
-      this.sweep(bus, 173 * pitch, 96 * pitch, .133, .48, .092 * level, 'triangle', .054);
     }
-    return new MetalStream(ctx, this.noiseBuffer, bus, pitch, level, aboard, count * 6417, () => {
-      // A short metallic recoil from the original side, never a second shot.
-      this.noise(.12, 'bandpass', (aboard ? 438 : 1130) * pitch, 1.2, .17 * level, bus);
-      this.tone('triangle', 108 * pitch, 43, .195, .125 * level, bus);
-    });
+    return new MetalStream(ctx, this.noiseBuffer, bus, pitch, level, aboard, count * 6417, pressure => {
+      // An interruption under pressure rings harder than a spent burst.
+      const ring = (moving?.level ?? level) * (.52 + .63 * pressure);
+      this.noise(.23, 'bandpass', (aboard ? 314 : 728) * pitch, 1.1, .31 * ring, bus);
+      this.sweep(bus, 114 * pitch, 109 * pitch, .018, .55, .093 * ring, 'triangle');
+      if (!aboard) this.sweep(bus, 286 * pitch, 272 * pitch, .031, .46, .038 * ring, 'sine', .008);
+    }, moving);
   }
 
   /** Score one fleet event, independent of its ship count and the salvo sound budget. */
@@ -792,6 +841,7 @@ export class AudioEngine {
   }
 
   stopConvergence(): void {
+    if (!this.ctx) this.ambienceRequested = false;
     this.transit?.dispose();
     this.transit = undefined;
     this.convergenceActive = false;
@@ -801,6 +851,7 @@ export class AudioEngine {
 
   /** Low atmospheric drone + engine ambience; idempotent. */
   startAmbience(scenarioId?: string): void {
+    this.ambienceRequested = true;
     if (scenarioId === 'convergence') {
       this.convergenceActive = true;
       if (!this.convergence && this.ctx && this.musicBus && this.exterior && this.noiseBuffer) {

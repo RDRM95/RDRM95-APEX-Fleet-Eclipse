@@ -139,19 +139,28 @@ describe('in a battle', () => {
     expect(sim.result!.winner).toBe('A');
   });
 
-  it.each([1, 2, 3])('Annihilation ends in destruction of the squadron for seed %i', (seed) => {
-    // Revised movement changed contact times. Seed 3 now takes more
-    // than 400 seconds. Require actual elimination on the longer clock.
-    const sim = fight('reaper_hardcore', seed, seed === 3 ? 600 : 400);
+  it.each([1, 2, 3, 4, 5, 6, 7, 8])('Annihilation ends in destruction of the squadron for seed %i', (seed) => {
+    // Allow the longer clock for the fight that reaches a points verdict.
+    const sim = fight('reaper_hardcore', seed, seed === 6 ? 600 : 400);
     expect(sim.run()).toMatchObject({ winner: 'B', reason: 'Side A fleet destroyed' });
     expect(sim.ships.filter(s => s.side === 'A' && s.alive && s.role !== 'fighter')).toHaveLength(0);
   });
 
-  it('keeps the original 400 second seed 3 run separate from the destruction verdict', () => {
-    const sim = fight('reaper_hardcore', 3);
+  it('resolves seed 3 by destruction on both the 400 and 600 second clocks', () => {
+    const short = fight('reaper_hardcore', 3, 400), long = fight('reaper_hardcore', 3, 600);
+    for (const sim of [short, long]) {
+      expect(sim.run()).toMatchObject({ winner: 'B', reason: 'Side A fleet destroyed' });
+      expect(sim.ships.filter(s => s.alive && !s.escaped && s.role !== 'fighter').map(s => s.classId))
+        .toEqual(Array(3).fill('reaper_destroyer'));
+    }
+    expect(short.tick).toBe(long.tick);
+  });
+
+  it('keeps the 400 second attrition verdict separate from eventual elimination in seed 6', () => {
+    const sim = fight('reaper_hardcore', 6);
     expect(sim.run()).toMatchObject({ winner: 'A', reason: 'Time limit: attrition judgement' });
     const survivors = sim.ships.filter(s => s.alive && !s.escaped && s.role !== 'fighter');
-    expect(survivors.filter(s => s.side === 'A').map(s => s.classId)).toEqual(['alliance_valkyrie']);
+    expect(survivors.filter(s => s.side === 'A').map(s => s.classId).sort()).toEqual(['alliance_cruiser', 'alliance_valkyrie']);
     expect(survivors.filter(s => s.side === 'B').map(s => s.classId)).toEqual(['reaper_destroyer', 'reaper_destroyer']);
   });
 });

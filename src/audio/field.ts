@@ -1,3 +1,15 @@
+/** The existing near mix through 50 km, then a progressively softer
+ * rolloff for wide tactical and free views. No permanent gain floor. */
+export function exteriorGain(km: number): number {
+  if (!Number.isFinite(km)) return 0;
+  const far = km - 50;
+  const range = far <= 0 ? Math.max(0, km) : 50 + 2 * far / (1 + Math.sqrt(1 + far / 160));
+  return 25 / (25 + range);
+}
+
+/** Reject only after applying the same listener gain as the mixer. */
+export const MIN_EVENT_LEVEL = .006;
+
 /**
  * The exterior feed has its own dry and reflected paths. A single scene change
  * can shade every current voice, including a long burst that started outside.

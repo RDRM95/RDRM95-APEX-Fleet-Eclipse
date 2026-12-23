@@ -89,7 +89,7 @@ export interface ReaperPose {
   steering?: number;
 }
 
-export function animateReaperRig(rig: ReaperRig, ship: ShipState, time: number, dt: number, engaged = false): void {
+export function animateReaperRig(rig: ReaperRig, ship: ShipState, time: number, dt: number, engaged = false, gather = 0): void {
   const speed = Math.hypot(ship.vel.x, ship.vel.y, ship.vel.z);
   const primary = primaryGunneryMount(ship);
   const beam = primary?.def.kind === 'reaper_beam' || primary?.def.kind === 'thanix';
@@ -107,7 +107,7 @@ export function animateReaperRig(rig: ReaperRig, ship: ShipState, time: number, 
   applyReaperPose(rig, {
     small, fire, steering: rig.steering, flare: rig.flare,
     drive: Math.min(1.15, .62 + underway * .42),
-    charging: beam && !!ship.targetId && primary!.cooldown < .9,
+    charging: beam && !!ship.targetId && (gather > .18 || primary!.cooldown < .9),
     engaged,
   }, time, dt);
 }

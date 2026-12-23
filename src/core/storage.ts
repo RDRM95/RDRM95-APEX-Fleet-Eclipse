@@ -16,6 +16,8 @@ export interface Preferences {
   subtitles: boolean;
   lastTimelineId: string;
   lastScenarioId: string;
+  apexRecord?: Record<string, string>;
+  apexScale?: number;
   showOverlay: boolean;
   /** Keep tactical annotations visible when the interface is minimal/hidden. */
   overlayIndependent: boolean;

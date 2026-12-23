@@ -160,7 +160,7 @@ export const CODEX: CodexEntry[] = [
       'In 2183, Sovereign clamped onto the Citadel Tower while Saren tried to open the way for the fleet. The Alliance destroyed it over the Presidium.',
     ],
     estimate: [
-      'Look for the swept flukes under the collar and the inward curve of the six limbs. Only one Sovereign can appear in a battle, including reinforcements. The ordinary Sovereign-class capital ships share its two-kilometre length and combat profile.',
+      'Look for the swept flukes under the collar and the inward curve of the six limbs. Fleet builder can deploy multiple Sovereigns, including reinforcements. The ordinary Sovereign-class capital ships share its two-kilometre length and combat profile.',
     ],
   },
   {
@@ -172,7 +172,7 @@ export const CODEX: CodexEntry[] = [
     ],
     estimate: [
       'APEX alternate history · Destroy. The Illusive Man becomes obsessed with a civilisation that killed a Reaper in one shot and still lost its war. He commits Cerberus to tracing the shot back to its origin.',
-      'The recovery team finds one surviving field core. Two purpose-built Cerberus hulls carry it between them, held clear of the crew decks by gold braces. The full assembly measures 4,800 metres. This prototype is the only one in the fleet.',
+      'The recovery team finds one surviving field core. Two purpose-built Cerberus hulls carry it between them, held clear of the crew decks by gold braces. The full assembly measures 4,800 metres. Fleet builder can field multiple copies of the prototype.',
     ],
   },
   {

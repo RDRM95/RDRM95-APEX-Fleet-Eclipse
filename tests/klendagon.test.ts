@@ -38,10 +38,13 @@ describe('Project Klendagon', () => {
     expect(WEAPONS[rift].provenance.provenance).toBe('AU_MODIFIED');
   });
 
-  it('keeps the named prototype unique and rejects hand-edited strict lore saves', () => {
+  it('fields all requested prototypes and rejects hand-edited strict lore saves', () => {
     const config = encounter('sovereign', 30);
     const sim = new BattleSimulation(config);
-    expect(sim.ships.filter(s => s.classId === project).map(s => s.name)).toEqual(['Project Klendagon']);
+    const ships = sim.ships.filter(s => s.classId === project);
+    expect(ships).toHaveLength(30);
+    expect(ships[0].name).toBe('Project Klendagon');
+    expect(ships[29].name).toBe('Project Klendagon · 30');
     expect(() => new BattleSimulation({ ...config, rules: getPreset('strict_lore') })).toThrow(/Project Klendagon/);
   });
 

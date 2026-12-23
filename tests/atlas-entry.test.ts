@@ -30,12 +30,17 @@ it('places the Sovereign HADES entry, scar and delayed vent on one plate when th
   const damage = createHullDamage(built.lengthUnits, true);
   const visual: ShipVisual = { ship, built, damage, glows: [], removed: false, tinted: true, lod: 'full' };
   const camera = new THREE.PerspectiveCamera(), breaches = new BreachEffects();
+  const tracks: THREE.Vector3[] = [];
   const impacts: THREE.Vector3[] = [], detonations: THREE.Vector3[] = [];
   // Run the actual event handlers and all their mesh raycasts. Only the renderer
   // and light/spark sinks are absent in this headless view.
   const view: EntryView = Object.assign(Object.create(BattleView.prototype), {
     sim, visuals: new Map([[ship.id,visual]]), breaches, rig: { camera },
     effects: {
+      terminalTracer: (event: Extract<BattleEvent,{ type: 'projectile_impact' }>, at: THREE.Vector3) => {
+        expect(event.trailOrigin).toBeDefined();
+        tracks.push(at.clone());
+      },
       impact: (p: THREE.Vector3) => impacts.push(p.clone()),
       internalDetonation: (p: THREE.Vector3) => detonations.push(p.clone()),
       barriers: { hit: () => undefined },
@@ -63,8 +68,10 @@ it('places the Sovereign HADES entry, scar and delayed vent on one plate when th
   view.eventQueue = sim.events.slice(index,index+2);
   view.processEvents();
   expect(impacts).toHaveLength(1);
+  expect(tracks).toHaveLength(1);
   expect(detonations).toHaveLength(1);
   const at = impacts[0];
+  expect(tracks[0].distanceTo(at)).toBeLessThan(1e-5);
   expect(at.distanceTo(initial)).toBeGreaterThan(.1);
   // Independently verify a real triangle lies at the chosen contact.
   const inward = g.position.clone().sub(at).normalize();

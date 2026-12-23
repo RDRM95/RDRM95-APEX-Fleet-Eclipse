@@ -6,12 +6,20 @@ export interface LabelCandidate {
   width: number;
   height: number;
   priority: number;
+  /** Optional reticle to keep clear. Unanchored labels use the legacy offsets. */
+  marker?: { x: number; y: number; radius: number };
 }
 
 /** Accepted rectangle, including any small vertical adjustment. */
 export interface LabelPlacement extends LabelCandidate {}
 
 const PADDING = 2;
+
+function coversMarker(rect: LabelPlacement, marker: NonNullable<LabelCandidate['marker']>): boolean {
+  const margin = marker.radius + PADDING;
+  return rect.x < marker.x + margin && rect.x + rect.width > marker.x - margin &&
+    rect.y < marker.y + margin && rect.y + rect.height > marker.y - margin;
+}
 
 /**
  * Deterministic, bounded label placement. Equal priorities retain input order.
@@ -54,11 +62,20 @@ export function layoutLabels(
     const x = Math.max(0, Math.min(viewportWidth - candidate.width, candidate.x));
     const desiredY = Math.max(0, Math.min(viewportHeight - candidate.height, candidate.y));
     const attemptedY = new Set<number>();
-    for (const offset of [0, -candidate.height - PADDING * 2, candidate.height + PADDING * 2]) {
-      const y = Math.max(0, Math.min(viewportHeight - candidate.height, desiredY + offset));
+    const step = candidate.height + PADDING * 2;
+    const marker = candidate.marker;
+    const opposite = marker ? 2 * marker.y - candidate.y - candidate.height : 0;
+    const dir = marker && marker.y > candidate.y ? -step : step;
+    // When the bottom edge or another callout blocks the tag, flip to
+    // the other side of its reticle before trying a longer leader.
+    const tries = marker ? [candidate.y, opposite, candidate.y + dir, opposite - dir]
+      : [desiredY, desiredY - step, desiredY + step];
+    for (const next of tries) {
+      const y = Math.max(0, Math.min(viewportHeight - candidate.height, next));
       if (attemptedY.has(y)) continue;
       attemptedY.add(y);
       const rect = { ...candidate, x, y };
+      if (marker && (coversMarker(rect, marker) || placed.some(other => other.marker && coversMarker(rect, other.marker)))) continue;
       const checked = new Set<LabelPlacement>();
       const free = cellsFor(rect, (key) => {
         for (const other of buckets.get(key) ?? []) {

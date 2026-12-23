@@ -17,16 +17,16 @@ describe('Named hulls in the fleet builder', () => {
     expect(config.fleets[1].position.z - config.fleets[0].position.z).toBe(94);
   });
 
-  it('counts each unique vessel once even with conflicting saved fleets and waves', () => {
+  it('keeps every named vessel in saved fleets and waves', () => {
     const input = klendagonDuel(51);
     input.sideA.arrivalTime = 9;
     input.extraA = [{ ...input.sideA, name: 'First', arrivalTime: 0, counts: { cerberus_klendagon: 2 } }];
     input.reinforcementTime = 15;
     input.reinforcementCounts = { sovereign: 5 };
-    expect(deploymentSummary(input)).toEqual({ starting: 2, total: 2, later: 0, classes: 2 });
+    expect(deploymentSummary(input)).toEqual({ starting: 3, total: 9, later: 6, classes: 2 });
     const { fleets } = buildCustomBattle(input);
-    expect(fleets.map(f => f.name)).toEqual(['Sovereign', 'First']);
-    expect(fleets.flatMap(f => f.ships).map(group => group.count)).toEqual([1, 1]);
+    expect(fleets.map(f => f.name)).toEqual(['Project Klendagon', 'Sovereign', 'First', 'Sovereign reinforcements']);
+    expect(fleets.flatMap(f => f.ships).map(group => group.count)).toEqual([1, 1, 2, 5]);
   });
 
   it('uses the named Reaper in the Citadel mission', () => {

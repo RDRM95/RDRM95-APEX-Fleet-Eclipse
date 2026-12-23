@@ -82,7 +82,7 @@ export function formDefenceLine(ships: readonly ShipState[], fleets: ReadonlyMap
 /** Projecting several fleets onto one plane can put their installations in
  * the same spot. Search across that plane, preserving depth and facing. */
 function clearLine(ships: ShipState[], fleets: ReadonlyMap<string, FleetState>, moved: Map<ShipState, Vec3>): void {
-  const cellSize = Math.max(...ships.map(s => s.radiusKm)) * CLEARANCE * 2;
+  const cellSize = ships.reduce((v, s) => Math.max(v, s.radiusKm), 0) * CLEARANCE * 2;
   const cells = new Map<string, ShipState[]>();
   const place = (s: ShipState) => {
     const key = [s.pos.x, s.pos.y, s.pos.z].map(v => Math.floor(v / cellSize)).join(',');

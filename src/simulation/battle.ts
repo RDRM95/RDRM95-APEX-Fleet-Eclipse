@@ -1,6 +1,11 @@
-import { uniqueBattleConfig } from './uniqueHulls';
+import { spendTravelPower } from './travel';
+import { assertShipCounts, type CarriedShip } from './types';
+import { disembark, embark } from './fleetTransfer';
+import { deploymentName } from './uniqueHulls';
 import { TargetBlocks } from './targetBlocks';
 import { bayInBattle } from './carrierBays';
+import { SquadronRoster } from './squadrons';
+import { SECOND_EARTH, SOL_BREACH_SECONDS, SolObjective, solFalls, type SolDefence } from './apexObjectives';
 import { Rng } from '@/core/rng';
 import {
   add,
@@ -26,17 +31,20 @@ import type { FactionId } from '@/data/types';
 import { WEAPONS, getWeapon, isReaperStream } from '@/data/weapons';
 import { applyRulesToShip, applyRulesToWeapon, cloneRules, codexDestroyers, CODEX_DESTROYER, type EffectiveWeapon, type RuleSet } from '@/timelines/rules';
 import { assertLoreCompatible } from '@/timelines/lore';
-import { CLOSING_SPRINT, fireOn, fleetDecision, formationLineZ, holdsFormation, movementGoal, openingSlot, shipDecision, type AiContext } from './ai';
+import { CLOSING_SPRINT, fighterController, fireOn, fleetDecision, formationLineZ, holdsFormation, movementGoal, shipEngagementRange, openingSlot, shipDecision, type AiContext, type MovementGoal } from './ai';
 import { hardcoreReaperBeamDamage } from './reaperHardcore';
 import { applyDamage, applyProjectileDamage, hitProbability } from './damage';
-import { assignSlots } from './formations';
+import { assignSlots, fleetSlotSeed, slotToWorld } from './formations';
+import { hullRadius, SlotClearance } from './slotClearance';
 import { ApproachControl } from './approach';
 import { canonHarvest } from './reaperDoctrine';
 import { guardLine } from './guard';
-import { formDefenceLine } from './defence';
+import { formDefenceLine, isFixedDefence } from './defence';
 import { summarise } from './results';
 import { BATTLESPACE_SCALE as S } from './constants';
+import { NormandyWatch } from './normandy';
 import { advanceMotion } from './motion';
+import { mobileCapital, turnFighter, usesPilotControls } from './fighterFlight';
 import { engagementMultiplier } from './engagementRange';
 import { massMissRadius } from './massSolution';
 import { ReaperDischarge, type ReaperStreamView } from './reaperStreams';
@@ -83,18 +91,6 @@ export const SIM_DT = 0.05;
 /** The most Oculus one ship can be given by its fleet's orders, and the most a fleet so ordered puts in the air. */
 export const OCULUS_SHIP_LIMIT = 24, OCULUS_FLEET_LIMIT = 160;
 
-/** Stable per-fleet layout identity. Do not consume combat RNG or hash user
- * account data: only the battle seed and authored anonymous fleet ID. */
-function fleetSlotSeed(seed: number, fleetId: string): number {
-  let h = (seed | 0) ^ 0x811c9dc5;
-  for (let i = 0; i < fleetId.length; i++)
-    h = Math.imul(h ^ fleetId.charCodeAt(i), 16777619);
-  return h | 0;
-}
-
-/** A deploying hull keeps this many hull-radius sums from any hull of another fleet. */
-const DEPLOYMENT_CLEARANCE = 1.1;
-
 const DEFAULT_ORDERS: FleetOrders = {
   order: 'attack',
   formation: 'line_abreast',
@@ -128,13 +124,15 @@ export class BattleSimulation implements AiContext {
   missiles: Missile[] = [];
   readonly events: BattleEvent[] = [];
   /** Transient per-tick visual notifications (gardian shots etc.). */
-  flashes: { from: Vec3; to: Vec3; kind: 'gardian' | 'reaper_pd'; ttl: number }[] = [];
+  flashes: { from: Vec3; to: Vec3; kind: 'gardian' | 'reaper_pd'; ttl: number; signature?: EffectiveWeapon['signature'] }[] = [];
   finished = false;
   result?: BattleResult;
+  solDefence?: SolDefence;
+  private readonly solObjective?: SolObjective;
   private nextId = 1;
   /** Per-ship position at issuance of an explicit fleet retreat order. */
   private readonly retreatOrigins = new Map<string, Vec3>();
-  private shipCounter = new Map<string, number>();
+
   private readonly shipNames: ShipNameGenerator;
   private fleetRules = new Map<string, RuleSet>();
   private guarding = false;
@@ -152,27 +150,32 @@ export class BattleSimulation implements AiContext {
   private weaponTargetField?: WeaponTargetField;
   private projectileField?: ProjectileBroadphase;
   private capitalsOnField: { tick: number; A?: boolean; B?: boolean } = { tick: -1 };
-  private readonly mountReaches = new Map<string, number>();
+  private readonly mountReaches: { ship: ShipState; reach: number }[] = [];
   private readonly missileField = new MissileField();
   /** Fighter references indexed by carrier: no full-fleet scan per hangar per tick. */
   private readonly carrierFighters = new Map<string, ShipState[]>();
   /** Immutable squadron lane numbers; capped Oculus deployments per fleet. */
+  private readonly squadrons = new SquadronRoster();
   private readonly fighterLaunchSerial = new Map<string, number>();
   private readonly oculusLaunchCount = new Map<string, number>();
+  private readonly watch: NormandyWatch;
   private primaryVolleys = new PrimaryVolleyControl();
   /** Listener for events (renderer/UI). */
   onEvent?: (e: BattleEvent) => void;
 
-  constructor(config: BattleConfig) {
+  constructor(config: BattleConfig, names?: ShipNameGenerator, private readonly shipCounter = new Map<string, number>()) {
     assertLoreCompatible(config);
-    config = uniqueBattleConfig(config);
+    assertShipCounts(config);
     this.config = config;
+    this.watch = new NormandyWatch(this.ships, (ship, text) =>
+      this.emit({ t: this.time, type: 'comms', faction: ship.faction, side: ship.side, text }), config);
     if (config.ftlApproach && config.ftlApproach !== 'off') this.approach = new ApproachControl(config);
     this.rules = config.rules;
     this.rng = new Rng(config.seed);
     // Reserve future arrivals too: an earlier generated name must not steal a
     // scenario's explicitly named vessel before its reinforcement wave lands.
-    this.shipNames = new ShipNameGenerator(config.fleets.flatMap(fleet => fleet.ships.flatMap(group => group.names ?? [])));
+    this.shipNames = names ?? new ShipNameGenerator();
+    this.shipNames.reserve(config.fleets.flatMap(fleet => fleet.ships.flatMap(group => group.names ?? [])));
     this.emit({ t: 0, type: 'battle_start', name: config.name });
     for (const f of config.fleets) {
       if ((f.arrivalTime ?? 0) <= 0) this.deployFleet(f);
@@ -181,12 +184,113 @@ export class BattleSimulation implements AiContext {
     formDefenceLine(this.ships, this.fleets, 0);
     if (config.scenarioId === 'custom') this.guarding = guardLine(this.ships, this.fleets, true, canonHarvest(this));
     this.pendingFleets.sort((a, b) => (a.arrivalTime ?? 0) - (b.arrivalTime ?? 0));
+    if (config.scenarioId === SECOND_EARTH) {
+      this.solObjective = new SolObjective(config);
+      this.solDefence = this.solObjective.measure(this.ships, this.pendingFleets, this.time);
+    }
     this.comms(undefined, 'battle_start');
   }
 
   // ------------------------------------------------------------------ setup
 
-  private deployFleet(spec: FleetSpec): void {
+  /** Sites share fresh deployment numbering. In particular the crew of
+   * the first SR-2 stays on that hull, including on the return crossing. */
+  addFleet(spec: FleetSpec, carried: readonly CarriedShip[], arrival = this.time > 0): void {
+    if (this.fleets.has(spec.id)) throw new Error('Duplicate fleet ' + spec.id);
+    const ships = carried.map(c => ({ classId: c.classId, count: 1, names: c.name ? [c.name] : undefined }));
+    const next = { ...spec, ships };
+    assertLoreCompatible({ ...this.config, fleets: [next] });
+    const first = this.ships.length;
+    this.deployFleet(next, carried, arrival);
+    formDefenceLine(this.ships, this.fleets, first);
+    this.invalidateRoster();
+  }
+
+  /** The site keeps its emplacements, wrecks and ammunition in flight.
+   * Active squadrons are recovered by their own surviving carriers. */
+  removeFleet(fleetId: string): CarriedShip[] {
+    const fleet = this.fleets.get(fleetId);
+    if (!fleet) return [];
+    const carried: CarriedShip[] = [];
+    const gone = new Set<string>();
+    const stationed = new Set<string>();
+    const wakes: { pos: Vec3; lengthKm: number }[] = [];
+    for (const ship of this.ships) {
+      if (ship.fleetId !== fleetId || !ship.alive || ship.escaped || ship.carrierId) continue;
+      if (isFixedDefence(ship.classId)) { stationed.add(ship.id); continue; }
+      const recovered = this.carrierFighters.get(ship.id)?.filter(f => f.alive && !f.escaped).length ?? 0;
+      carried.push(embark(ship, recovered));
+      if (ship.role !== 'fighter') wakes.push({ pos: clone(ship.pos), lengthKm: ship.lengthKm });
+      gone.add(ship.id);
+    }
+    if (!gone.size) return carried;
+    for (const ship of this.ships) {
+      if (ship.fleetId === fleetId && ship.alive && !ship.escaped && ship.carrierId && !stationed.has(ship.carrierId)) gone.add(ship.id);
+    }
+    // A round already in flight still has an owner for damage accounting.
+    for (const round of [...this.projectiles, ...this.missiles]) {
+      if (gone.has(round.shooterId)) this.departedOwners.set(round, this.shipById.get(round.shooterId)!);
+    }
+    this.missiles = this.missiles.filter(m => !gone.has(m.targetId));
+    let keep = 0;
+    for (const ship of this.ships) {
+      if (gone.has(ship.id)) {
+        ship.escaped = true;
+        this.shipById.delete(ship.id);
+        this.retreatOrigins.delete(ship.id);
+        this.carrierFighters.delete(ship.id);
+        this.fighterLaunchSerial.delete(ship.id);
+        for (const mount of ship.weapons) this.discharges.delete(mount);
+        continue;
+      }
+      if (ship.targetId && gone.has(ship.targetId)) {
+        ship.targetId = ship.targetLockUntil = undefined;
+        ship.aiTimer = 0;
+      }
+      if (ship.forcedTargetId && gone.has(ship.forcedTargetId)) ship.forcedTargetId = undefined;
+      if (ship.escortId && gone.has(ship.escortId)) ship.escortId = undefined;
+      this.ships[keep++] = ship;
+    }
+    this.ships.length = keep;
+    this.mountReaches.length = 0;
+    this.watch.rosterChanged();
+    this.squadrons.forget(gone);
+    this.approach?.remove(fleet);
+    if (!stationed.size) {
+      this.fleets.delete(fleetId);
+      this.fleetRules.delete(fleetId);
+      this.oculusLaunchCount.delete(fleetId);
+    } else {
+      fleet.startPoints = this.ships.reduce((sum, s) => sum + (stationed.has(s.id) ? s.pointValue : 0), 0);
+      fleet.spec = { ...fleet.spec, ships: [...stationed].map(id => ({ classId: this.shipById.get(id)!.classId, count: 1 })) };
+    }
+    for (const { orders } of this.fleets.values()) if (orders.targetId && gone.has(orders.targetId)) {
+      orders.targetId = undefined;
+      orders.order = 'attack';
+    }
+    for (let i = this.streams.length - 1; i >= 0; i--) if (gone.has(this.streams[i].shooterId)) this.streams.splice(i, 1);
+    this.invalidateRoster();
+    this.emit({ t: this.time, type: 'ftl_leave', fleetId, side: fleet.spec.side, shipIds: [...gone],
+      faction: fleet.spec.faction, wakes, direction: clone(fleet.heading) });
+    return carried;
+  }
+
+  private readonly departedOwners = new WeakMap<Projectile | Missile, ShipState>();
+
+  /** Site traffic occurs between ticks. Orders and UI reads after a
+   * transfer must see the current roster even before the next step. */
+  private invalidateRoster(): void {
+    this.sideCache = { tick: -1, A: [], B: [] };
+    this.capitalsOnField.tick = -1;
+    this.separationField = this.weaponTargetField = this.projectileField = undefined;
+    this.packedLive = false;
+    this.indexed.A = this.indexed.B = undefined;
+    this.targetLoadsAt = -Infinity;
+    this.targetLoads.clear();
+    this.missileField.reset();
+  }
+
+  private deployFleet(spec: FleetSpec, carried?: readonly CarriedShip[], arrival = this.time > 0): void {
     const fleet: FleetState = {
       spec,
       orders: { ...DEFAULT_ORDERS, formation: spec.formation, ...(spec.initialOrder ?? {}), ...(spec.initialOrder?.position ? { position: scale(spec.initialOrder.position, S) } : {}) },
@@ -207,7 +311,9 @@ export class BattleSimulation implements AiContext {
     for (const group of spec.ships) {
       for (let i = 0; i < group.count; i++) {
         const name = group.names?.[i];
-        const ship = this.createShip(group.classId, spec, name);
+        const transfer = carried?.[created.length];
+        const ship = this.createShip(group.classId, spec, name, undefined, transfer);
+        if (transfer) disembark(ship, transfer);
         created.push(ship);
       }
     }
@@ -218,13 +324,14 @@ export class BattleSimulation implements AiContext {
       created.map((s) => ({ id: s.id, classId: s.classId, role: s.role, lengthKm: s.lengthKm })),
       fleet.orders.formation,
       fleetSlotSeed(this.config.seed, fleet.spec.id),
+      fleet.orders.spacing,
     );
     for (const s of created) s.slot = slots.get(s.id) ?? v3();
     this.clearOfOtherFleets(fleet, created);
     // A conventional fleet deploys as it will advance: its screen close to its gun line.
     this.assignOpeningStations(fleet, created);
     for (const s of created) {
-      const world = this.slotWorld(fleet, s.openingSlot ?? s.slot);
+      const world = slotToWorld(fleet.anchor, fleet.heading, s.openingSlot ?? s.slot);
       s.pos = world;
       s.prevPos = clone(world);
       s.heading = clone(fleet.heading);
@@ -241,90 +348,53 @@ export class BattleSimulation implements AiContext {
         name: s.name,
       });
     }
-    if (this.time > 0) this.emit({ t: this.time, type: 'reinforcement_arrival', fleetId: spec.id, side: spec.side });
+    if (arrival) this.emit({ t: this.time, type: 'reinforcement_arrival', fleetId: spec.id, side: spec.side });
   }
 
-  /**
-   * A fleet's own slots are clear of each other, but fleets are laid out one at a time: allied fleets stationed side
-   * by side, or a reinforcement arriving where a battle is going on, could place a hull inside one already there.
-   * Any hull of the new fleet that would stand within clearance of a hull from another fleet takes the nearest free
-   * station beside its slot instead. Runs once per deployment; largest hulls keep their slots first.
-   */
-  private clearOfOtherFleets(fleet: FleetState, created: ShipState[]): void {
-    const others = this.ships.filter(s => s.alive && !s.escaped);
-    if (!others.length) return;
-    const placed: { pos: Vec3; radius: number }[] = others.map(s => ({ pos: s.pos, radius: s.radiusKm }));
-    const blocked = (pos: Vec3, radius: number, to: number): boolean => {
-      for (let i = 0; i < to; i++) {
-        const other = placed[i], reach = (radius + other.radius) * DEPLOYMENT_CLEARANCE;
-        const dx = pos.x - other.pos.x, dy = pos.y - other.pos.y, dz = pos.z - other.pos.z;
-        if (dx * dx + dy * dy + dz * dz < reach * reach) return true;
-      }
-      return false;
-    };
-    const order = created.map((ship, index) => ({ ship, index })).sort((a, b) => b.ship.radiusKm - a.ship.radiusKm || a.index - b.index);
-    for (const { ship } of order) {
-      const origin = ship.slot;
-      let world = this.slotWorld(fleet, origin);
-      // A hull is only moved for a hull of another fleet; once moved it must also clear its own fleet's hulls.
-      if (blocked(world, ship.radiusKm, others.length)) {
-        const step = Math.max(0.08, ship.lengthKm * 1.1);
-        for (let attempt = 1; ; attempt++) {
-          const angle = attempt * 2.399963229728653, reach = Math.sqrt(attempt) * step;
-          ship.slot = v3(origin.x + Math.cos(angle) * reach, origin.y + Math.sin(attempt * 1.7) * step * 0.35, origin.z + Math.sin(angle) * reach);
-          world = this.slotWorld(fleet, ship.slot);
-          if (!blocked(world, ship.radiusKm, placed.length)) break;
-        }
-      }
-      placed.push({ pos: world, radius: ship.radiusKm });
-    }
+  /** Keep live ships outside this assignment in the grid. Already deployed
+   * installations are obstacles even when they belong to the same fleet. */
+  private deploymentGrid(mine: ShipState[]): SlotClearance {
+    const own = new Set(mine);
+    let radius = 0;
+    for (const s of mine) radius = Math.max(radius, s.radiusKm);
+    for (const s of this.ships) if (s.alive && !s.escaped) radius = Math.max(radius, s.radiusKm);
+    const grid = new SlotClearance(radius);
+    for (const s of this.ships)
+      if (s.alive && !s.escaped && !own.has(s)) grid.reserve(s.pos, s.radiusKm);
+    return grid;
   }
 
-  /**
-   * The places a conventional fleet's hulls keep until it has joined the battle: the screen drawn in to its gun
-   * line (ai.ts, `openingSlot`). Drawing ranks together can put one hull in another's place, so each hull that is
-   * moved takes the nearest station to its drawn-in place that is clear of every hull already placed, its own
-   * fleet's and any other's, largest hulls first: the same rule, and the same clearance, as `clearOfOtherFleets`.
-   */
+  /** A reinforcement can arrive inside an occupied lane. Every displaced
+   * hull reserves its new station before the next one is considered, so it
+   * cannot steal an unblocked member's slot without that member yielding. */
+  private clearOfOtherFleets(fleet: FleetState, mine: ShipState[]): void {
+    if (!this.ships.length) return;
+    const grid = this.deploymentGrid(mine);
+    const world = (slot: Vec3) => slotToWorld(fleet.anchor, fleet.heading, slot);
+    for (const ship of [...mine].sort((a, b) => b.radiusKm - a.radiusKm))
+      ship.slot = grid.place(ship.slot, ship.radiusKm, world);
+  }
+
+  /** A conventional screen draws in towards its gun line during the opening
+   * approach. Reserve all unchanged stations first, including fighter
+   * flights. Drawn-in escorts then take the nearest clear place by size. */
   private assignOpeningStations(fleet: FleetState, mine: ShipState[]): void {
     for (const s of mine) s.openingSlot = undefined;
     if (!holdsFormation(fleet)) return;
-    const hulls = mine.filter(s => s.role !== 'fighter');
-    const lineZ = formationLineZ(hulls), own = new Set(mine);
-    const placed: { pos: Vec3; radius: number }[] = this.ships.filter(s => s.alive && !s.escaped && !own.has(s)).map(s => ({ pos: s.pos, radius: s.radiusKm }));
-    const moved: { ship: ShipState; index: number; to: Vec3 }[] = [];
-    hulls.forEach((ship, index) => {
+    const lineZ = formationLineZ(mine);
+    const moved: { ship: ShipState; to: Vec3 }[] = [];
+    for (const ship of mine) {
+      if (ship.role === 'fighter') continue;
       const to = openingSlot(ship.slot, lineZ);
-      if (to === ship.slot) placed.push({ pos: this.slotWorld(fleet, ship.slot), radius: ship.radiusKm });
-      else moved.push({ ship, index, to });
-    });
-    const blocked = (pos: Vec3, radius: number): boolean => {
-      for (const other of placed) {
-        const reach = (radius + other.radius) * DEPLOYMENT_CLEARANCE;
-        const dx = pos.x - other.pos.x, dy = pos.y - other.pos.y, dz = pos.z - other.pos.z;
-        if (dx * dx + dy * dy + dz * dz < reach * reach) return true;
-      }
-      return false;
-    };
-    moved.sort((a, b) => b.ship.radiusKm - a.ship.radiusKm || a.index - b.index);
-    for (const { ship, to } of moved) {
-      let slot = to, world = this.slotWorld(fleet, slot);
-      const step = Math.max(0.08, ship.lengthKm * 1.1);
-      for (let attempt = 1; blocked(world, ship.radiusKm); attempt++) {
-        const angle = attempt * 2.399963229728653, reach = Math.sqrt(attempt) * step;
-        slot = v3(to.x + Math.cos(angle) * reach, to.y + Math.sin(attempt * 1.7) * step * 0.35, to.z + Math.sin(angle) * reach);
-        world = this.slotWorld(fleet, slot);
-      }
-      ship.openingSlot = slot;
-      placed.push({ pos: world, radius: ship.radiusKm });
+      if (to !== ship.slot) moved.push({ ship, to });
     }
-  }
-
-  private slotWorld(fleet: FleetState, slot: Vec3): Vec3 {
-    const h = fleet.heading;
-    const rx = h.z;
-    const rz = -h.x;
-    return v3(fleet.anchor.x + rx * slot.x + h.x * slot.z, fleet.anchor.y + slot.y, fleet.anchor.z + rz * slot.x + h.z * slot.z);
+    if (!moved.length) return;
+    const grid = this.deploymentGrid(mine);
+    const world = (slot: Vec3) => slotToWorld(fleet.anchor, fleet.heading, slot);
+    const moving = new Set(moved.map(m => m.ship));
+    for (const ship of mine) if (!moving.has(ship)) grid.reserve(world(ship.slot), ship.radiusKm);
+    moved.sort((a, b) => b.ship.radiusKm - a.ship.radiusKm);
+    for (const { ship, to } of moved) ship.openingSlot = grid.place(to, ship.radiusKm, world);
   }
 
   private rulesFor(spec: FleetSpec): RuleSet {
@@ -338,7 +408,7 @@ export class BattleSimulation implements AiContext {
     return r;
   }
 
-  private createShip(classId: string, spec: FleetSpec, name?: string, carrierId?: string): ShipState {
+  private createShip(classId: string, spec: FleetSpec, name?: string, carrierId?: string, transfer?: CarriedShip): ShipState {
     const cls = getShipClass(classId);
     const rules = this.rulesFor(spec);
     const stats = applyRulesToShip(cls, rules);
@@ -394,7 +464,9 @@ export class BattleSimulation implements AiContext {
     const lengthKm = cls.lengthM.value / 1000;
     const ship: ShipState = {
       id,
-      name: this.shipNames.assign({ faction: cls.faction, role: cls.role, classId: cls.id, explicitName: name,
+      isNormandy: classId === 'normandy_sr2' && (transfer?.isNormandy ?? n === 1),
+      travel: false, braking: false, travelApproach: false,
+      name: this.shipNames.assign({ faction: cls.faction, role: cls.role, classId: cls.id, explicitName: transfer?.isNormandy !== undefined ? name : deploymentName(classId, n, name),
         reaperFallback: `${cls.shortName ?? cls.name} ${String(n).padStart(2, '0')}` }),
       classId,
       faction: cls.faction,
@@ -407,7 +479,7 @@ export class BattleSimulation implements AiContext {
       heading: v3(0, 0, 1),
       prevHeading: v3(0, 0, 1),
       lengthKm,
-      radiusKm: Math.max(0.02, lengthKm * 0.5),
+      radiusKm: hullRadius(lengthKm),
       signature: cls.signature * (cls.id === 'reaper_destroyer' && codexDestroyers(rules) ? CODEX_DESTROYER.signature : 1),
       hull: stats.hull,
       maxHull: stats.hull,
@@ -435,7 +507,7 @@ export class BattleSimulation implements AiContext {
       aiTimer: this.rng.next() * 1.5,
       stats: { damageDealt: 0, damageTaken: 0, shotsFired: 0, hits: 0, kills: 0 },
       pointValue: cls.pointValue,
-      carrierId,
+      carrierId, squadron: undefined,
       // Allocate the optional state in the same order on every hull. Otherwise each
       // combination of deployment, engagement, damage and commands creates its own
       // object layout, slowing down reads in all the inner loops.
@@ -446,6 +518,7 @@ export class BattleSimulation implements AiContext {
       rearmTimer: undefined, stationTimer: undefined, forcedTargetId: undefined,
       escortId: undefined, command: undefined,
     };
+    if (ship.role === 'fighter') ship.squadron = this.squadrons.enlist(ship);
     if (cls.fighterComplement) {
       const asked = cls.fighterComplement.classId === 'reaper_oculus' && spec.oculus !== undefined;
       ship.hangar = { classId: cls.fighterComplement.classId, remaining: asked ? Math.max(0, Math.min(OCULUS_SHIP_LIMIT, Math.floor(spec.oculus!))) : cls.fighterComplement.count, launchTimer: 2 };
@@ -515,10 +588,13 @@ export class BattleSimulation implements AiContext {
     this.refreshSideCache();
     for (const side of ['A', 'B'] as const) {
       const list = this.sideCache[side];
-      this.indexed[side] = list.length >= 512 ? this.blocks[side] : undefined;
-      this.indexed[side]?.refresh(list);
+      const blocks = this.indexed[side] = list.length >= 512 ? this.blocks[side] : undefined;
       if (this.packed[side].length < list.length * 3) this.packed[side] = new Float64Array(list.length * 3 + 96);
       const out = this.packed[side];
+      if (blocks) {
+        blocks.refresh(list, out);
+        continue;
+      }
       for (let k = 0; k < list.length; k++) { const pos = list[k].pos; out[3 * k] = pos.x; out[3 * k + 1] = pos.y; out[3 * k + 2] = pos.z; }
     }
     this.packedLive = true;
@@ -577,7 +653,12 @@ export class BattleSimulation implements AiContext {
       if (patch.order === 'retreat' || patch.order === 'withdraw') patch = { ...patch, order: 'attack' };
       if (patch.primaryFire === 'hold') patch = { ...patch, primaryFire: 'free' };
     }
-    const prevFormation = fleet.orders.formation;
+    // A formation edit preserves an alignment hold. A navigation order
+    // explicitly releases it. Never immobilise an ineligible fleet.
+    if (patch.ftlWait && (!fleet.ftl || !['ready', 'charging'].includes(fleet.ftl.phase))) return;
+    if (patch.ftlWait) patch = { ...patch, ftl: false };
+    else if (fleet.orders.ftlWait && (patch.order || patch.ftl !== undefined)) patch = { ...patch, ftlWait: false };
+    const prevFormation = fleet.orders.formation, prevSpacing = fleet.orders.spacing ?? 'standard';
     const prevOrder=fleet.orders.order;
     if (patch.order && patch.order !== 'attack' && fleet.guarding) fleet.guarding = false;
     fleet.orders = { ...fleet.orders, ...patch, ...(patch.position ? { position: scale(patch.position, S) } : {}) };
@@ -588,7 +669,7 @@ export class BattleSimulation implements AiContext {
       for(const ship of this.ships)if(ship.fleetId===fleetId)
         this.retreatOrigins.delete(ship.id);
     }
-    if (patch.formation && patch.formation !== prevFormation) this.reassignSlots(fleet);
+    if (fleet.orders.formation !== prevFormation || (fleet.orders.spacing ?? 'standard') !== prevSpacing) this.reassignSlots(fleet);
     if (patch.order === 'attack_target' && patch.targetId) {
       fleet.focusTargetId = patch.targetId;
       for (const s of this.ships) if (s.fleetId === fleetId && s.alive && s.role !== 'fighter') {
@@ -766,13 +847,17 @@ export class BattleSimulation implements AiContext {
   }
 
   private reassignSlots(fleet: FleetState): void {
-    const mine = this.ships.filter((s) => s.fleetId === fleet.spec.id && s.alive && !s.escaped);
+    // A command changes destinations, never live positions, flight commands
+    // or the station of an immobile gun platform.
+    const mine = this.ships.filter(s => s.fleetId === fleet.spec.id && s.alive && !s.escaped && s.maxSpeed > 0);
     const slots = assignSlots(
       mine.map((s) => ({ id: s.id, classId: s.classId, role: s.role, lengthKm: s.lengthKm })),
       fleet.orders.formation,
       fleetSlotSeed(this.config.seed, fleet.spec.id),
+      fleet.orders.spacing,
     );
-    for (const s of mine) if (s.maxSpeed > 0) s.slot = slots.get(s.id) ?? s.slot;
+    for (const s of mine) s.slot = slots.get(s.id) ?? s.slot;
+    this.clearOfOtherFleets(fleet, mine);
     this.assignOpeningStations(fleet, mine);
   }
 
@@ -814,7 +899,8 @@ export class BattleSimulation implements AiContext {
     for (const fleet of this.fleets.values()) {
       fleet.commsCooldown = Math.max(0, fleet.commsCooldown - dt);
       fleet.coordinationPenalty = Math.max(0, fleet.coordinationPenalty - dt / 30);
-      fleetDecision(this, fleet, dt);
+      if (fleet.ftl?.phase === 'transit' || fleet.orders.ftlWait) fleet.advanceSpeed = 0;
+      else fleetDecision(this, fleet, dt);
     }
 
     this.separationField = this.separationField
@@ -831,18 +917,23 @@ export class BattleSimulation implements AiContext {
     // side finds each hull's place in its list as the pass reaches it.
     const listA = this.sideCache.A, listB = this.sideCache.B;
     let cursorA = 0, cursorB = 0;
-    for (const ship of this.ships) {
+    // Read length on each step so craft launched during this pass still act.
+    for (let row = 0; row < this.ships.length; row++) {
+      const ship = this.ships[row];
       let place = -1;
       if (ship.side === 'A') { if (listA[cursorA] === ship) place = cursorA++; }
       else if (listB[cursorB] === ship) place = cursorB++;
       if (!ship.alive || ship.escaped) continue;
+      const fleet = this.fleets.get(ship.fleetId)!;
+      // ApproachControl owns interpolation and the whole group's motion
+      // in transit. No thrust, fighter launches or fire until the exit.
+      if (fleet.ftl?.phase === 'transit') { ship.travel = false; continue; }
       // advanceMotion replaces position every fixed tick. Retain the old
       // position for interpolation, even during coast or stationary arrival.
       ship.prevPos = ship.pos;
       // The ship owns a dedicated interpolation vector. Keep it distinct
       // from the live heading without allocating a vector per ship per tick.
       copy(ship.prevHeading, ship.heading);
-      const fleet = this.fleets.get(ship.fleetId)!;
       ship.aiTimer -= dt;
       // A hull whose target has just died or left decides again now. It used to wait for its next turn, up to
       // three seconds, and spent them flying back toward its place in the formation.
@@ -861,7 +952,7 @@ export class BattleSimulation implements AiContext {
       }
       this.updateHousekeeping(ship, dt);
       if (ship.hangar) this.updateCarrier(ship, fleet, dt);
-      this.updateWeapons(ship, fleet, dt);
+      this.updateWeapons(ship, fleet, dt, row);
     }
     this.packedLive = false;
 
@@ -901,12 +992,31 @@ export class BattleSimulation implements AiContext {
   // --------------------------------------------------------------- movement
 
   private updateMovement(ship: ShipState, fleet: FleetState, dt: number): void {
-    const goal = movementGoal(this, ship, fleet);
-    goal.avoidanceAcceleration = this.separationField?.acceleration(ship);
+    const goal: MovementGoal = fleet.orders.ftlWait && !ship.command
+      ? { position: slotToWorld(fleet.anchor, fleet.heading, ship.openingSlot ?? ship.slot), speedFraction: 1 }
+      : movementGoal(this, ship, fleet);
+    if (goal.travelSpeed && this.weaponTargetField?.inContact(ship, shipEngagementRange(ship) + ship.lengthKm * .5)) {
+      goal.travelSpeed = undefined;
+      goal.sprint = 1;
+    }
+    goal.avoidanceAcceleration = this.separationField?.acceleration(ship, goal.openLanes);
+    if (ship.isNormandy) {
+      const freeToJump = !this.config.openEnded && !fleet.orders.ftlWait && fleet.ftl?.phase !== 'charging' &&
+        (fleet.orders.order === 'attack' || fleet.orders.order === 'retreat') &&
+        this.enemiesOf(ship.side).length > 0 && !this.pendingFleets.some(f => f.side === ship.side);
+      this.watch.steer(ship, goal, this.time, freeToJump);
+    }
+    if (ship.classId === 'utah_sr4') this.watch.trackTarget(ship, this.time);
     const engineFactor = 0.25 + 0.75 * ship.subsystems.engines;
     const maxSpeed = ship.maxSpeed * engineFactor;
-    advanceMotion(ship, goal, dt);
+    const pilot = ship.isNormandy ? this.watch.controller(ship)
+      : usesPilotControls(ship) && !ship.command ? fighterController(ship) : undefined;
+    const before = ship.vel;
+    advanceMotion(ship, goal, dt, pilot);
+    ship.travel = !!goal.travelSpeed;
+    ship.travelApproach = ship.travel || (!!ship.travelApproach && !ship.stats.shotsFired);
     const speed = length(ship.vel);
+    if (pilot) return turnFighter(ship, pilot, goal.face, before, speed, dt);
 
     // Heading.
     let faceDir: Vec3 | undefined;
@@ -930,18 +1040,21 @@ export class BattleSimulation implements AiContext {
         axis = normalize(axis);
         const c = Math.cos(maxTurn);
         const s = Math.sin(maxTurn);
-        // Rodrigues rotation.
-        const term1 = scale(cur, c);
-        const term2 = scale(cross(axis, cur), s);
-        const term3 = scale(axis, dot(axis, cur) * (1 - c));
-        ship.heading = normalize(add(add(term1, term2), term3));
+        // Rodrigues rotation. Form the three sums directly, in the same
+        // order as the vector expression, without six temporary vectors.
+        const k = dot(axis, cur) * (1 - c);
+        const x = cur.x * c + (axis.y * cur.z - axis.z * cur.y) * s + axis.x * k;
+        const y = cur.y * c + (axis.z * cur.x - axis.x * cur.z) * s + axis.y * k;
+        const z = cur.z * c + (axis.x * cur.y - axis.y * cur.x) * s + axis.z * k;
+        ship.heading = normalize(v3(x, y, z));
       }
     }
   }
 
   private updateHousekeeping(ship: ShipState, dt: number): void {
     // Barrier regeneration after a pause in incoming fire.
-    if (ship.barriers < ship.maxBarriers && this.time - ship.lastHitAt > 3) {
+    if (ship.travel) spendTravelPower(ship, dt);
+    else if (ship.barriers < ship.maxBarriers && this.time - ship.lastHitAt > 3) {
       ship.barriers = Math.min(ship.maxBarriers, ship.barriers + ship.barrierRegen * dt);
     }
     // Heat.
@@ -1047,7 +1160,8 @@ export class BattleSimulation implements AiContext {
   private readonly beamDamage = (ship: ShipState, target: ShipState, w: WeaponState, dmg: number,
                                  pos = w.beamEnd, from = w.beamStart) => {
     const impact = hardcoreReaperBeamDamage(this.rules, ship, target, w.def, dmg);
-    const out = applyDamage(target, impact, w.def, this.rng, this.time);
+    const out = applyDamage(target, impact, w.def, this.rng, this.time, this.watch.protected(target));
+    if (target.isNormandy) this.watch.evade(target, from ?? ship.pos, this.time, !!out.heroGraze);
     this.struck(target);
     ship.stats.damageDealt += out.hullDamage + out.barrierDamage;
     // A stream can end before the next displayed frame. Keep only its
@@ -1059,7 +1173,7 @@ export class BattleSimulation implements AiContext {
     return out;
   };
 
-  private updateWeapons(ship: ShipState, fleet: FleetState, dt: number): void {
+  private updateWeapons(ship: ShipState, fleet: FleetState, dt: number, row: number): void {
     const wpnFactor = 0.4 + 0.6 * ship.subsystems.weapons;
     // All mounts act at the same hull position. A negative broad-phase query
     // covers every shorter range on this ship. Missiles are tested separately.
@@ -1119,7 +1233,7 @@ export class BattleSimulation implements AiContext {
       if (noSolution && noSolution.def === w.def && noSolution.facing === w.facing &&
           noSolution.offset.x === w.offset.x && noSolution.offset.y === w.offset.y && noSolution.offset.z === w.offset.z) continue;
       if (field) {
-        if (envelope < 0) envelope = this.mountReach(ship);
+        if (envelope < 0) envelope = this.mountReach(ship, row);
         const range = w.def.range;
         const guard = range + envelope + 1e-6;
         if (range <= emptyRange || !field.hasCandidates(ship.side, ship.pos, guard)) {
@@ -1135,7 +1249,6 @@ export class BattleSimulation implements AiContext {
     }
   }
 
-  /** Largest distance of any of a hull's mounts from its centre (a mount's world position is the centre plus its rotated offset). */
   /** A warship has been hit: its fleet is in the battle and does not hold its fire. A fighter's loss is not the fleet's. */
   private struck(target: ShipState): void {
     if (target.role === 'fighter') return;
@@ -1162,13 +1275,14 @@ export class BattleSimulation implements AiContext {
     return guns;
   }
 
-  private mountReach(ship: ShipState): number {
-    let reach = this.mountReaches.get(ship.id);
-    if (reach === undefined) {
-      reach = 0;
-      for (const weapon of ship.weapons) reach = Math.max(reach, length(weapon.offset));
-      this.mountReaches.set(ship.id, reach);
-    }
+  /** Mount offsets are fixed for the life of a hull. System transfers
+   * can compact the roster, so a row is only valid for the same ship. */
+  private mountReach(ship: ShipState, row: number): number {
+    const saved = this.mountReaches[row];
+    if (saved?.ship === ship) return saved.reach;
+    let reach = 0;
+    for (const weapon of ship.weapons) reach = Math.max(reach, length(weapon.offset));
+    this.mountReaches[row] = { ship, reach };
     return reach;
   }
 
@@ -1248,6 +1362,7 @@ export class BattleSimulation implements AiContext {
       if (!target) return w;
     }
 
+    if (this.approach && target && this.fleets.get(target.fleetId)?.ftl?.phase === 'transit') return;
     const commanded = isCommandedBattery(ship, w);
     const manualWindow = commanded && this.primaryVolleys.remaining(this.time, fleet.spec.id) > 1e-8;
     if (commanded) {
@@ -1279,7 +1394,11 @@ export class BattleSimulation implements AiContext {
       w.ammo--;
       if (w.ammo <= 0 && !ship.weapons.some((o) => o.def.id === def.id && (o.ammo ?? 1) > 0)) {
         this.emit({ t: this.time, type: 'ammunition_depleted', shipId: ship.id, weaponId: def.id });
-        if (ship.role === 'fighter' && ship.carrierId) ship.stationTimer = STATION_SECONDS;
+        if (ship.role === 'fighter' && ship.carrierId) {
+          // Empty fighters can still strafe escorts. On a capital run
+          // clear the hull and return for a fresh rack without loitering.
+          ship.stationTimer = target && mobileCapital(target) ? 5 : STATION_SECONDS;
+        }
       }
     }
     if (ship.firstShotAt === undefined) {
@@ -1296,7 +1415,7 @@ export class BattleSimulation implements AiContext {
 
     if (missile) {
       const p = Math.min(0.95, def.accuracy * (0.5 + 0.5 * ship.subsystems.sensors) * coordination);
-      this.flashes.push({ from: origin, to: clone(missile.pos), kind: ship.faction === 'reaper' ? 'reaper_pd' : 'gardian', ttl: 0.12 });
+      this.flashes.push({ from: origin, to: clone(missile.pos), kind: ship.faction === 'reaper' ? 'reaper_pd' : 'gardian', signature: def.signature, ttl: 0.12 });
       if (this.rng.chance(p)) {
         missile.hp -= def.damage;
         ship.stats.hits++;
@@ -1311,7 +1430,9 @@ export class BattleSimulation implements AiContext {
 
     const dist = distance(origin, target.pos);
     const closing = length(sub(target.vel, ship.vel));
-    const p = hitProbability(ship, target, def, dist, closing) * coordination;
+    const baseChance = hitProbability(ship, target, def, dist, closing);
+    const calibrated = ship.classId === 'utah_sr4' && def.kind === 'mass_accelerator' && def.arc <= 20;
+    const p = (calibrated ? Math.min(.98, baseChance * this.watch.accuracy(ship, target.id, this.time)) : baseChance) * coordination;
 
     switch (def.kind) {
       case 'mass_accelerator': {
@@ -1376,7 +1497,7 @@ export class BattleSimulation implements AiContext {
         break;
       }
       case 'gardian': {
-        this.flashes.push({ from: origin, to: clone(target.pos), kind: ship.faction === 'reaper' ? 'reaper_pd' : 'gardian', ttl: 0.1 });
+        this.flashes.push({ from: origin, to: clone(target.pos), kind: ship.faction === 'reaper' ? 'reaper_pd' : 'gardian', signature: def.signature, ttl: 0.1 });
         if (this.rng.chance(p)) {
           this.applyHit(ship, target, def, def.damage, clone(target.pos));
         }
@@ -1403,8 +1524,12 @@ export class BattleSimulation implements AiContext {
     }
   }
 
-  private applyHit(shooter: ShipState, target: ShipState, weapon: EffectiveWeapon, damage: number, pos: Vec3, glancing = false, through?: number): void {
-    const out = applyProjectileDamage(target, damage, weapon, this.rng, this.time);
+  private applyHit(shooter: ShipState, target: ShipState, weapon: EffectiveWeapon, damage: number, pos: Vec3, glancing = false, through?: number, trailOrigin?: Vec3): void {
+    const out = applyProjectileDamage(target, damage, weapon, this.rng, this.time, this.watch.protected(target));
+    if (target.isNormandy) {
+      this.watch.evade(target, shooter.pos, this.time, !!out.heroGraze);
+      glancing ||= !!out.heroGraze;
+    }
     this.struck(target);
     shooter.stats.hits++;
     shooter.stats.damageDealt += out.hullDamage + out.barrierDamage;
@@ -1425,6 +1550,7 @@ export class BattleSimulation implements AiContext {
       glancing,
       weaponId: weapon.id,
       ...(through === undefined ? {} : { through }),
+      ...(trailOrigin ? { trailOrigin } : {}),
     });
     if (out.internalDetonated) this.emit({ t: this.time, type: 'hades_detonation', shipId: shooter.id, targetId: target.id, weaponId: weapon.id,
       internalDamage: out.internalWarheadDamage ?? 0, payloadDamage: out.payloadDamage ?? 0, pos: clone(target.pos), entry: clone(pos) });
@@ -1459,7 +1585,8 @@ export class BattleSimulation implements AiContext {
     for (const { ship, gap } of caught) {
       const reach = (1 - gap / blast.radius) ** 2 * share;
       ship.armour = Math.max(0, ship.armour * (1 - blast.armourShred * reach));
-      const out = applyDamage(ship, blast.damage * reach, weapon, this.rng, this.time);
+      const out = applyDamage(ship, blast.damage * reach, weapon, this.rng, this.time, this.watch.protected(ship));
+      if (ship.isNormandy) this.watch.evade(ship, pos, this.time, !!out.heroGraze);
       shooter.stats.damageDealt += out.hullDamage + out.barrierDamage;
       if (out.barriersCollapsed) {
         const surface = addScaled(ship.pos, normalize(sub(pos, ship.pos)), ship.radiusKm);
@@ -1505,10 +1632,19 @@ export class BattleSimulation implements AiContext {
         });
         if (!hitShip) break;
         const struck: ShipState = hitShip, hitPoint = addScaled(from, sub(p.pos, from), bestT);
-        const shooter = this.shipById.get(p.shooterId), pierce = p.weapon.pierce, through = p.struck?.length ?? 0;
+        const shooter = this.shipById.get(p.shooterId) ?? this.departedOwners.get(p), pierce = p.weapon.pierce, through = p.struck?.length ?? 0;
         if (shooter) {
           const fraction = glanceMultiplier(p.vel, hitPoint, struck);
-          this.applyHit(shooter, struck, p.weapon, p.weapon.damage * (p.power ?? 1) * fraction, hitPoint, fraction < 0.999, pierce ? through : undefined);
+          // Only stopped main rounds need a final visible track. Reconstruct
+          // the origin from the launch lifetime and constant velocity, so the
+          // normal projectile and snapshot arrays don't grow. The contact
+          // point already includes the fraction flown during this last tick.
+          let trailOrigin: Vec3 | undefined;
+          if (!pierce && p.weapon.kind === 'mass_accelerator' && p.weapon.damage >= 600 && p.weapon.projectileSpeed > 0) {
+            const launchLife = p.weapon.range * 1.6 / p.weapon.projectileSpeed + 0.5;
+            trailOrigin = addScaled(p.prevPos, p.vel, -Math.max(0, launchLife - (p.ttl + dt)));
+          }
+          this.applyHit(shooter, struck, p.weapon, p.weapon.damage * (p.power ?? 1) * fraction, hitPoint, fraction < 0.999, pierce ? through : undefined, trailOrigin);
         }
         if (!pierce || through + 1 >= pierce.hulls) { spent = true; break; }
         (p.struck ??= []).push(struck.id);
@@ -1541,7 +1677,7 @@ export class BattleSimulation implements AiContext {
       m.vel = scale(normalize(add(scale(m.vel, 1 - turn), scale(desired, turn))), speed);
       m.pos = addScaled(m.pos, m.vel, dt);
       if (distance(m.pos, target.pos) <= target.radiusKm + speed * dt) {
-        const shooter = this.shipById.get(m.shooterId);
+        const shooter = this.shipById.get(m.shooterId) ?? this.departedOwners.get(m);
         const pHit = Math.min(0.97, m.weapon.accuracy * (1 - target.ecm * 0.4));
         if (shooter && this.rng.chance(pHit)) {
           this.applyHit(shooter, target, m.weapon, m.weapon.damage, clone(m.pos));
@@ -1615,7 +1751,7 @@ export class BattleSimulation implements AiContext {
 
   private checkEscapes(): void {
     // Damaged ships no longer leave the battlespace on their own: a tactical withdrawal falls back
-    // behind the line and re-engages (see ai.ts). Only an explicit player retreat order escapes.
+    // behind the line and re-engages. Joker’s last-ship escape is handled in checkEnd.
     for (const f of this.fleets.values()) {
       if (f.spec.faction === 'reaper') continue;
       if (f.orders.order !== 'retreat') continue;
@@ -1644,17 +1780,40 @@ export class BattleSimulation implements AiContext {
   }
 
   private checkEnd(): void {
+    if (this.config.openEnded) return;
     // A side with a fleet still on its way is still in the battle. Without this a side that destroyed the first
     // wave before the second was due had won: the Final Battle of Earth under prime_apex ended at 60 to 78 s in
     // every seed, and its Reaper reinforcement, due at 90 s, never arrived.
     const toArrive = (side: Side): boolean => this.pendingFleets.some((f) => f.side === side);
     const aAlive = toArrive('A') || this.ships.some((s) => s.side === 'A' && s.alive && !s.escaped && s.role !== 'fighter');
     const bAlive = toArrive('B') || this.ships.some((s) => s.side === 'B' && s.alive && !s.escaped && s.role !== 'fighter');
+    if (this.solObjective) {
+      const previous = this.solDefence!;
+      const defence = this.solDefence = this.solObjective.measure(this.ships, this.pendingFleets, this.time);
+      if (!previous.harbingerCommitted && defence.harbingerCommitted)
+        this.emit({ t: this.time, type: 'comms', side: 'A', faction: 'alliance',
+          text: 'Harbinger has committed the last reserve. No further Reaper formations on approach.' });
+      if (!previous.breachSeconds && defence.breachSeconds)
+        this.emit({ t: this.time, type: 'comms', side: 'A', faction: 'alliance',
+          text: 'Both defence lines are failing. Twenty seconds to loss of Sol.' });
+      if (!aAlive && !bAlive) return this.end('draw', 'Both fleets were destroyed over Sol.');
+      if (!bAlive) return this.end('A', 'Sol held. The last Reaper wave was destroyed.');
+      if (!aAlive || defence.breachSeconds >= SOL_BREACH_SECONDS) return this.end('B', solFalls(defence));
+      if (this.time + 1e-8 >= this.config.maxDuration) return this.end('A', 'Sol held. Harbinger ran out of time to break the defence.');
+    }
     if (!aAlive && !bAlive) return this.end('draw', 'Mutual annihilation');
     if (!aAlive) return this.end('B', this.sidePoints('A').remaining === 0 ? 'Side A fleet destroyed' : 'Side A fleet withdrew from the battlespace');
     if (!bAlive) return this.end('A', this.sidePoints('B').remaining === 0 ? 'Side B fleet destroyed' : 'Side B fleet withdrew from the battlespace');
 
-    // Nobody runs: there is no fleet-wide auto-retreat any more; a side fights until it is destroyed or the clock runs out.
+    // Only the unescorted Normandy can make a last-ship emergency jump.
+    // She leaves the field to the enemy, alive in the after-action report.
+    const escape = this.watch.jumpReady(this.time);
+    if (escape) {
+      escape.escaped = true;
+      this.emit({ type: 'normandy_jump', t: this.time, shipId: escape.id, side: escape.side,
+        origin: { ...escape.pos }, direction: { ...escape.heading }, lengthKm: escape.lengthKm });
+      return this.end(escape.side === 'A' ? 'B' : 'A', 'Normandy escaped by FTL. Side ' + escape.side + ' withdrew.');
+    }
 
     if (this.time >= this.config.maxDuration) {
       const a = this.sidePoints('A'), b = this.sidePoints('B');
@@ -1672,7 +1831,7 @@ export class BattleSimulation implements AiContext {
     if (winner !== 'draw') {
       this.comms(winner, 'victory');
       this.comms(winner === 'A' ? 'B' : 'A', 'defeat');
-      this.emit({ t: this.time, type: 'objective_completed', side: winner, text: `${this.config.objective}` });
+      this.emit({ t: this.time, type: 'objective_completed', side: winner, text: this.solDefence ? reason : this.config.objective });
     }
     this.result = summarise(this);
   }

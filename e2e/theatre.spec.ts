@@ -53,6 +53,13 @@ test('theatre mode shows the battle alone, its controls come and go with the mou
   await page.mouse.move(strip.x + 6, strip.y + 6);
   await page.waitForTimeout(3500);
   await expect(page.locator('[data-theatre="strip"]')).toHaveCSS('opacity', '1');
+  const tactical = page.locator('[data-theatre="tactical"]');
+  await page.keyboard.press('o');
+  expect((await state()).overlay).toBe(true);
+  await expect(tactical).toHaveAttribute('aria-pressed', 'true');
+  await tactical.click();
+  expect((await state()).overlay).toBe(false);
+  await expect(tactical).toHaveAttribute('aria-pressed', 'false');
   await page.click('[data-theatre="pause"]');
   expect((await state()).paused).toBe(!before.paused);
   await page.click('[data-theatre="pause"]');

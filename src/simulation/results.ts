@@ -62,5 +62,6 @@ export function summarise(sim: BattleSimulation): BattleResult {
     sides: { A: summariseSide(sim, 'A'), B: summariseSide(sim, 'B') },
     eventCount: sim.events.length,
     objectiveCompleted: outcome === 'victory',
+    ...(sim.solDefence && { solDefence: sim.solDefence }),
   };
 }

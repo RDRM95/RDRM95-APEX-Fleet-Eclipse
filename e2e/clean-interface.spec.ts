@@ -18,7 +18,10 @@ test('a click on the interface leaves no text caret, and nothing sticks out of t
   await page.click('[data-menu="quick-battle"]');
   await page.click('[data-action="launch"]');
   await expect(page.locator('[data-action="pause"]')).toBeVisible();
-  for (const selector of ['.hud-top .panel-title', '.hud-clock', '.hud-right .panel-title']) {
+  // With no unit selected, the empty inspection card is not a click target.
+  // Check the actual right-hand heading that the player sees instead.
+  await expect(page.locator('.hud-right .target-card')).toBeHidden();
+  for (const selector of ['.hud-top .panel-title', '.hud-clock', '.hud-right .panel-title:visible']) {
     await page.locator(selector).first().click();
     expect(await page.evaluate(() => window.getSelection()?.type), selector).toBe('None');
   }

@@ -16,6 +16,7 @@ let failed = false;
 for (const thread of ['worker', 'main']) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
+  page.setDefaultTimeout(120000);
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
   page.on('requestfailed', (r) => errors.push(`request failed: ${r.url().slice(0, 120)}`));
@@ -24,6 +25,20 @@ for (const thread of ['worker', 'main']) {
   await page.goto(pathToFileURL(file).href);
   await page.waitForSelector('[data-menu="quick-battle"]');
   await page.waitForFunction(() => getComputedStyle(document.getElementById('boot')).opacity === '0');
+  // Exercise a separate worker from the offline formation editor before
+  // deploying. A simulation-only bundle used to lose this second script.
+  await page.evaluate(() => new Promise((resolve, reject) => {
+    const planner = new Worker(globalThis.__formationPlanWorkerUrl);
+    const guard = setTimeout(() => { planner.terminate(); reject(Error('planner timed out')); }, 15000);
+    planner.onerror = e => { clearTimeout(guard); planner.terminate(); reject(Error(e.message)); };
+    planner.onmessage = ({data}) => {
+      clearTimeout(guard);
+      planner.terminate();
+      if (data.revision !== 19 || !(data.slots instanceof Map)) reject(Error('Invalid formation planner response'));
+      else resolve();
+    };
+    planner.postMessage({ revision: 19, seed: 19, groups: [] });
+  }));
   await page.evaluate(({ thread, config }) => { const app = window.reaperwar; app.prefs.simulationThread = thread; app.startBattle(config); }, { thread, config });
   await page.waitForFunction(() => window.reaperwar.battle.sim.tick > 10, null, { timeout: 150000 });
   const state = await page.evaluate(() => { const b = window.reaperwar.battle; return { tick: b.sim.tick, ships: b.sim.ships.length, worker: !!b.worker, drawCalls: b.view.renderer.info.render.calls }; });

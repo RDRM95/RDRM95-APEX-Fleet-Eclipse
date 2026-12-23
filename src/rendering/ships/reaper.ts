@@ -105,6 +105,17 @@ function tinted(g: THREE.BufferGeometry, k: number | ((p: THREE.Vector3) => numb
   return geom;
 }
 
+/** Warm metal visible through the dark organic plating. Tint only the
+ * recessed bearings, so the static and articulated meshes share one coat. */
+function bearingAlloy(part: THREE.BufferGeometry) {
+  const rgb = part.getAttribute('color');
+  for (let i = 0; i < rgb.count; i++) {
+    const tone = rgb.getX(i);
+    rgb.setXYZ(i, 3.5 * tone, 1.32 * tone, 0.42 * tone);
+  }
+  return part;
+}
+
 /** Merge that keeps the vertex-colour attribute (geometry.ts `merge` strips it). */
 function mergeTinted(geoms: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const parts = geoms.filter(g => g.attributes.position && g.attributes.position.count > 0).map(g => (g.index ? g.toNonIndexed() : g));
@@ -187,10 +198,16 @@ function grid(rows: number, cols: number, point: (i: number, j: number, out: THR
 
 /** Smooth closed loft of the carapace core between two stations. */
 function loft(sections: Section[], z0: number, z1: number, nz: number, nt: number, scale: Scale): THREE.BufferGeometry {
-  return grid(nz, nt, (i, j, out) => {
+  const skin = grid(nz, nt, (i, j, out) => {
     const z = z0 + (z1 - z0) * i / nz, th = (j / nt) * Math.PI * 2;
     sectionPoint(sectionAt(sections, z), th, scaleAt(scale, z, th), out);
   });
+  // The circumferential seam is duplicated at nt. Seal both ends without
+  // welding across the seam or introducing a row of coincident triangles.
+  const faces = Array.from(skin.getIndex()!.array), last = nz * (nt + 1);
+  for (let j = 1; j < nt - 1; j++) faces.push(0,j,j+1, last,last+j+1,last+j);
+  skin.setIndex(faces);
+  return skin;
 }
 
 /** Thick partial shell over the carapace: outer and inner skins plus four rims so every plate edge casts a lip shadow. */
@@ -299,14 +316,14 @@ function blade(ribs: Scute[], across: THREE.Vector3, tone = 1): THREE.BufferGeom
     faces.push(0, j, j + 1, b, b + j + 1, b + j);
   }
   body.setIndex(faces);
-  const plate = tinted(body, tone, 'curved');
+  const plate = tinted(body, tone, 'round');
   const color = plate.getAttribute('color');
   const uv = plate.getAttribute('uv');
-  const finish = [0.94, 1.16, 1.56, 0.44, 0.28, 0.44, 1.56, 1.16, 0.94];
+  const finish = [1.04, 1.12, 1.33, 0.42, 0.24, 0.42, 1.33, 1.12, 1.04];
   for (let i = 0; i < faces.length; i++) {
     uv.setXY(i, -1 - Math.floor(faces[i] / 9) / count, (faces[i] % 9) / 8);
     const f = tone * finish[faces[i] % 9];
-    color.setXYZ(i, f * 0.85, f * 0.98, f * 1.14);
+    color.setXYZ(i, f * 0.99, f * 0.95, f * 1.13);
   }
   return plate;
 }
@@ -816,7 +833,7 @@ export function buildReaper(opts: ReaperOpts): BuiltShip {
     pivot.add(upperMesh);
     staticArms.push(bake(upperGeom, root));
     // Bearing recessed in the hood.
-    const bearing = tinted(cylinderAlong(outward.clone().multiplyScalar(rootR * 0.3), joint, rootR * 0.71, rootR * 1.49, radial), 0.46);
+    const bearing = bearingAlloy(tinted(cylinderAlong(outward.clone().multiplyScalar(rootR * 0.3), joint, rootR * 0.71, rootR * 1.49, radial), 0.65));
     const bearingMesh = new THREE.Mesh(bearing, m.shell);
     bearingMesh.name = 'reaper-joint';
     pivot.add(bearingMesh);
@@ -852,7 +869,7 @@ export function buildReaper(opts: ReaperOpts): BuiltShip {
         [0.59, 0.26, 0.51, 0.38], [0.88, 0.15, 0.30, 0.2], [1, 0.16, 0.068, 0.09]], 1.23),
       shield(lowerCurve, [[0, -0.23, 0.2, 0.17], [0.28, -0.62, 0.16, 0.11],
         [0.65, -0.65, 0.105, 0.079], [0.99, -0.07, 0.12, 0.12]], 0.55),
-      tinted(lower.ring(0.81, 0.91, 6, lowerR, () => 1.5), 1.28, 'round'),
+      bearingAlloy(tinted(lower.ring(0.81, 0.91, 6, lowerR, () => 1.5), 1.42, 'round')),
     ];
     const hook = (z: number, offset: number) => lowerEnd.clone().addScaledVector(fwd, reach * z)
       .addScaledVector(outward, -offset * rootR);
@@ -870,12 +887,12 @@ export function buildReaper(opts: ReaperOpts): BuiltShip {
     const upperDir = upperEnd.clone().normalize();
     for (const sgn of [-1, 1]) {
       const boss = joint.clone().multiplyScalar(sgn * knuckleR * 1.22);
-      knuckleParts.push(tinted(cylinderAlong(boss, joint, knuckleR * 0.69, knuckleR * 0.194, 8), 1.37));
+      knuckleParts.push(bearingAlloy(tinted(cylinderAlong(boss, joint, knuckleR * 0.774, knuckleR * 0.194, 8), 1.64)));
       const hub = boss.clone().addScaledVector(joint, sgn * knuckleR * 0.091);
-      knuckleParts.push(tinted(cylinderAlong(hub, joint, knuckleR * 0.48, knuckleR * 0.089, 6), 0.22));
+      knuckleParts.push(tinted(cylinderAlong(hub, joint, knuckleR * 0.42, knuckleR * 0.089, 6), 0.31));
       const a = upperDir.clone().multiplyScalar(-reach * 0.07).addScaledVector(outward, knuckleR * 1.05).addScaledVector(joint, sgn * knuckleR * 0.55);
       const b = lowerDir.clone().multiplyScalar(reach * 0.08).addScaledVector(outward, knuckleR * 0.95).addScaledVector(joint, sgn * knuckleR * 0.55);
-      knuckleParts.push(tinted(cylinderBetween(a, b, knuckleR * 0.16, 5), 1.17));
+      knuckleParts.push(bearingAlloy(tinted(cylinderBetween(a, b, knuckleR * 0.16, 5), 1.28)));
       knuckleParts.push(tinted(cylinderBetween(a, a.clone().lerp(b, 0.45), knuckleR * 0.24, 5), 0.67));
     }
     const knuckleGeom = mergeTinted(knuckleParts);
@@ -922,7 +939,7 @@ export function buildReaper(opts: ReaperOpts): BuiltShip {
   eye.name = 'eye';
   group.add(eye);
   // Iris: a bright warm ring just inside the cowl so the eye reads at distance.
-  const iris = new THREE.Mesh(new THREE.TorusGeometry(A * 0.23, A * 0.03, 6, 20), m.iris);
+  const iris = new THREE.Mesh(new THREE.TorusGeometry(A * 0.23, A * 0.022, 4, 18), m.iris);
   iris.position.set(0, eyeY, eyeZ + A * 0.1);
   iris.name = 'eye';
   group.add(iris);
@@ -965,8 +982,8 @@ export function buildReaper(opts: ReaperOpts): BuiltShip {
     const length = (central ? 0.335 : destroyer ? 0.221 : 0.113) * L * (1 - 0.093 * Math.abs(i - 2));
     const spread = Math.cos(a) * A;
     const point = (z: number, x: number, y: number) =>
-      new THREE.Vector3(spread * x, -A * (y + (central ? 1.02 * Math.sin(z * 1.98) + 0.174 : 0)), z * length);
-    const thickness = central ? 0.142 : destroyer ? 0.134 : 0.11;
+      new THREE.Vector3(spread * x, -A * (y + (central ? 0.56 * Math.sin(z * 2.27) + 0.212 : 0)), z * length);
+    const thickness = central ? 0.176 : destroyer ? 0.134 : 0.11;
     const axis = new THREE.Vector3(-1, -0.33 * Math.cos(a), 0).normalize();
     const mandible = (nodes: number[][], tone: number) => blade(nodes.map(([z, x, y, w, d]): Scute =>
       [point(z, x, y), w * A * thickness, d * A * thickness]), axis, tone);
@@ -977,12 +994,12 @@ export function buildReaper(opts: ReaperOpts): BuiltShip {
         [0.791, 0.217, 0.28, 0.62, 0.59], [1, 0.02, 0.157, 0.046, 0.045]], 1.21),
     ];
     if (central) {
-      // A narrow cleft on the central palp, carried by the same hinge.
+      // Two overlapping cheek plates taper into one hooked central fang.
       for (const side of [-1, 1]) {
         const fork = (z: number, x: number, y: number) => point(z, 0, y).addScaledVector(new THREE.Vector3(side, 0, 0), A * x);
-        feelerParts.push(blade([[fork(0.24, 0.055, 0.254), A * 0.058, A * 0.082],
-          [fork(0.51, 0.192, 0.247), A * 0.081, A * 0.083], [fork(0.8, 0.155, 0.228), A * 0.043, A * 0.058],
-          [fork(0.91, 0.071, 0.156), A * 0.006, A * 0.008]], axis, 0.82));
+        feelerParts.push(blade([[fork(0.182, 0.108, 0.221), A * 0.073, A * 0.09],
+          [fork(0.419, 0.134, 0.277), A * 0.102, A * 0.096], [fork(0.679, 0.114, 0.31), A * 0.06, A * 0.082],
+          [fork(0.834, 0.075, 0.27), A * 0.014, A * 0.009]], axis, 0.82));
       }
     }
     const feeler = new THREE.Mesh(mergeTinted(feelerParts), m.shell);
@@ -1042,7 +1059,9 @@ export function buildReaper(opts: ReaperOpts): BuiltShip {
   ) : () => 0;
   group.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(group);
-  const overall = destroyer ? 1.6 : opts.spines ? 24 : 20;
+  // Scale the inner skeleton once. Engine nodes, the aperture and refits
+  // are in outer-root coordinates, as are mounts supplied by the simulation.
+  const overall = destroyer ? 1.6 : ascendant ? 300 : opts.spines ? 24 : 20;
   const fit = overall / Math.max(1e-6, bounds.max.z - bounds.min.z);
   const centreZ = (bounds.max.z + bounds.min.z) / 2;
   // Normalise the *whole articulated skeleton* under a single internal
@@ -1084,13 +1103,6 @@ export const buildReaperDestroyer = (): BuiltShip => buildReaper({ length: 0.95,
  */
 export const buildReaperAscendant = (): BuiltShip => {
   const built = buildReaper({ length: 11, arms: 6, armLengthFactor: .87, bodyRadiusFactor: .105, anchorRadiusFactor: .12, spines: true, variant: 'ascendant', tint: 0x9c2932 });
-  // The catalogue says 30 km. The base rig normalises a spined Reaper to 24 units (2.4 km), so scale from that,
-  // not from the Sovereign's 20: the old 30000/2000 left the Ascendant at 360 units (36 km).
-  const scale = 300 / built.lengthUnits;
-  built.group.scale.multiplyScalar(scale);
-  built.lengthUnits *= scale;
-  built.engineNodes = built.engineNodes.map(p => p.clone().multiplyScalar(scale));
-  if (built.muzzle) built.muzzle.multiplyScalar(scale);
   built.glowColor = 0xb53439;
   built.group.name = 'Ascendant Reaper — extragalactic AU';
   return built;

@@ -243,17 +243,24 @@ function station(y: Yard) {
 
 function frigate(y: Yard, id: string, side: number) {
   if (id === 'alliance_frigate') {
-    // The upper blue flash is kept clear. Each service panel follows the
-    // swept trailing edge, including the dark lower wing.
-    for (const face of [-1, 1]) {
-      const wing = (from: number, to: number) =>
-        y.patch((u, v, h) => {
-          const x = mix(from, to, u);
-          return point(side * x, (face > 0 ? -0.68 : -5.1) + face * 0.57 * h, 10 - 0.81 * x - 11 - 14 * v);
-        });
-      y.pennant(wing(22, 38));
-      y.radiator(wing(39, 62), 10);
-    }
+    // Follow the two distinct surfaces of the patrol frigate. The
+    // graphite spar is lower and narrower than the white wing skin.
+    const top = (x: number, h: number, z: number) => point(side * x, -0.68 + 0.29 * h, z);
+    const shoulder = y.patch((u, v, h) => top(21 + 15 * u, h, -6 - 13 * u - 9 * v));
+    y.pennant(shoulder, 2);
+    const blades = y.patch((u, v, h) => top(38 + 24 * u, h, -15 - 19 * u - (16 - 2 * u) * v));
+    y.radiator(blades, 14);
+    const flap = y.patch((u, v, h) => top(20 + 25 * u, h, -33 - 4 * u - (5 + 2 * u) * v));
+    y.d.band(flap, metal, .28, 0, 1, 0, 1, false, .05, .4);
+    y.d.band(flap, night, .34, .03, .95, .16, .67, false, .05, .45);
+    y.d.band(flap, amber, .39, .88, .935, .3, .53, true);
+    const ventral = y.patch((u, v, h) => point(side * (19 + 37 * u), -8.3 - .35 * h, -23 - 23 * u - (11 - 6 * u) * v));
+    y.radiator(ventral, 17);
+    // Ribbed coolant panel on the sloping top of each independent nacelle.
+    const duct = y.patch((u, v, h) => point(side * (74.9 + 6.2 * v), 4.1 - .05 * (3 + 18 * u) + .36 * h, -41 + 18 * u));
+    y.radiator(duct, 9);
+    const tail = y.patch((u, v, h) => point(side * (1.2 + .22 * h), 11 + v * 7.4, -52 + 10 * u - v * 9.4));
+    y.pennant(tail, 2);
   } else if (id === 'cerberus_frigate' || id === 'cerberus_phantom') {
     const stealth = id === 'cerberus_phantom';
     for (const face of [-1, 1]) {
@@ -368,7 +375,30 @@ function lineShip(y: Yard, dread: boolean, L: number) {
     const at = (x: number, h: number, z: number) => new Vector3(side * x, h, z).multiplyScalar(L / 1000);
     const rolled = (x: number, h: number, z: number) =>
       at(root + (x - root) * c + h * s, (dread ? -12 : -6) + h * c - (x - root) * s, z);
+    // Looking aft, each hull has a different set of working decks. Keep
+    // these end plates on the transom, entirely between the drive bells.
+    const transom = (z: number, x0: number, x1: number, low: number, high: number) =>
+      y.patch((u, v, h) => at(mix(x0, x1, u), mix(low, high, v), z - h));
+    const hatch = (p: Patch) => {
+      const d = y.d;
+      d.band(p, metal, .6, 0, 1, 0, 1, false, 0, .17, true);
+      d.band(p, night, .72, .02, .92, .07, .94, false, 0, .22);
+      for (let j = 0; j < 4; ++j) {
+        const t = .17 + .142 * j;
+        d.band(p, slate, .78, .02, .78, t, t + .106, false, .09);
+      }
+      d.band(p, y.paint, .84, .01, .81, .74, .87, false, .04);
+      d.band(p, pearl, .9, .02, .53, .75, .79, false, .04);
+      for (let i = 0; i < 5; ++i) {
+        const t = .09 + .14 * i;
+        d.band(p, i === 4 ? amber : y.lamp, .94, t, t + .064, .1, .13, true);
+      }
+    };
     if (dread) {
+      // Twin side collars and a high service gallery over a split lock.
+      hatch(transom(-430, 0, 10, -38, 3));
+      y.gallery(transom(-430, .6, 45, 8.3, 14), 11);
+      y.radiator(transom(-457, 28.5, 42.3, -18, -4), 6);
       // Split rails along the after blade. The armoured housings between
       // them remain exposed, with short inspection lamps on their roofs.
       y.pennant(
@@ -417,6 +447,11 @@ function lineShip(y: Yard, dread: boolean, L: number) {
         else y.radiator(p, 15);
       }
     } else {
+      // The cruiser has a tall tail with a pressurised upper deck. The
+      // lower doors sit eight stations farther forward on the spine.
+      hatch(transom(-470, 0, 17, -19, 21));
+      y.gallery(transom(-478, .5, 17.5, 43, 50), 5);
+      y.pennant(transom(-478, .5, 18, 29, 40), 2);
       y.gallery(
         y.patch((u, v, h) => at(28 + 1.5 * h, 32 + 6 * v, -443 + 114 * u)),
         12,

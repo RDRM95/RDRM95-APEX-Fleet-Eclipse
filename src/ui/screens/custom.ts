@@ -1,9 +1,11 @@
 import { freshSeed } from '@/core/rng';
-import { FTL_MIN_EXIT_KM, FTL_MIN_OPENING_KM, FTL_SPOOL_SECONDS } from '@/simulation/constants';
-import { portrait } from '../portraits';
+import { FTL_COMMAND_KM, FTL_MIN_EXIT_KM, FTL_MIN_OPENING_KM, FTL_SPOOL_SECONDS } from '@/simulation/constants';
+import { fleetNumbers } from './fleetNumbers';
 import { klendagonDuel, KLENDAGON_BRIEFING } from '@/scenarios/klendagon';
+import { normandyFlight } from '@/scenarios/normandy';
+import { witnessFlight, WITNESS_SEED } from '@/scenarios/witness';
 import { isUniqueHull } from '@/simulation/uniqueHulls';
-import { battleSizes, deploymentSummary, uniqueAssignments, fleetPreset, fourFleetPreset, type FleetPresetRules, type FleetSetup as Setup } from './fleetSize';
+import { battleSizes, deploymentSummary, fleetPreset, fourFleetPreset, type FleetPresetRules, type FleetSetup as Setup } from './fleetSize';
 import './fleetSize.css';
 import { scaleCounts } from '@/core/hardwareProfile';
 import type { App } from '../app';
@@ -15,7 +17,8 @@ import { FACTIONS } from '@/data/factions';
 import { SHIP_CLASS_LIST, getShipClass } from '@/data/ships';
 import { CONVERGENCE_FACTION_IDS, type ConvergenceFactionId, CROSSOVER_FACTION_IDS, MASS_EFFECT_FACTION_IDS, SANDBOX_FACTION_IDS, isCrossoverFaction } from '@/data/types';
 import { isShipAllowedInRules } from '@/timelines/lore';
-import { FORMATION_LABELS, type FormationType } from '@/simulation/types';
+import type { FormationType } from '@/simulation/types';
+import { formationPreview } from './formationPreview';
 import { storage } from '@/core/storage';
 
 const formatCount = (n: number) => n.toLocaleString('en-US');
@@ -93,18 +96,26 @@ function approachControls(input: Setup) {
     onchange: () => { input.ftlApproach = mode.value as Setup['ftlApproach']; },
   }, [
     el('option', { value: 'auto' }, 'Auto · Both sides jump when clear'),
+    el('option', { value: 'command' }, 'Choose in battle · AI stays at sublight'),
     el('option', { value: 'manual' }, 'Manual · You command, AI auto'),
     el('option', { value: 'off' }, 'Off · Both sides stay at sublight'),
   ]);
-  mode.value = input.ftlApproach ?? 'auto';
+  mode.value = input.ftlApproach ?? 'command';
   const options = el('div', {}, [
     el('label', { class: 'field' }, ['FTL approach', mode]),
-    el('small', { id: 'ftl-rules' }, `One jump per mobile fleet. Abort within ${FTL_SPOOL_SECONDS} seconds. Fleets exit at least ${FTL_MIN_EXIT_KM} km short of the enemy screen. No jump under fire, on hold, or with fixed defences in the fleet.`),
+    el('small', { id: 'ftl-rules' }, `Jump, fly at sublight or wait to align in the orders panel. One jump per mobile fleet. Abort within ${FTL_SPOOL_SECONDS} seconds. Fleets exit at least ${FTL_MIN_EXIT_KM} km short of the enemy screen. No jump under fire, on hold, or with fixed defences in the fleet.`),
   ]);
+  const notice = el('small', { 'data-action': 'ftl-notice' });
   const shortcut = el('button', {
     class: 'btn small', 'data-action': 'ftl-range',
-    onclick: () => { slider.value = String(FTL_MIN_OPENING_KM); updateDistance(); mode.focus(); },
-  }, `Set ${FTL_MIN_OPENING_KM} km for FTL approach`);
+    onclick: () => {
+      slider.value = String(FTL_MIN_OPENING_KM);
+      input.ftlApproach ??= 'auto';
+      mode.value = input.ftlApproach;
+      updateDistance();
+      mode.focus();
+    },
+  }, `Set ${FTL_MIN_OPENING_KM} km for automatic FTL options`);
   const slider = el('input', {
     type: 'range', min: 24, max: 600, step: 2, value: input.startingDistanceKm,
     'data-action': 'starting-distance', 'aria-label': 'Starting distance', oninput: () => updateDistance(),
@@ -114,11 +125,15 @@ function approachControls(input: Setup) {
     slider.setAttribute('aria-valuetext', `${input.startingDistanceKm} km`);
     options.hidden = input.startingDistanceKm < FTL_MIN_OPENING_KM;
     shortcut.hidden = !options.hidden;
+    notice.hidden = !options.hidden || input.startingDistanceKm < FTL_COMMAND_KM;
+    notice.textContent = input.ftlApproach === 'off' ? 'Sublight only · FTL disabled'
+      : 'FTL available in battle · Jump, stay at sublight or wait for formation.';
   };
   const updateDistance = () => { input.startingDistanceKm = Number(slider.value); showDistance(); };
   showDistance();
   return el('div', { class: 'approach-controls' }, [
-    el('label', { class: 'field' }, [distance, slider]), shortcut, options,
+    el('label', { class: 'field' }, [distance, slider]), notice, shortcut, options,
+    el('small', { 'data-action': 'travel-help' }, [el('strong', {}, 'Sublight travel'), ' · Out of range, ships can automatically divert barrier power to their drives. Normal recharge resumes when travel ends.']),
     el('small', {}, [el('strong', {}, 'Defence line'), ' · Stations and gun platforms deploy in front. Order Advance to send mobile ships ahead.']),
   ]);
 }
@@ -144,6 +159,7 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
         if (field.value === '') return;
         input.seed = Math.min(4294967295, Math.max(0, Math.floor(field.valueAsNumber)));
         lock.checked = seedLocked = true;
+        refreshCounts.forEach(refresh => refresh());
       },
       onchange: () => {
         if (field.value === '') roll();
@@ -153,6 +169,7 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
       input.seed = freshSeed();
       field.value = String(input.seed);
       lock.checked = seedLocked = false;
+      refreshCounts.forEach(refresh => refresh());
     }
     return el('div', { class: 'field' }, [
       el('label', { class: 'field' }, ['Battle seed', field]),
@@ -174,7 +191,7 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
     presetLoaded = true;
     const hive = location === 'collector_base';
     input = {
-      ...DEFAULT_INPUT, rulesId: input.rulesId, seed: input.seed, ftlApproach: input.ftlApproach,
+      ...DEFAULT_INPUT, rulesId: input.rulesId, seed: input.seed, ftlApproach: input.ftlApproach, normandyPlotArmour: input.normandyPlotArmour,
       sideA: { ...newFleet('alliance'), name: hive ? 'Omega 4 survey group' : 'Rim expedition',
         counts: hive ? { alliance_carrier: 1, alliance_cruiser: 2, alliance_frigate: 4 }
           : { alliance_dreadnought: 2, alliance_cruiser: 4, alliance_frigate: 8 } },
@@ -214,18 +231,6 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
   };
   const hasCrossoverFleet = () => [input.sideA, input.sideB, ...(input.extraA ?? []), ...(input.extraB ?? [])]
     .some(f => isCrossoverFaction(f.faction)) || isCrossoverFaction(input.reinforcementFaction ?? input.sideB.faction);
-  let unique = uniqueAssignments(input);
-  const limit = (id: string, counts?: Record<string, number>) => {
-    if (!isUniqueHull(id)) return {};
-    const owner = unique.get(id);
-    return { max: 1, disabled: !!owner && owner.counts !== counts, title: 'One per battle across all fleets and waves' };
-  };
-  const uniqueLabel = (id: string, counts?: Record<string, number>) => {
-    if (!isUniqueHull(id)) return null;
-    const owner = unique.get(id);
-    return el('small', { class: 'unique-note' }, owner && owner.counts !== counts
-      ? `Clear the count in ${owner.label || 'the other fleet'} to transfer` : 'Unique · One per battle');
-  };
   const normaliseRoster = () => {
     const rules = currentRules();
     input.rulesId = rules.id;
@@ -239,7 +244,7 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
       const clean: Record<string, number> = {};
       for (const [id, raw] of Object.entries(counts ?? {})) {
         const n = Math.max(0, Math.floor(Number(raw) || 0));
-        if (allowedClass(id, faction)) clean[id] = isUniqueHull(id) ? Math.min(n, 1) : n;
+        if (allowedClass(id, faction)) clean[id] = n;
         else removedHulls += n;
       }
       return clean;
@@ -260,12 +265,6 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
       removedHulls += count(input.reinforcementCounts ?? {}); removedFleets++;
       input.reinforcementFaction = input.sideB.faction; input.reinforcementCounts = {}; input.reinforcementTime = 0;
     } else input.reinforcementCounts = cleanCounts(input.reinforcementCounts ?? {}, reinforcementFaction);
-    unique = uniqueAssignments(input);
-    const rosters = [input.sideA, input.sideB, ...(input.extraA ?? []), ...(input.extraB ?? [])].map(f => f.counts);
-    rosters.push(input.reinforcementCounts);
-    for (const [id, owner] of unique) {
-      for (const counts of rosters) if (counts !== owner.counts && counts[id]) counts[id] = 0;
-    }
     if (removedHulls || removedFleets) rosterNotice = `${currentRules().strictLore ? 'Strict lore' : 'Mass Effect roster'} removed ${removedHulls} excluded hull${removedHulls === 1 ? '' : 's'}${removedFleets ? ` from ${removedFleets} crossover fleet${removedFleets === 1 ? '' : 's'}` : ''}. Any empty side needs permitted ships before launch.`;
   };
   const points = (counts: Record<string, number>, faction: CustomFaction) => Object.entries(counts).reduce((a, [id, n]) => a + ((SHIP_CLASS_LIST.find((c) => c.id === id && c.faction === faction)?.pointValue ?? 0) * n), 0);
@@ -332,10 +331,12 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
     ]),
     report,
   ]);
-  const loadDeployment = (setup: Setup) => {
+  const loadDeployment = (setup: Setup, lockPresetSeed = false) => {
     presetLoaded = true;
-    setup.seed = input.seed;
+    if (lockPresetSeed) seedLocked = true;
+    else setup.seed = input.seed;
     setup.ftlApproach ??= input.ftlApproach;
+    setup.normandyPlotArmour ??= input.normandyPlotArmour;
     input = setup;
     loadedFromBar = setup;
     rosterNotice = '';
@@ -343,6 +344,11 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
     body.scrollTop = 0;
     render();
   };
+  const includesSR2 = () => [...sideFleets('A'), ...sideFleets('B')].some(f => f.counts.normandy_sr2 > 0)
+    || (!!input.reinforcementTime && (input.reinforcementCounts?.normandy_sr2 ?? 0) > 0);
+  const isNormandyFlight = () => input.rulesId === 'prime_apex' && input.environment === 'relay' &&
+    input.sideB.counts.cerberus_omaha && input.sideA.counts.alliance_normandy_sr1 &&
+    input.sideA.counts.normandy_sr2 && input.sideA.counts.normandy_sr3 && input.sideA.counts.utah_sr4;
   const updateReport = () => {
     const { starting, later, total, classes } = deploymentSummary(input);
     const heavy = total >= HEAVY_BATTLE;
@@ -353,7 +359,7 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
       ? `${immediate.length} FLEET${immediate.length === 1 ? '' : 'S'} AT LAUNCH · ${formatCount(fighters)} FIGHTER${fighters === 1 ? '' : 'S'} DEPLOYED`
       : input.sideA.counts.cerberus_klendagon && input.sideB.counts.sovereign
         ? 'CERBERUS · DESTROY · ' + (input.rulesId === 'prime_apex' ? 'PRIME APEX' : currentRules().name.toUpperCase())
-        : 'SCENARIO BUILDER · UNITED FLEETS';
+        : isNormandyFlight() ? 'NORMANDY FLIGHT · PRIME APEX' : 'SCENARIO BUILDER · UNITED FLEETS';
     // Later launches from hangars are intentionally absent from the starting count.
     const summary = formatCount(starting) + ' at launch' + (later ? ' + ' + formatCount(later) + ' scheduled' : '');
     report.replaceChildren(
@@ -364,13 +370,50 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
     );
   };
 
-  /** One fleet card. `key` is the data-count prefix: 'sideA'/'sideB' for the main fleets (kept for the tests), 'A2'/'B3'… for extras. */
+  // Count edits must leave the active field, scroll positions and adjacent
+  // controls mounted. Only structural changes rebuild the fleet cards.
+  const refreshCounts: (() => void)[] = [];
+  const syncCounts = () => {
+    normaliseRoster();
+    updateReport();
+    const display = (key: string, n: number, value: number, suffix = '') => {
+      const badge = body.querySelector<HTMLElement>('[data-power="' + key + '"]');
+      if (badge) badge.textContent = hullCount(n) + ' · ' + power(value) + suffix;
+      const jump = body.querySelector<HTMLElement>('[data-jump-fleet="' + key + '"] strong');
+      if (jump) jump.textContent = formatCount(n);
+    };
+    for (const side of ['A', 'B'] as const) {
+      display(side, sideHulls(side), sidePoints(side));
+      sideFleets(side).forEach((fleet, i) => display(i ? side + (i + 1) : 'side' + side,
+        hulls(fleet.counts, fleet.faction), points(fleet.counts, fleet.faction)));
+    }
+    const reserve = input.reinforcementCounts ?? {};
+    const faction = input.reinforcementFaction ?? input.sideB.faction;
+    display('reinforcements', hulls(reserve, faction), points(reserve, faction), input.reinforcementTime ? '' : ' · not scheduled');
+    body.querySelector<HTMLElement>('.duel-note:not(.flight-note)')!.hidden = !(input.sideA.counts.cerberus_klendagon && input.sideB.counts.sovereign);
+    body.querySelector<HTMLElement>('.flight-note')!.hidden = !isNormandyFlight();
+    body.querySelector<HTMLElement>('.normandy-rule')!.hidden = !includesSR2();
+    refreshCounts.forEach(refresh => refresh());
+  };
+  const rosterEditor = (key: string, faction: CustomFaction, read: () => Record<string, number>, assign: (next: Record<string, number>) => void) => {
+    // Explicitly deployed fighters can be edited separately from hangar craft.
+    const classes = SHIP_CLASS_LIST.filter(c => c.faction === faction &&
+      (c.role !== 'fighter' || Object.hasOwn(read(), c.id)) && isShipAllowedInRules(c, currentRules()))
+      .sort((a, b) => Number(!!read()[b.id]) - Number(!!read()[a.id]) || Number(isUniqueHull(b.id)) - Number(isUniqueHull(a.id)));
+    const editor = fleetNumbers({
+      key, classes, read,
+      write: next => { assign(next); syncCounts(); },
+      description: c => c.role === 'fighter' ? 'Deployed with fleet'
+        : `${power(c.pointValue)} each · ${c.designProvenance.provenance === 'AU_MODIFIED' || isCrossoverFaction(c.faction) ? 'AU' : 'simulation'} estimate`,
+    });
+    refreshCounts.push(editor.refresh);
+    return editor.node;
+  };
+
+  /** Keep data-count prefixes stable for main and allied fleets. */
   const fleetCard = (f: CustomFleetInput, key: string, title: string, onRemove?: () => void) => {
-    // Only explicitly deployed fighters belong in the editor. Embarked
-    // craft still launch through their carrier's normal simulation rules.
-    const classes = SHIP_CLASS_LIST.filter((c) => c.faction === f.faction &&
-      (c.role !== 'fighter' || Object.hasOwn(f.counts, c.id)) && isShipAllowedInRules(c, currentRules()))
-      .sort((a, b) => Number(isUniqueHull(b.id)) - Number(isUniqueHull(a.id)));
+    const preview = formationPreview(f, key, () => input.seed);
+    refreshCounts.push(preview.refresh);
     return el('div', { class: 'entry-block', 'data-fleet-card': key, tabIndex: -1 }, [
       el('div', { class: 'row', style: { justifyContent: 'space-between' } }, [el('b', {}, title), el('span', { class: 'mono dim', 'data-power': key }, `${hullCount(hulls(f.counts, f.faction))} · ${power(points(f.counts, f.faction))}`)]),
       el('div', { class: 'row' }, [
@@ -383,8 +426,9 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
           delete f.oculus;
           render();
         } }, allowedFactions().map((fac) => el('option', { value: fac, selected: f.faction === fac }, FACTIONS[fac].name)))]),
-        el('label', { class: 'field', style: { flex: '1' } }, ['Formation', el('select', { onchange: (e: Event) => (f.formation = (e.target as HTMLSelectElement).value as FormationType) }, (Object.keys(FORMATION_LABELS) as FormationType[]).map((k) => el('option', { value: k, selected: f.formation === k }, FORMATION_LABELS[k])))]),
+        preview.field,
       ]),
+      preview.panel,
       el('div', { class: 'row' }, [
         el('label', { class: 'field', style: { flex: '2' } }, ['Fleet name', el('input', { type: 'text', value: f.name, onchange: (e: Event) => (f.name = (e.target as HTMLInputElement).value) })]),
         el('label', { class: 'field', style: { flex: '1' } }, ['Arrives at (s)', el('input', { type: 'number', min: 0, value: f.arrivalTime ?? 0, 'data-arrival': key, onchange: (e: Event) => { f.arrivalTime = Math.max(0, Number((e.target as HTMLInputElement).value) || 0); updateReport(); } })]),
@@ -395,15 +439,7 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
         if (value === 'setting') delete f.oculus; else f.oculus = Number(value);
       } }, [['setting', 'As set in Settings'], ['0', 'None'], ['4', '4'], ['8', '8 (wings)'], ['16', '16 (swarm)'], ['24', '24 (the most a ship carries)']].map(([value, label]) =>
         el('option', { value, selected: value === (f.oculus === undefined ? 'setting' : String(f.oculus)) }, label)))]) : null,
-      el('table', {}, [
-        el('tbody', {}, classes.map((c) => el('tr', {}, [
-          el('td', {class:'hull-line'}, [portrait(c.id),el('span',{},[c.name, uniqueLabel(c.id, f.counts), el('div', { class: 'dim', style: { fontSize: '10px' } }, c.role === 'fighter' ? 'Deployed with fleet' : `${power(c.pointValue)} each${c.designProvenance.provenance === 'AU_MODIFIED' || isCrossoverFaction(c.faction) ? ' · AU estimate' : ' · simulation estimate'}`)])]),
-          el('td', { class: 'num', style: { width: '6.2em' } }, el('input', { type: 'number', ...limit(c.id, f.counts), 'aria-label':c.name+' count', min: 0, value: f.counts[c.id] ?? 0, 'data-count': `${key}:${c.id}`, style: { width: '5.8em' }, onchange: (e: Event) => {
-            f.counts[c.id] = Math.max(0, Math.floor(Number((e.target as HTMLInputElement).value) || 0));
-            render();
-          } })),
-        ]))),
-      ]),
+      rosterEditor(key, f.faction, () => f.counts, next => { f.counts = next; }),
       onRemove ? el('button', { class: 'btn small danger', 'data-action': `remove-${key}`, onclick: onRemove }, 'Remove fleet') : null,
     ]);
   };
@@ -469,8 +505,10 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
   };
 
   const render = () => {
+    refreshCounts.length = 0;
     const place = isLocation(input.location) && LOCATIONS[input.location].environment === input.environment
       ? input.location : input.environment;
+    const patrol = input.sideA.name === 'Rift patrol' && input.sideA.counts.cerberus_carrier;
     const positions = Array.from(body.querySelectorAll('.grid3 > *'), node => node.scrollTop);
     normaliseRoster();
     rangeSelect.value = input.engagementRange ?? 'standard';
@@ -490,11 +528,28 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
         el('div', { class: 'col' }, [
           el('div', { class: 'panel orange' }, [
             el('div', { class: 'panel-title' }, 'CONDITIONS'),
-            input.sideA.counts.cerberus_klendagon && input.sideB.counts.sovereign ? el('section', { class: 'duel-note' }, [
-              el('strong', {}, 'PROJECT KLENDAGON · AU'),
-              el('p', {}, KLENDAGON_BRIEFING),
-              el('small', {}, 'After launch, select the prototype and press 3 to follow it.'),
-            ]) : null,
+            el('section', { class: 'duel-note', hidden: !(input.sideA.counts.cerberus_klendagon && input.sideB.counts.sovereign) }, [
+              el('strong', {}, patrol ? 'RIFT PATROL · PRIME APEX' : 'PROJECT KLENDAGON · AU'),
+              el('p', {}, patrol ? 'The Centurion launches sixteen fighters behind Klendagon. Ride with a pilot as the prototype turns to face Sovereign.' : KLENDAGON_BRIEFING),
+              el('small', {}, patrol ? `Open Director Studio to film this fight. With seed ${WITNESS_SEED}, look for Golden Kestrel at 3 seconds.`
+                : 'After launch, select the prototype and press 3 to follow it.'),
+            ]),
+            el('section', { class: 'duel-note flight-note', hidden: !isNormandyFlight() }, [
+              el('strong', {}, 'CHARON RELAY · BLACK FLEET'),
+              el('p', {}, 'Break Omaha’s blockade. Shepard and Joker fly the first SR-2 to deploy. Additional SR-2s have regular crews.'),
+              el('small', {}, 'Press J or K to follow each allied ship. Hold Shift to cycle through Cerberus instead.'),
+            ]),
+            el('section', { class: 'normandy-rule', hidden: !includesSR2() }, [
+              el('label', {}, [
+                el('input', { type: 'checkbox', 'data-option': 'normandy-plot-armour', checked: input.normandyPlotArmour !== false,
+                  'aria-describedby': 'normandy-rule-description',
+                  onchange: (e: Event) => { input.normandyPlotArmour = (e.target as HTMLInputElement).checked; },
+                }),
+                'Normandy plot armour',
+              ]),
+              el('small', { id: 'normandy-rule-description' },
+                'With this on, the first SR-2 survives while any ally is fighting. Once alone, Joker may attempt an emergency FTL escape.'),
+            ]),
             el('label', { class: 'field' }, ['Faction roster', el('select', { 'data-action': 'roster-mode', onchange: (e: Event) => {
               input.rosterMode = (e.target as HTMLSelectElement).value as 'mass_effect' | 'multiverse';
               if (input.rosterMode === 'multiverse' && (currentRules().category === 'canon' || currentRules().strictLore)) input.rulesId = 'multiverse_crossover';
@@ -546,17 +601,14 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
             el('div', { class: 'mono dim', 'data-power': 'reinforcements' }, `${hullCount(hulls(input.reinforcementCounts ?? {}, rf))} · ${power(points(input.reinforcementCounts ?? {}, rf))}${input.reinforcementTime ? '' : ' · not scheduled'}`),
             el('p', { class: 'dim', style: { fontSize: '10px' } }, 'This optional wave is shown separately from the main and allied fleet totals.'),
             el('label', { class: 'field' }, ['Arrival time (s, 0 = none)', el('input', { type: 'number', 'data-action': 'reinforcement-time', value: input.reinforcementTime ?? 0, min: 0, onchange: (e: Event) => {
-              input.reinforcementTime = Math.max(0, Number((e.target as HTMLInputElement).value) || 0); render();
+              input.reinforcementTime = Math.max(0, Number((e.target as HTMLInputElement).value) || 0); syncCounts();
             } })]),
             el('label', { class: 'field' }, ['Reinforcement faction', el('select', { 'data-faction': 'reinforcements', onchange: (e: Event) => {
               input.reinforcementFaction = (e.target as HTMLSelectElement).value as CustomFaction;
               input.reinforcementCounts = {};
               render();
             } }, allowedFactions().map((fac) => el('option', { value: fac, selected: rf === fac }, FACTIONS[fac].name)))]),
-            ...SHIP_CLASS_LIST.filter((c) => c.faction === rf && c.role !== 'fighter' && isShipAllowedInRules(c, currentRules())).map((c) => el('label', { class: 'field' }, [c.name, uniqueLabel(c.id, input.reinforcementCounts), el('input', { type: 'number', ...limit(c.id, input.reinforcementCounts), min: 0, value: input.reinforcementCounts?.[c.id] ?? 0, 'data-count': `reinforcements:${c.id}`, onchange: (e: Event) => {
-              input.reinforcementCounts = { ...(input.reinforcementCounts ?? {}), [c.id]: Math.max(0, Math.floor(Number((e.target as HTMLInputElement).value) || 0)) };
-              render();
-            } })])),
+            rosterEditor('reinforcements', rf, () => input.reinforcementCounts!, next => { input.reinforcementCounts = next; }),
           ]),
           el('div', { class: 'panel' }, [
             el('div', { class: 'panel-title' }, 'PRESETS'),
@@ -569,7 +621,7 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
                 rosterNotice = ''; render();
               } }, label)),
               el('button', { class: 'btn small', onclick: () => {
-                input = { ...structuredClone(DEFAULT_INPUT), seed: input.seed, ftlApproach: input.ftlApproach };
+                input = { ...structuredClone(DEFAULT_INPUT), seed: input.seed, ftlApproach: input.ftlApproach, normandyPlotArmour: input.normandyPlotArmour };
                 rosterNotice = '';
                 render();
               } }, 'Reference engagement (8 DN / 16 CA / 30 FF vs 4 capitals / 8 destroyers)'),
@@ -624,14 +676,37 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
   };
   render();
 
+  function launch(direct:boolean) {
+    normaliseRoster();
+    if (sideHulls('A') === 0 || sideHulls('B') === 0) return app.toast('BOTH SIDES NEED AT LEAST ONE SHIP');
+    void saveSetup();
+    app.selectTimeline(input.rulesId);
+    const config = buildCustomBattle({ ...input, ftlTransit: true }, app.getTimeline(input.rulesId));
+    if (isLocation(input.location)) config.worldState = { ...config.worldState, orbitalLocation: input.location };
+    app.startBattle(config);
+    if (direct) app.battle?.studio.open();
+  }
+
   return el('div', { class: 'screen' }, [
     el('div', { class: 'screen-header custom-heading' }, [
       el('h1', {}, 'CUSTOM BATTLE'), subheading,
-      el('button', {
-        class: 'btn small launch-duel', 'data-action': 'preset-klendagon',
-        title: 'Load a Prime APEX duel at 94 km. Keeps your seed and replaces both fleets.',
-        onclick: () => loadDeployment(klendagonDuel(input.seed)),
-      }, 'Klendagon vs Sovereign · AU'),
+      el('div', { class: 'encounter-buttons' }, [
+        el('button', {
+          class: 'btn small launch-flight', 'data-action': 'preset-normandy',
+          title: 'Load four Alliance ships against the Black Fleet at Charon Relay. Keeps your seed and replaces both fleets.',
+          onclick: () => loadDeployment(normandyFlight(input.seed)),
+        }, 'Normandy flight'),
+        el('button', {
+          class: 'btn small launch-flight', 'data-action': 'preset-witness',
+          title: `Load the carrier patrol over Earth and lock seed ${WITNESS_SEED}. Both fleets and the seed remain editable.`,
+          onclick: () => loadDeployment(witnessFlight(WITNESS_SEED), true),
+        }, 'Rift patrol'),
+        el('button', {
+          class: 'btn small launch-duel', 'data-action': 'preset-klendagon',
+          title: 'Load a Prime APEX duel at 94 km. Keeps your seed and replaces both fleets.',
+          onclick: () => loadDeployment(klendagonDuel(input.seed)),
+        }, 'Klendagon vs Sovereign · AU'),
+      ]),
     ]),
     presets,
     body,
@@ -646,15 +721,8 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
         void saveSetup();
         app.toast('CUSTOM BATTLE SAVED');
       } }, 'Save setup'),
-      el('button', { class: 'btn primary', 'data-action': 'launch-custom', onclick: () => {
-        normaliseRoster();
-        if (sideHulls('A') === 0 || sideHulls('B') === 0) return app.toast('BOTH SIDES NEED AT LEAST ONE SHIP');
-        void saveSetup();
-        app.selectTimeline(input.rulesId);
-        const config = buildCustomBattle(input, app.getTimeline(input.rulesId));
-        if (isLocation(input.location)) config.worldState = { ...config.worldState, orbitalLocation: input.location };
-        app.startBattle(config);
-      } }, 'Launch →'),
+      el('button', { class: 'btn', 'data-action':'direct-custom', title:'Start paused in Director studio', onclick:()=>launch(true) },'Direct'),
+      el('button', { class: 'btn primary', 'data-action': 'launch-custom', onclick: () => launch(false) }, 'Launch →'),
     ]),
   ]);
 }

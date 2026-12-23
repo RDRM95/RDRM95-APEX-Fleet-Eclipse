@@ -14,11 +14,11 @@ import type { BuiltShip } from './types';
 const GLOW = 0xe8f0ff;
 
 export function buildGethDreadnought(): BuiltShip {
-  return gethCarapace(11, 'geth_dreadnought', 0xa8c4ff, { belly: 20, shell: 24, tail: 20, well: 16, spine: 14, trough: 10, tube: 14, backLights: 6, flankLights: 9, claws: 2 });
+  return gethCarapace(11, 'geth_dreadnought', 0xa8c4ff, { belly: 20, shell: 24, tail: 20, well: 16, spine: 14, trough: 10, tube: 12, backLights: 6, flankLights: 9, claws: 2 });
 }
 
 export function buildGethCruiser(): BuiltShip {
-  return gethCarapace(5.2, 'geth', GLOW, { belly: 12, shell: 14, tail: 12, well: 8, spine: 8, trough: 6, tube: 8, backLights: 3, flankLights: 5, claws: 1, cruiser: true });
+  return gethCarapace(5.2, 'geth', GLOW, { belly: 12, shell: 14, tail: 12, well: 8, spine: 8, trough: 6, tube: 7, backLights: 3, flankLights: 5, claws: 1, cruiser: true });
 }
 
 /** How finely a carapace hull is drawn: faces round each loft, and how many lights and claws it carries. */
@@ -36,12 +36,20 @@ function gethCarapace(L: number, palette: string, glow: number, d: CarapaceDetai
     { z: 0.02, w: 0.124, top: 0.06, bottom: 0.07, y: -0.036 }, { z: -0.1, w: 0.106, top: 0.05, bottom: 0.068, y: -0.036 }, { z: -0.2, w: 0.086, top: 0.03, bottom: 0.05, y: -0.04 },
     { z: -0.26, w: 0.05, top: 0.016, bottom: 0.03, y: -0.044 },
   ];
-  if (d.cruiser) for (const st of belly) st.w *= 0.75;
+  // In the Rannoch profile (MEIMG-047, 306) the head has its own
+  // underside. It rises into the articulated waist before the abdomen.
+  for (const st of belly) {
+    if (d.cruiser) st.w *= .75;
+    if (st.z >= 0) {
+      st.y! += d.cruiser ? .008 : .018;
+      st.bottom! *= .81;
+    }
+  }
   add('hullDark', loft(belly, { sides: d.belly, power: P }));
   // Three shells, each lapping over the one behind: the step and the dark gap under it are the segment lines.
   const fore: LoftStation[] = [
     { z: 0.325, w: 0.04, top: 0.02, bottom: 0.03, y: -0.004 }, { z: 0.31, w: 0.088, top: 0.04, bottom: 0.044, y: -0.002 }, { z: 0.27, w: 0.122, top: 0.058, bottom: 0.05, y: 0.002 },
-    { z: 0.2, w: 0.138, top: 0.07, bottom: 0.05, y: 0.008 }, { z: 0.145, w: 0.143, top: 0.076, bottom: 0.048, y: 0.012 },
+    { z: 0.2, w: 0.138, top: 0.07, bottom: 0.05, y: 0.008 }, { z: 0.145, w: 0.143, top: 0.082, bottom: 0.048, y: 0.012 },
   ];
   const mid: LoftStation[] = [
     { z: 0.165, w: 0.134, top: 0.068, bottom: 0.044, y: 0.012 }, { z: 0.1, w: 0.138, top: 0.072, bottom: 0.044, y: 0.012 }, { z: 0.02, w: 0.137, top: 0.066, bottom: 0.042, y: 0.008 },
@@ -57,6 +65,12 @@ function gethCarapace(L: number, palette: string, glow: number, d: CarapaceDetai
     for (const st of mid) { st.w *= 0.79; st.top *= 0.81; }
     for (const st of aft) { st.w *= 1.16; st.top *= 0.76; }
   }
+  // A continuous stepped arch rather than three full cylindrical sections.
+  // Surround the abdomen with a deeper course of plates behind the waist.
+  for (const st of aft) {
+    st.top += .014;
+    st.bottom! += d.cruiser ? .013 : .021;
+  }
   for (const shell of [fore, mid, aft]) add('hull', loft(shell, { sides: d.shell, power: P }));
   // The tail: flat, swelling a little abaft the waist, then narrowing to a point that droops.
   const tail: LoftStation[] = [
@@ -64,45 +78,68 @@ function gethCarapace(L: number, palette: string, glow: number, d: CarapaceDetai
     { z: -0.36, w: 0.092, top: 0.018, bottom: 0.022, y: -0.05 }, { z: -0.44, w: 0.056, top: 0.012, bottom: 0.016, y: -0.062 }, { z: -0.487, w: 0.022, top: 0.006, bottom: 0.008, y: -0.07 },
     { z: -0.5, w: 0, top: 0, y: -0.073 },
   ];
+  for (const st of tail) {
+    // Broad paddle on the dreadnought, a diamond-shaped fan on the cruiser.
+    const gain = Math.max(0, Math.min(1, (st.z + .5) / .238));
+    st.top += gain * (d.cruiser ? .009 : .038);
+    st.bottom ??= 0;
+    st.bottom += gain * (d.cruiser ? .008 : .016);
+    st.w *= 1 + gain * (d.cruiser ? .19 : .035);
+  }
   add('hull', loft(tail, { sides: d.tail, power: 3 }));
   // Three wells in the tail's back: a raised rim and a black floor.
   for (const [x, z, r] of [[0.05, -0.265, 0.03], [-0.05, -0.265, 0.03], [0, -0.355, 0.027]] as const) {
-    const y = loftSurface(tail, x, z, 3);
-    add('hull', at(new THREE.TorusGeometry(r, r * 0.26, d.well > 12 ? 6 : 5, d.well).rotateX(Math.PI / 2), x, y - r * 0.05, z));
-    add('hullDark', at(new THREE.CylinderGeometry(r * 0.9, r * 0.9, r * 0.3, d.well), x, y - r * 0.02, z));
-    add('windows', at(new THREE.CylinderGeometry(r * 0.16, r * 0.16, r * 0.32, 8), x, y - r * 0.015, z));
+    // Wrap the annular lip and floor over the sloping deck. A horizontal
+    // disk protrudes through the plating at one edge and floats at the other.
+    function fitted(g: THREE.BufferGeometry) {
+      const p = g.getAttribute('position');
+      for (let i = 0; i < p.count; i++) {
+        const u = x + p.getX(i), v = z + p.getZ(i);
+        p.setXYZ(i, u, p.getY(i) + loftSurface(tail, u, v, 3), v);
+      }
+      g.computeVertexNormals();
+      return g;
+    }
+    add('hull', fitted(new THREE.TorusGeometry(r, r * .14, d.well > 12 ? 5 : 4, d.well).rotateX(Math.PI / 2)));
+    add('hullDark', fitted(new THREE.CylinderGeometry(r * .95, r * .95, r * .19, d.well).translate(0, -r * .055, 0)));
+    add('windows', fitted(new THREE.CylinderGeometry(r * .1, r * .1, r * .13, 6)));
   }
   // The spine shell down the back, and the troughs of lights either side of it.
   const within = (shell: readonly LoftStation[], x: number, z: number): number => (z <= shell[0].z && z >= shell[shell.length - 1].z ? loftSurface(shell, x, z, P) : -1);
   const top = (x: number, z: number): number => Math.max(within(fore, x, z), within(mid, x, z), within(aft, x, z));
   const spine: LoftStation[] = [];
-  for (const [z, w] of [[0.285, 0], [0.25, 0.018], [0.17, 0.036], [0.06, 0.042], [-0.04, 0.036], [-0.12, 0.022], [-0.165, 0]] as const) {
+  for (const [z, w] of [[0.233, 0], [0.21, 0.018], [0.17, 0.034], [0.06, 0.042], [-0.04, 0.036], [-0.12, 0.022], [-0.165, 0]] as const) {
     spine.push({ z, w, top: w > 0 ? 0.014 + w * 0.2 : 0, bottom: 0.012, y: top(0, z) - 0.004 });
   }
   add('accent', loft(spine, { sides: d.spine, power: 2.4 }));
   for (const side of [-1, 1] as const) {
+    // The dark sockets taper around the spine. Pin every light to the
+    // socket instead of lifting rows of bars above the shoulder.
     const trough: LoftStation[] = [];
-    for (const [z, w] of [[0.215, 0], [0.19, 0.012], [0.1, 0.018], [0.02, 0.016], [-0.02, 0]] as const) {
-      const x = side * 0.066;
-      trough.push({ z, w, top: 0.003, bottom: 0.006, x, y: top(x, z) });
+    const offset = d.cruiser ? .053 : .061;
+    for (const [z, w] of [[.186, .002], [.135, .021], [.07, .024], [.031, .018], [.009, .003]]) {
+      const x = side * offset;
+      trough.push({ z, w: w * (d.cruiser ? .65 : 1), top: .005, bottom: .014, x, y: top(x, z) - .002 });
     }
-    add('hullDark', loft(trough, { sides: d.trough, power: 4 }));
-    for (let i = 0; i < d.backLights; i++) { const z = 0.18 - i * (0.204 / d.backLights), x = side * (0.066 + (i % 2 ? 0.006 : -0.006)); add('windows', at(new THREE.BoxGeometry(0.005, 0.002, 0.012), x, top(side * 0.066, z) + 0.0036, z)); }
-    // Lights in the gap between shells and belly, and under the forehead.
-    for (let i = 0; i < d.flankLights; i++) { const z = 0.25 - i * (0.45 / d.flankLights); add('windows', at(new THREE.BoxGeometry(0.003, 0.004, 0.014), side * (loftWidth(belly, z) * 0.985), -0.04 + (i % 3) * 0.005, z)); }
-    // Dark laps under each shell's after edge.
-    for (const [shell, z] of [[fore, 0.147], [mid, -0.033]] as const) {
-      const rim: [number, number, number][] = [];
-      for (let i = 0; i <= 6; i++) { const x = side * loftWidth(shell, z) * (0.12 + 0.86 * i / 6); rim.push([x, loftSurface(shell, x, z, P) - 0.004, z - 0.004]); }
-      add('hullDark', tube(rim, () => 0.006, 5));
+    add('hullDark', loft(trough, { sides: d.trough, power: 3 }));
+    for (let i = 0; i < d.backLights; i++) {
+      const z = .14 - i * (.102 / d.backLights), x = side * (offset + (i % 2 ? .004 : -.003));
+      add('windows', at(new THREE.BoxGeometry(.0025, .002, .005), x, loftSurface(trough, x, z, 3), z));
+    }
+    for (let i = 0; i < d.flankLights; i++) {
+      const z = .238 - i * (.38 / d.flankLights);
+      add('windows', at(new THREE.BoxGeometry(.003, .002, .006), side * loftWidth(belly, z), z >= .02 ? -.024 : -.036, z));
     }
     // Claws under the belly: two pairs, hooked forward.
     for (const [z, reach] of ([[0.06, 0.05], [-0.01, 0.042]] as const).slice(0, d.claws)) {
-      add('hullDark', tube([[side * 0.06, -0.085, z], [side * 0.075, -0.115, z + 0.012], [side * 0.07, -0.085 - reach, z + 0.04], [side * 0.058, -0.094 - reach, z + 0.06]], (t) => 0.0085 * (1 - 0.8 * t) + 0.0012));
+      add('hullDark', tube([[side * .051, -.052, z], [side * .062, -.091, z + .008], [side * .06, -.054 - reach, z + .039], [side * .056, -.077 - reach, z + .042]], (t) => 0.0085 * (1 - 0.8 * t) + 0.0012));
     }
     // Flank plates on the tail and stub fins at its waist.
-    add('hull', at(loft([{ z: -0.2, w: 0.004, top: 0.014, bottom: 0.016 }, { z: -0.3, w: 0.009, top: 0.012, bottom: 0.016 }, { z: -0.4, w: 0.003, top: 0.007, bottom: 0.01, x: -side * 0.032, y: -0.016 }], { section: 'chamfer' }), 0, 0, 0)
-      .applyMatrix4(new THREE.Matrix4().makeTranslation(side * 0.1, -0.042, 0)));
+    add('hull', loft([
+      { z: -.153, w: .011, top: .018, x: side * .082, y: -.033 },
+      { z: -.273, w: .018, top: .036, x: side * .098, y: -.042 },
+      { z: -.4, w: .005, top: .012, x: side * .068, y: -.058 },
+    ], { sides: 8 }));
   }
   if (d.cruiser) {
     // The shell's deeply recessed cheeks continue into a pair of aft-biased fins.
@@ -151,20 +188,6 @@ function gethCarapace(L: number, palette: string, glow: number, d: CarapaceDetai
         ),
       );
       add(
-        'hullDark',
-        tube(
-          [
-            [s * 0.056, 0.025, 0.315],
-            [s * 0.096, 0.048, 0.268],
-            [s * 0.113, 0.062, 0.22],
-            [s * 0.105, 0.07, 0.165],
-            [s * 0.092, 0.072, 0.14],
-            [s * 0.089, 0.069, 0.1],
-          ],
-          (t) => 0.002 + 0.002 * Math.sin(Math.PI * t),
-        ),
-      );
-      add(
         'accent',
         loft(
           [
@@ -203,53 +226,91 @@ function gethCarapace(L: number, palette: string, glow: number, d: CarapaceDetai
           ),
         );
       }
-      // Angled inlay across the cap, following the curve of the casing.
-      for (const [a, b] of [
-        [0.25, 0.188],
-        [0.062, -0.017],
-        [-0.062, -0.153],
-      ]) {
-        const seam: [number, number, number][] = [];
-        for (let i = 0; i <= 6; i++) {
-          const z = a + ((b - a) * i) / 6,
-            x = s * (0.037 + 0.01 * i);
-          seam.push([x, top(x, z) - 0.001, z]);
-        }
-        add(
-          'hullDark',
-          tube(seam, () => 0.0026, 4),
-        );
-      }
     }
   }
-  // The crescent brow over the forehead, its horns hooked forward.
-  const brow = tube(
-    [
-      [-0.085, 0.03, 0.305],
-      [-0.078, 0.056, 0.268],
-      [-0.04, 0.078, 0.246],
-      [0, 0.086, 0.24],
-      [0.04, 0.078, 0.246],
-      [0.078, 0.056, 0.268],
-      [0.085, 0.03, 0.305],
-    ],
-    (t) => 0.004 + 0.009 * Math.sin(Math.PI * t),
-    7,
+  // Low double brow seated in the forward plates. The arc sweeps back
+  // from its crown and the outer ends fade into the shoulders.
+  for (const side of [-1, 1]) {
+    const brow: LoftStation[] = [];
+    for (const [z, u, w, rise] of [
+      [0.263, 0.001, 0.004, 0.003],
+      [0.254, 0.012, 0.015, 0.007],
+      [0.244, 0.032, 0.014, 0.012],
+      [0.23, 0.053, 0.009, 0.009],
+      [0.216, 0.065, 0.003, 0.002],
+    ]) {
+      const x = u * side * (d.cruiser ? 0.74 : 1);
+      brow.push({ z, x, y: top(x, z) - 0.002, top: rise, bottom: 0.013, w });
+    }
+    add('hull', loft(brow, { sides: d.cruiser ? 6 : 10, power: 2.7 }));
+  }
+
+  // Paired rails run through a continuous, tapered yoke, never across a
+  // blank gap. The Rannoch pod has split cheeks and a darker core.
+  add(
+    'hullDark',
+    loft(
+      [
+        { z: 0.29, w: 0.055, y: -0.009, top: 0.026 },
+        { z: 0.328, w: 0.032, y: -0.023, top: 0.021 },
+        { z: 0.373, w: 0.04, y: -0.045, top: 0.021 },
+      ],
+      { sides: 10, power: 3 },
+    ),
   );
-  add('hull', d.cruiser ? brow.scale(0.76, 0.83, 1) : brow);
-  // Neck and gun pod, slung forward and below.
-  add('hullDark', loft([
-    { z: 0.29, w: 0.03, top: 0.02, bottom: 0.02, y: -0.022 }, { z: 0.33, w: 0.024, top: 0.016, bottom: 0.016, y: -0.03 }, { z: 0.37, w: 0.024, top: 0.014, bottom: 0.016, y: -0.048 },
-  ], { sides: 10 }));
-  for (const z of [0.318, 0.334, 0.35]) add('accent', loft([{ z: z - 0.004, w: 0.028, top: 0.019, bottom: 0.019, y: -0.028 - (z - 0.318) * 0.45 }, { z: z + 0.004, w: 0.028, top: 0.019, bottom: 0.019, y: -0.03 - (z - 0.318) * 0.45 }], { sides: 10 }));
-  add('hull', loft([
-    { z: 0.352, w: 0.04, top: 0.03, bottom: 0.03, y: -0.058 }, { z: 0.372, w: 0.05, top: 0.036, bottom: 0.036, y: -0.06 }, { z: 0.43, w: 0.046, top: 0.028, bottom: 0.034, y: -0.068 },
-    { z: 0.475, w: 0.03, top: 0.014, bottom: 0.024, y: -0.082 }, { z: 0.5, w: 0.01, top: 0.004, bottom: 0.008, y: -0.094 },
-  ], { section: 'chamfer', chamfer: 0.36 }));
-  // The slot in the pod's upper face, the bore in it, and its sensor.
-  add('hullDark', at(new THREE.BoxGeometry(0.034, 0.012, 0.07).rotateX(0.3), 0, -0.05, 0.445));
-  for (const x of [-0.022, 0, 0.022]) for (const z of [0.385, 0.405]) add('hullDark', at(new THREE.BoxGeometry(0.011, 0.004, 0.011), x, -0.0235 - (z - 0.372) * 0.14, z));
-  add('windows', at(new THREE.BoxGeometry(0.02, 0.003, 0.004), 0, -0.047, 0.418));
+  for (const side of [-1, 1]) {
+    add(
+      'accent',
+      loft(
+        [
+          { z: 0.299, x: side * 0.023, w: 0.012, y: 0.003, top: 0.014 },
+          { z: 0.335, x: side * 0.021, w: 0.009, y: -0.013, top: 0.013 },
+          { z: 0.372, x: side * 0.023, w: 0.012, y: -0.03, top: 0.011 },
+        ],
+        { sides: 6, power: 3 },
+      ),
+    );
+    if (!d.cruiser)
+      add(
+        'hull',
+        loft(
+          [
+            { z: 0.346, x: side * 0.035, w: 0.015, y: -0.039, top: 0.014 },
+            { z: 0.372, x: side * 0.043, w: 0.016, y: -0.05, top: 0.021 },
+            { z: 0.408, x: side * 0.042, w: 0.014, y: -0.068, top: 0.016 },
+            { z: 0.452, x: side * 0.031, w: 0.009, y: -0.081, top: 0.013 },
+            { z: 0.481, x: side * 0.017, w: 0.006, y: -0.089, top: 0.008 },
+          ],
+          { sides: 10, power: 2.8 },
+        ),
+      );
+  }
+  add(
+    'hull',
+    loft(
+      [
+        { z: 0.345, w: 0.036, top: 0.026, bottom: 0.025, y: -0.045 },
+        { z: 0.373, w: d.cruiser ? 0.049 : 0.043, top: 0.036, bottom: 0.034, y: -0.054 },
+        { z: 0.42, w: 0.045, top: 0.03, bottom: 0.032, y: -0.065 },
+        { z: 0.475, w: 0.028, top: 0.019, bottom: 0.019, y: -0.081 },
+        { z: 0.5, w: 0.006, top: 0.005, bottom: 0.006, y: -0.094 },
+      ],
+      { sides: d.cruiser ? 10 : 14, power: 2.7 },
+    ),
+  );
+  add(
+    'hullDark',
+    loft(
+      [
+        { z: 0.391, w: 0.008, y: -0.025, top: 0.003 },
+        { z: 0.423, w: 0.012, y: -0.037, top: 0.006 },
+        { z: 0.472, w: 0.01, y: -0.065, top: 0.005 },
+      ],
+      { sides: 6, power: 3 },
+    ),
+  );
+  add('windows', at(new THREE.BoxGeometry(0.012, 0.003, 0.003), 0, -0.031, 0.418));
+
   const muzzle = new THREE.Vector3(0, -0.074 * L, 0.488 * L);
   add('hullDark', at(zCylinder(0.007, 0.009, 0.06, 10), 0, -0.074, 0.458));
   // Drives: three under the tail's after edge.
@@ -274,7 +335,7 @@ export function buildGethFrigate(): BuiltShip {
     { z: 0.325, w: 0.04, top: 0.02, bottom: 0.03, y: -0.004 }, { z: 0.27, w: 0.122, top: 0.058, bottom: 0.05, y: 0.002 }, { z: 0.145, w: 0.143, top: 0.076, bottom: 0.048, y: 0.012 },
     { z: 0.02, w: 0.137, top: 0.066, bottom: 0.042, y: 0.008 }, { z: -0.08, w: 0.118, top: 0.046, bottom: 0.036, y: -0.004 }, { z: -0.195, w: 0.092, top: 0.03, bottom: 0.03, y: -0.02 },
   ];
-  for (const st of shell) { st.w *= .78; st.top *= .82; }
+  for (const st of shell) { st.w *= .78; st.top *= .9; }
   add('hull', loft(shell, { sides: 10, power: P }));
   // The laps: dark bands across the back where the larger ships' shells overlap.
   for (const z of [0.14, -0.03]) {
@@ -305,8 +366,8 @@ export function buildGethFrigate(): BuiltShip {
         [
           { z: 0.025, w: 0.006, top: 0.005, bottom: 0.008, x: side * 0.076, y: -0.016 },
           { z: -0.1, w: 0.012, top: 0.012, bottom: 0.013, x: side * 0.109, y: -0.018 },
-          { z: -0.28, w: 0.02, top: 0.015, bottom: 0.017, x: side * 0.128, y: -0.031 },
-          { z: -0.438, w: 0.004, top: 0.006, bottom: 0.007, x: side * 0.147, y: -0.045 },
+          { z: -0.28, w: .024, top: .015, bottom: .017, x: side * .128, y: -.027 },
+          { z: -0.438, w: 0.004, top: 0.006, bottom: 0.007, x: side * .134, y: -.021 },
         ],
         { sides: 6, power: 2.2 },
       ),
@@ -316,22 +377,53 @@ export function buildGethFrigate(): BuiltShip {
       loft(
         [
           { z: -0.1, w: 0.006, top: 0.003, bottom: 0.003, x: side * 0.103, y: -0.006 },
-          { z: -0.28, w: 0.009, top: 0.003, bottom: 0.003, x: side * 0.127, y: -0.016 },
-          { z: -0.42, w: 0.003, top: 0.002, bottom: 0.002, x: side * 0.144, y: -0.039 },
+          { z: -0.28, w: 0.009, top: 0.003, bottom: 0.003, x: side * .127, y: -.013 },
+          { z: -0.42, w: 0.003, top: 0.002, bottom: 0.002, x: side * .134, y: -.021 },
         ],
         { sides: 4 },
       ),
     );
   }
-  // Neck and gun pod, slung forward and below; the bore ends at the muzzle.
-  add('hullDark', loft([{ z: 0.29, w: 0.03, top: 0.02, bottom: 0.02, y: -0.022 }, { z: 0.33, w: 0.024, top: 0.016, bottom: 0.016, y: -0.03 }, { z: 0.37, w: 0.024, top: 0.014, bottom: 0.016, y: -0.048 }], { sides: 6 }));
-  add('hull', loft([
-    { z: 0.352, w: 0.04, top: 0.03, bottom: 0.03, y: -0.058 }, { z: 0.372, w: 0.05, top: 0.036, bottom: 0.036, y: -0.06 }, { z: 0.43, w: 0.046, top: 0.028, bottom: 0.034, y: -0.068 },
-    { z: 0.475, w: 0.03, top: 0.014, bottom: 0.024, y: -0.082 }, { z: 0.5, w: 0.01, top: 0.004, bottom: 0.008, y: -0.094 },
-  ], { section: 'chamfer', chamfer: 0.36 }));
-  add('hullDark', at(new THREE.BoxGeometry(0.034, 0.012, 0.07).rotateX(0.3), 0, -0.05, 0.445));
-  add('windows', at(new THREE.BoxGeometry(0.02, 0.004, 0.005), 0, -0.047, 0.418));
+  // A slender sensor head flows straight into the cheek plates. Its
+  // tapered underside hangs lower than the forked stern.
+  add(
+    'hullDark',
+    loft(
+      [
+        { z: 0.29, w: 0.047, top: 0.025, y: -0.016 },
+        { z: 0.33, w: 0.025, top: 0.017, y: -0.03 },
+        { z: 0.378, w: 0.029, top: 0.017, y: -0.047 },
+      ],
+      { sides: 6 },
+    ),
+  );
+  add(
+    'hull',
+    loft(
+      [
+        { z: 0.33, w: 0.027, top: 0.018, y: -0.032 },
+        { z: 0.368, w: 0.042, top: 0.026, y: -0.041 },
+        { z: 0.42, w: 0.037, top: 0.022, bottom: 0.027, y: -0.05 },
+        { z: 0.475, w: 0.017, top: 0.018, bottom: 0.017, y: -0.066 },
+        { z: 0.5, w: 0.005, top: 0.004, bottom: 0.004, y: -0.078 },
+      ],
+      { sides: 8, power: 2.2 },
+    ),
+  );
+  add(
+    'hullDark',
+    loft(
+      [
+        { z: 0.355, w: 0.01, y: -0.019, top: 0.007 },
+        { z: 0.415, w: 0.006, y: -0.028, top: 0.005 },
+        { z: 0.465, w: 0.002, y: -0.046, top: 0.003 },
+      ],
+      { sides: 5 },
+    ),
+  );
+  add('windows', at(new THREE.BoxGeometry(0.01, 0.005, 0.004), 0, -0.025, 0.418));
   add('hullDark', at(zCylinder(0.007, 0.009, 0.06, 6, true), 0, -0.074, 0.458));
+
   const muzzle = new THREE.Vector3(0, -0.074 * L, 0.488 * L);
   const nodes = [new THREE.Vector3(0.062 * L, -0.06 * L, -0.38 * L), new THREE.Vector3(-0.062 * L, -0.06 * L, -0.38 * L)];
   for (const n of nodes) {

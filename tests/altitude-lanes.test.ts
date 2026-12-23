@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildCustomBattle, buildScenario } from '@/scenarios';
 import { BattleSimulation } from '@/simulation/battle';
-import { ALTITUDE_LANES, ALTITUDE_LANE_STEP, altitudeLane } from '@/simulation/ai';
+import { ALTITUDE_LANES, ALTITUDE_LANE_STEP, altitudeLane, engagementBand, fleetDecision } from '@/simulation/ai';
 import { sampleGeometry } from '@/simulation/engagementGeometry';
 
 /**
@@ -68,6 +68,36 @@ describe('altitude lanes', () => {
     // Every fleet on its own level: the closest pair is 1.8 km apart.
     for (let i = 1; i < sorted.length; i++) expect(sorted[i] - sorted[i - 1]).toBeGreaterThan(1.5);
     expect(overlaps).toBe(0);
+  });
+
+  it('finishes only the vertical leg within preferred range and respects an explicit hold', () => {
+    const wing = { faction: 'alliance', name: 'Wing', formation: 'line_abreast', counts: { alliance_cruiser: 1 } } as const;
+    const sim = new BattleSimulation(buildCustomBattle({
+      seed: 17, rulesId: 'prime_apex', environment: 'deep_space', theatreLayout: 'legacy_plane', startingDistanceKm: 60,
+      sideA: wing, extraA: [wing],
+      sideB: { faction: 'reaper', name: 'Enemy', formation: 'strike_wedge', counts: { reaper_destroyer: 1 } },
+    }));
+    const fleet = sim.fleets.get('custom-a2')!;
+    const cruiser = sim.ships.find(s => s.fleetId === fleet.spec.id)!;
+    const target = sim.ships.find(s => s.side === 'B')!;
+    const start = { ...fleet.anchor }, range = 12;
+    const { preferred } = engagementBand(cruiser, range);
+    // The gun line has just reached its preferred range. Leave only 10 m
+    // of vertical room before the next rise would put the line outside it.
+    target.pos = { ...start, z: start.z + Math.sqrt(preferred ** 2 - .01 ** 2) };
+    fleet.engagementMode = 'hold';
+    fleet.focusTargetId = target.id;
+    fleet.decisionTimer = 5;
+    fleet.engagementRange = range;
+    fleetDecision(sim, fleet, .2);
+    expect(fleet.anchor.x).toBe(start.x);
+    expect(fleet.anchor.z).toBe(start.z);
+    expect(fleet.anchor.y - start.y).toBeCloseTo(.01, 6);
+    target.pos.z = start.z + preferred / 2;
+    fleet.orders.order = 'hold_formation';
+    const held = { ...fleet.anchor };
+    fleetDecision(sim, fleet, .2);
+    expect(fleet.anchor).toEqual(held);
   });
 
   it('is reproducible: the same seed gives the same anchors', () => {

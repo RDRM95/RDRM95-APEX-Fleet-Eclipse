@@ -45,7 +45,7 @@ export function battleLocation(config: Pick<BattleConfig, 'scenarioId' | 'enviro
   }
   if (config.scenarioId === 'apex_horizon_guard') return 'horizon';
   const place = state?.orbitalLocation;
-  if (config.scenarioId === 'custom' && isLocation(place) && LOCATIONS[place].environment === config.environment)
+  if ((config.scenarioId === 'custom' || config.scenarioId.startsWith('apex-')) && isLocation(place) && LOCATIONS[place].environment === config.environment)
     return place;
   return config.environment;
 }

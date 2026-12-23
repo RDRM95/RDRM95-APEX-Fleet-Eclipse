@@ -318,14 +318,23 @@ describe('the overload torpedo', () => {
   });
 
   it('in a battle it strips barriers and barely marks hulls', () => {
-    const hits = impacts(raid, 'cerberus_overload_torpedo'), launched = fired(raid, 'cerberus_overload_torpedo');
+    // Keep the free-fire raid above for salvo cadence. In that fight the
+    // frigates concentrate on one already bare target. Give each pair its
+    // own dreadnought here so both fresh barriers take the overloads.
+    const strike = new BattleSimulation(battle({ cerberus_nemesis: 4 }, { alliance_dreadnought: 2 }, 2));
+    const pairs = strike.ships.filter(s => s.side === 'B');
+    const targets = strike.ships.filter(s => s.side === 'A');
+    targets.forEach((target, i) => strike.orderShipsAttack(pairs.slice(i * 2, i * 2 + 2).map(s => s.id), target.id));
+    while (!strike.finished && strike.time < 90) strike.step();
+    const hits = impacts(strike, 'cerberus_overload_torpedo'), launched = fired(strike, 'cerberus_overload_torpedo');
+    for (const target of targets) expect(hits.some(e => e.targetId === target.id && e.barrierDamage > 0)).toBe(true);
     const barrier = hits.reduce((n, e) => n + e.barrierDamage, 0), hull = hits.reduce((n, e) => n + e.hullDamage, 0);
     // Half of what was fired, or more, got through two dreadnoughts' lasers.
     expect(hits.length).toBeGreaterThanOrEqual(launched.length / 2);
     // Between them they took more than a dreadnought's whole barrier, and less than a twentieth of that off the hulls.
     expect(barrier).toBeGreaterThan(SHIP_CLASSES.alliance_dreadnought.barriers.value);
     expect(hull).toBeLessThan(barrier / 20);
-    expect(raid.events.some(e => e.type === 'barriers_down' && e.shipId.includes('alliance_dreadnought'))).toBe(true);
+    expect(strike.events.some(e => e.type === 'barriers_down' && e.shipId.includes('alliance_dreadnought'))).toBe(true);
     for (const e of hits) {
       // A torpedo that meets a barrier which can take all of it leaves the hull alone and takes 900 points off the barrier.
       if (e.hullDamage === 0) expect(e.barrierDamage).toBeCloseTo(900, 3);
@@ -375,7 +384,12 @@ describe('the turrets', () => {
   });
 
   it('sentry turrets fire at fighters and nothing else, in clips of eight', () => {
-    const sim = fight(battle({ cerberus_carrier: 1, cerberus_cruiser: 1 }, { alliance_carrier: 1 }, 1), 120);
+    // Keep the defending wing on deck. The squadrons can intercept one
+    // another well outside the carrier's nine-kilometre sentry envelope.
+    const sim = new BattleSimulation(battle({ cerberus_carrier: 1, cerberus_cruiser: 1 }, { alliance_carrier: 1 }, 1));
+    sim.issueOrders('custom-b', { fightersDeployed: false });
+    while (!sim.finished && sim.time < 120) sim.step();
+    expect(sim.ships.some(s => s.classId === 'cerberus_fighter')).toBe(false);
     const shots = fired(sim, 'cerberus_turret_battery');
     expect(shots.length).toBeGreaterThan(40);
     for (const shot of shots) expect(sim.ships.find(s => s.id === shot.targetId)?.role, shot.targetId).toBe('fighter');
@@ -390,8 +404,13 @@ describe('the turrets', () => {
     }
     // At least one whole clip of eight was fired without a pause.
     expect(clips).toBeGreaterThan(0);
-    // And they kill fighters.
-    expect(sim.ships.filter(s => s.classId === 'alliance_fighter' && !s.alive).length).toBeGreaterThan(0);
+    // Verify a sentry impact on a fighter's fatal tick. An unrelated
+    // fighter loss elsewhere in the battle would be insufficient.
+    const killed = impacts(sim, 'cerberus_turret_battery').some(e => {
+      const target = sim.getShip(e.targetId);
+      return target?.classId === 'alliance_fighter' && !target.alive && target.destroyedAt === e.t && e.hullDamage > 0;
+    });
+    expect(killed).toBe(true);
   }, 60000);
 });
 

@@ -9,12 +9,12 @@
   font-size: var(--unit);
   z-index: 5;
 }
-.hud :is(.hud-top, .hud-left, .hud-right, .hud-bottom) {
+.hud :is(.hud-top, .hud-left, .hud-right) {
   gap: var(--gutter);
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
 }
-.hud :is(.hud-top, .hud-left, .hud-right, .hud-bottom) > .panel {
+.hud :is(.hud-top, .hud-left, .hud-right) > .panel {
   min-width: 0;
   padding: .65em .8em;
   background: linear-gradient(113deg, var(--panel), #040c18e8), #0713205e;
@@ -30,7 +30,7 @@
   margin: 0 0 .54em;
 }
 .hud .panel-title > .btn { flex-shrink: 0; }
-.hud :is(.hud-top, .hud-left, .hud-right, .hud-bottom) .btn {
+.hud :is(.hud-top, .hud-left, .hud-right) .btn {
   font: 500 1em/1.05 var(--head);
   text-align: center;
   padding: .37em .5em;
@@ -50,7 +50,7 @@
 .hud .hud-top {
   inset: var(--gutter) var(--gutter) auto;
   display: grid;
-  grid-template-columns: 21fr 15fr 33fr 14fr 17fr;
+  grid-template-columns: 18fr 14fr 32fr 11fr 25fr;
   align-items: stretch;
 }
 .hud .hud-top > .panel { padding: .55em .7em; }
@@ -97,12 +97,17 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 3px;
 }
-.hud .hud-top .hud-speed { grid-template-columns: minmax(0, .74fr) minmax(0, 1.18fr) minmax(0, 1fr) minmax(0, .89fr); }
-.hud .hud-top .display-tools { grid-template-columns: 1.1fr 1fr; }
+/* Pause and the three slow rates above real time and fast-forward. */
+.hud .hud-top .hud-speed { grid-template-columns: minmax(22px, .8fr) minmax(0, 1.12fr) minmax(0, .96fr) minmax(0, 1.12fr); }
+.hud .hud-top .display-tools { grid-template-columns: 1fr .9fr 1.12fr; }
+.hud .display-tools [data-action="director-studio"] { border-color: var(--line); color: var(--cyan); }
+.hud .display-tools [data-action="shortcuts"] { color: var(--cyan); font-family: var(--mono); }
+@container (max-width: 1350px) {
+  .hud .display-tools [data-action="director-studio"] span { display: none; }
+}
 .hud .display-tools .hud-panels-toggle { display: block; }
 .hud .hud-top .btn { padding: .25em .12em; letter-spacing: .02em; }
-.hud .hud-speed .btn { font: 500 .93em var(--mono); }
-.hud .hud-speed [data-action='pause'] { grid-row: span 2; }
+.hud .hud-top .hud-speed .btn { font-variant-numeric: tabular-nums; padding-inline: 0; }
 .hud .hud-top [data-action='menu'] { color: var(--orange); }
 .hud .camera-cue {
   font: 500 1.08em var(--sans);
@@ -127,7 +132,7 @@
 .hud .hud-timeline small { display: block; font-size: .93em; }
 
 /* Keep flight space clear. Panels are an explicit opt-in in the seat, or on a narrow window. */
-.hud:not(.panels-open) :is(.hud-left, .hud-right, .hud-bottom), .hud.at-helm .hud-bottom { display: none; }
+.hud:not(.panels-open) :is(.hud-left, .hud-right) { display: none; }
 .hud .hud-left { left: var(--gutter); top: var(--hud-left-top); width: var(--rail); }
 .hud .hud-right { right: var(--gutter); top: var(--hud-right-top); width: var(--orders); }
 .hud :is(.hud-left,.hud-right) { bottom: var(--gutter); height: auto; }
@@ -166,8 +171,10 @@
 .hud .orders .btn { padding: .53em .23em; }
 .hud .ship-actions { margin-bottom: .66em; }
 .hud .ship-actions[hidden] { display: none; }
-.hud .command-help { color: var(--text-dim); line-height: 1.45; margin-top: .6em; }
-.hud .command-help summary { cursor: pointer; color: var(--cyan); }
+.hud .target-card.no-selection { display: none; }
+.hud .fire-notes { color: var(--text-dim); line-height: 1.4; margin-top: .5em; }
+.hud .fire-notes summary { cursor: pointer; color: var(--cyan); }
+.hud .fire-notes p { margin: .5em 0; }
 .hud .target-panel .stat {
   grid-template-columns: 32% minmax(0, 1fr);
   font-size: .93em;
@@ -185,26 +192,29 @@
 .hud .stat[data-gauge='Armour'] { --ink: #c6d5df; }
 .hud .stat[data-gauge='Heat'] { --ink: var(--red); }
 .hud .battery-readiness, .hud .intel { font-size: .92em; }
-.hud .intel .headline { letter-spacing: .04em; display: flex; justify-content: space-between; }
-.hud .hud-bottom {
-  left: calc(var(--rail) + 2 * var(--gutter));
-  right: calc(var(--orders) + 2 * var(--gutter));
-  bottom: var(--gutter);
-  justify-content: center;
+.hud .intel .headline { letter-spacing: .04em; }
+.hud .hud-right .intel-panel summary {
+  display: list-item;
+  cursor: pointer;
+  margin-bottom: 0;
 }
-.hud .hud-bottom > .panel { max-height: 17cqh; overflow-y: auto; scrollbar-width: thin; }
-.hud .signal-panel { flex: 1 1 auto; max-width: 45em; }
-.hud .comms { overflow: auto; max-height: 10cqh; font: 500 .92em/1.45 var(--mono); scrollbar-width: thin; }
-.hud .comms:empty::after { content: 'Listening for transmissions'; color: var(--text-dim); }
-.hud .kill-scoreboard { width: min(46%, 28em); }
-.hud .kill-type-list { max-height: 7cqh; font-size: .92em; }
+.hud .intel-panel .threat-level {
+  display: block;
+  color: var(--text-dim);
+  font: 500 1.1em var(--head);
+  margin: .36em 0 0 1.08em;
+}
+.hud .intel-panel .threat-level::before { content: 'Threat · '; }
+.hud .intel-panel .intel { margin-top: .65em; }
+.hud .hud-left .kill-scoreboard { width: 100%; max-width: none; max-height: 20cqh; overflow-y: auto; }
+.hud .hud-left .kill-scoreboard:has(.kill-score-columns[hidden]) .panel-title { margin: 0; }
+.hud .kill-type-list { max-height: 10cqh; font-size: .92em; }
 .hud .kill-score-columns > div > strong, .hud .kill-type-row { font: 500 .88em var(--mono); }
-.hud .subtitle { bottom: 20cqh; max-width: 48%; }
 .hud .toast { top: var(--hud-notice-top); letter-spacing: .13em; background: #040c18df; }
 .hud .screen > .panel { overflow-y: auto; max-height: 96cqh; max-width: 95%; }
 
 @container (max-width: 1160px) {
-  .hud .hud-top { grid-template-columns: 22fr 17fr 40fr 21fr; }
+  .hud .hud-top { grid-template-columns: 20fr 16fr 36fr 28fr; }
   .hud .hud-timeline { display: none; }
   .hud .camera-keys .btn::before { display: none; }
 }
@@ -212,7 +222,6 @@
   .hud .hud-top { grid-template-columns: 1fr 1fr 1.3fr; }
   .hud .camera-bank { grid-row: 2; grid-column: 1 / -1; }
   .hud .hud-top .camera-keys { grid-template-columns: repeat(10, minmax(0, 1fr)); }
-  .hud .hud-bottom { display: none; }
   .hud .hud-left, .hud .hud-right { width: min(46%, 290px); }
 }
 @container (max-width: 650px) {
@@ -259,7 +268,7 @@
    place. The browsing controls never modify the player's selection. */
 .hud .camera-bank .panel-title { min-width: 0; align-items: center; }
 .hud .camera-cue { flex: 1; text-align: right; }
-.hud .browse-cameras, .hud .hud-utilities { display: flex; gap: 3px; }
+.hud .browse-cameras { display: flex; gap: 3px; }
 .hud .browse-cameras { flex: 0 0 auto; }
 .hud .hud-top .browse-cameras .btn {
   min-width: 2.05em;
@@ -273,9 +282,6 @@
   font: 500 1.45em/1 var(--sans);
   padding: 0;
 }
-.hud .hud-utilities [data-action='menu'] { flex: 1; }
-.hud .hud-utilities [data-action='shortcuts'] { min-width: 2.25em; color: var(--cyan); font-family: var(--mono); }
-.hud .command-help { width: 100%; }
 .hud .rail-tabs { display: none; }
 .hud .target-name { display: block; font: 600 1.38em/1.05 var(--head); letter-spacing: .025em; }
 .hud .target-class { margin: .24em 0 .66em; font-size: .97em; }
@@ -427,3 +433,98 @@
   .hud .battle-guide .btn { margin-left: auto; }
   .hud .guide-body { padding: .5em 1em 1em; }
 }
+
+/* One caption per transmission. The battle surface underneath stays clickable.
+   The optional archive takes the place of the ships rail while open. */
+.hud .signal-panel[hidden], .hud .radio-caption[hidden],
+.hud:has(.signal-panel:not([hidden])) :is(.radio-caption,.hud-left) { display: none; }
+.hud.hidden:not(.none) .radio-caption:not([hidden]) { display: block; }
+.hud .radio-caption, .hud .radio-entry {
+  --radio-ink: #8ddaff;
+  text-align: left;
+  overflow-wrap: anywhere;
+  color: #eff7ff;
+}
+.hud [data-net='hostile'] { --radio-ink: #ff9a83; }
+.hud .radio-caption {
+  position: absolute;
+  pointer-events: none;
+  max-width: none;
+  width: min(36em, calc(100% - 4 * var(--gutter)));
+  bottom: clamp(12px, 3cqh, 42px);
+  font: 500 clamp(15px, 1.08cqw, 22px)/1.34 var(--sans);
+  padding: .64em 1em .73em;
+  background: linear-gradient(104deg, #091b2cf5, #050e1de6);
+  border: 1px solid #95bce630;
+  border-left: .17em solid var(--radio-ink);
+  border-radius: 2px;
+  box-shadow: 0 8px 30px #0005;
+}
+.hud.panels-open .radio-caption {
+  left: calc((100% + var(--rail) - var(--orders)) / 2);
+  max-width: calc(100% - var(--rail) - var(--orders) - 5 * var(--gutter));
+}
+.hud .radio-caption header, .hud .radio-entry header {
+  display: flex;
+  align-items: center;
+  gap: .65em;
+  text-transform: uppercase;
+  font: 600 .87em var(--head);
+  letter-spacing: .105em;
+  color: var(--radio-ink);
+  margin: 0 0 .28em;
+}
+.hud .radio-caption time, .hud .radio-entry time {
+  font: 400 .84em var(--mono);
+  margin-left: auto;
+  color: #abc2d7;
+  letter-spacing: .04em;
+}
+.hud .radio-signal {
+  flex: none;
+  width: 1.7em;
+  height: 1em;
+  background: repeating-linear-gradient(90deg, currentColor 0 9%, transparent 9% 15%);
+  clip-path: polygon(0 35%, 15% 35%, 15% 12%, 30% 12%, 30% 30%, 45% 30%, 45% 0, 60% 0, 60% 28%, 75% 28%, 75% 18%, 90% 18%, 90% 38%, 100% 38%, 100% 62%, 90% 62%, 90% 82%, 75% 82%, 75% 72%, 60% 72%, 60% 100%, 45% 100%, 45% 70%, 30% 70%, 30% 88%, 15% 88%, 15% 65%, 0 65%);
+}
+.hud:not(.none) .signal-panel:not([hidden]) {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: .75em;
+  top: var(--hud-left-top, 118px);
+  bottom: var(--gutter);
+  left: var(--gutter);
+  width: min(30em, calc(100% - 2 * var(--gutter)));
+  padding: 1em;
+  background: linear-gradient(125deg, var(--panel), #061120f5), #061120d4;
+  border-top: 2px solid var(--cyan);
+  z-index: 13;
+}
+.hud .signal-panel .panel-title { display: flex; justify-content: space-between; align-items: center; }
+.hud .caption-settings, .hud .radio-modes { display: flex; align-items: center; gap: .4em; }
+.hud .caption-settings { color: var(--text-dim); justify-content: space-between; font-weight: 500; }
+.hud .radio-modes .btn { min-width: 3.5em; }
+.hud .radio-modes .btn[aria-pressed='true'] { border-color: var(--cyan); box-shadow: inset 0 -2px var(--cyan); }
+.hud .comms {
+  flex: 1;
+  overflow: auto;
+  max-height: none;
+  font: 500 max(14px, 1.05em)/1.35 var(--sans);
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.hud .comms:empty::after { content: 'Listening for transmissions'; color: var(--text-dim); }
+.hud .radio-entry { border-top: 1px solid var(--quiet-line); padding: .86em .4em; }
+@container (max-width: 959px) {
+  .hud.panels-open .radio-caption, .hud.fc-open .radio-caption { display: none; }
+  .hud .hud-top .display-tools { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (max-width: 650px) {
+  .hud .hud-top { grid-template-columns: 2fr 3fr; }
+  .hud .hud-top .display-tools .btn { padding: .15em; line-height: 1.05; }
+  .hud .hud-top .display-tools { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hud .hud-top .hud-speed .btn { font-size: .9em; }
+}
+
+.hud.hidden:has(.signal-panel:not([hidden])) .radio-caption:not([hidden]) { display: none; }

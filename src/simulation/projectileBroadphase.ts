@@ -38,7 +38,8 @@ export class FleetGrid {
     if (p.z > this.maxZ) this.maxZ = p.z;
   }
 
-  build(ships: readonly ShipState[], size: number): void {
+  /** Optional packed axes contain the same snapshot as the ship list. */
+  build(ships: readonly ShipState[], size: number, snapX?: Float64Array, snapZ?: Float64Array): void {
     this.x0 = Math.floor(this.minX / size); this.x1 = Math.floor(this.maxX / size);
     this.z0 = Math.floor(this.minZ / size); this.z1 = Math.floor(this.maxZ / size);
     this.sparse = undefined;
@@ -64,6 +65,17 @@ export class FleetGrid {
     // Reverse insertion keeps each cell in original ship order. The stored
     // head and next links are one-based so zero-initialised storage represents empty cells.
     const heads = this.heads, next = this.next;
+    if (snapX && snapZ) {
+      // Target acquisition has already snapped each axis. Reading those
+      // contiguous numbers avoids a second pass through cold ship objects.
+      for (let j = this.count - 1; j >= 0; j--) {
+        const i = this.members[j];
+        const key = (Math.floor(snapX[i] / size) - this.x0) * stride + (Math.floor(snapZ[i] / size) - this.z0);
+        next[i] = heads[key];
+        heads[key] = i + 1;
+      }
+      return;
+    }
     for (let j = this.count - 1; j >= 0; j--) {
       const i = this.members[j], p = ships[i].pos;
       const key = (Math.floor(p.x / size) - this.x0) * stride + (Math.floor(p.z / size) - this.z0);

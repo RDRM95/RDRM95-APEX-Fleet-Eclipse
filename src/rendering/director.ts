@@ -38,9 +38,18 @@ export function cinematicPair(ships: readonly ShipState[], rng: Rng, previousId?
 export function cinematicWing(ships: readonly ShipState[], leaderId: string): string[] {
   const leader = ships.find(s => s.id === leaderId && s.alive && !s.escaped);
   if (!leader) return [];
-  const members = ships.filter(s => s.alive && !s.escaped && s.fleetId === leader.fleetId && s.role !== 'fighter')
-    .sort((a, b) => distance(a.pos, leader.pos) - distance(b.pos, leader.pos) || a.id.localeCompare(b.id))
-    .slice(0, 12);
+  const members: ShipState[] = [], keys: number[] = [];
+  for (const s of ships) {
+    if (!s.alive || s.escaped || s.fleetId !== leader.fleetId || s.role === 'fighter') continue;
+    const x = s.pos.x - leader.pos.x, y = s.pos.y - leader.pos.y, z = s.pos.z - leader.pos.z;
+    const key = x*x + y*y + z*z;
+    let i = members.length;
+    while (i > 0 && (keys[i-1] > key || (keys[i-1] === key && members[i-1].id.localeCompare(s.id) > 0))) {
+      if (i < 12) { keys[i] = keys[i-1]; members[i] = members[i-1]; }
+      --i;
+    }
+    if (i < 12) { keys[i] = key; members[i] = s; }
+  }
   return members.length >= 6 ? members.map(s => s.id) : [];
 }
 
@@ -61,7 +70,9 @@ export type ShotKind =
 
 export type ShotMoveKind = 'arc' | 'push' | 'pull' | 'rise' | 'flyby';
 
+export type Staging = 'wing' | 'keel' | 'reverse';
 export interface ShotPlan {
+  staging?: Staging;
   kind: ShotKind;
   fromId: string;
   toId?: string;
@@ -172,4 +183,32 @@ export function planShot(ships: readonly ShipState[], rng: Rng, memory: ShotMemo
     if (draw <= 0) { move = open[i]; break; }
   }
   return { kind, fromId: ship.id, toId, move, side, hold, wide };
+}
+
+/** Intercut battle coverage with fast close passes. Only the director's
+ * private RNG is used. A weighted reservoir needs no sort or roster copy. */
+export function planCoverage(ships: readonly ShipState[], rng: Rng, memory: ShotMemory, rate = 1): ShotPlan | undefined {
+  const beat = memory.count % 6;
+  const pass = beat === 1 || beat === 3 || beat === 5;
+  const normal = pass ? undefined : planShot(ships, rng, memory, rate);
+  if (normal) return normal;
+  let wing: ShipState | undefined, hull: ShipState | undefined;
+  let wingSum = 0, hullSum = 0;
+  for (const s of ships) {
+    if (!s.alive || s.escaped || (s.rearmTimer ?? 0) > 0) continue;
+    const fresh = s.id === memory.fromId ? .035 : 1;
+    if (s.role === 'fighter') {
+      const active = s.rearming ? .05 : s.targetId ? 5 : 1;
+      const weight = fresh * active * (s.squadron?.seat === 1 ? 1.8 : 1);
+      if (rng.next() * (wingSum += weight) < weight) wing = s;
+    } else {
+      const weight = fresh * (s.isNormandy ? 18 : (s.targetId ? 2 : 1) * (CAPITALS.includes(s.role) ? 2 : 1));
+      if (rng.next() * (hullSum += weight) < weight) hull = s;
+    }
+  }
+  const subject = !hull || (beat === 1 && wing) ? wing : hull;
+  if (!subject) return undefined;
+  const staging = subject === wing ? (beat === 3 ? 'reverse' : 'wing') : beat === 3 ? 'keel' : 'reverse';
+  const hold = (staging === 'wing' ? 5.4 : staging === 'keel' ? 8 : 6.3) + rng.next()*1.7;
+  return { fromId: subject.id, kind: 'pass', move: 'arc', staging, side: rng.next() > .5 ? 1 : -1, hold, wide: false };
 }

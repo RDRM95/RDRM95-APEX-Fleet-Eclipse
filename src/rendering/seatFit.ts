@@ -24,6 +24,11 @@ export const BRIDGE_FORWARD_LIMIT = 0.4;
 const SHOULDERS = [-0.035, 0.035, -0.07, 0.07];
 const STATIONS = 14;
 
+interface CanopyReading {
+  /** Clearance over the nose and both shoulders of a piloted craft, in model units. */
+  canopyHeight(forward: number): number;
+}
+
 export interface HullReading {
   /** Height of the hull's back at this place across (x) and along (z) the hull; −Infinity where there is no hull. */
   top(x: number, z: number): number;
@@ -32,7 +37,7 @@ export interface HullReading {
 }
 
 /** Read the hull from its meshes. Sprites (engine glows) are not hull. */
-export function readHull(group: THREE.Object3D, length: number): HullReading {
+export function readHull(group: THREE.Object3D, length: number): HullReading & CanopyReading {
   group.updateMatrixWorld(true);
   const meshes: THREE.Mesh[] = [];
   group.traverse((o) => {
@@ -51,6 +56,27 @@ export function readHull(group: THREE.Object3D, length: number): HullReading {
     return hits;
   };
   return {
+    canopyHeight(forward) {
+      // Check the full geometry in the cockpit frame. A single scan per
+      // class also catches slim fins between the old centre-line rays.
+      const m = new THREE.Matrix4();
+      let top = -Infinity;
+      const nose = Math.tan(THREE.MathUtils.degToRad(19));
+      const side = Math.tan(THREE.MathUtils.degToRad(10));
+      for (const mesh of meshes) {
+        const pos = mesh.geometry.getAttribute('position');
+        m.multiplyMatrices(inverse, mesh.matrixWorld);
+        for (let i=0; i<pos.count; ++i) {
+          local.fromBufferAttribute(pos, i).applyMatrix4(m);
+          const dz = local.z / length - forward;
+          // Aft fins can enter a side window at full head turn. Only
+          // outboard points need extra height behind the pilot.
+          const shoulder = Math.abs(local.x) / length + Math.min(0, dz) * 1.4;
+          top = Math.max(top, local.y / length + Math.max(nose * dz, side * shoulder));
+        }
+      }
+      return length * (top + .004);
+    },
     top(x, z) {
       let top = -Infinity;
       for (const hit of cast(x, length * 2, z, 0, -1, 0)) top = Math.max(top, local.copy(hit.point).applyMatrix4(inverse).y);
@@ -60,18 +86,9 @@ export function readHull(group: THREE.Object3D, length: number): HullReading {
   };
 }
 
-/** A fighter's canopy bulges ahead of the pilot. Check the whole nose,
- * including the glass, and keep the first ten degrees below the sight free.
- * Leave an already clear seat in place so the nose remains visible. */
-export function fitCanopySeat(hull: HullReading, length: number, seat: Seat): Seat {
-  const slope = Math.tan(THREE.MathUtils.degToRad(10));
-  let up = seat.up;
-  for (let i = 0; i <= 24; i++) {
-    const distance = (0.5 - seat.forward) * i / 24;
-    const top = hull.top(0, (seat.forward + distance) * length);
-    up = Math.max(up, top / length + slope * distance + 0.004);
-  }
-  return { forward: seat.forward, up };
+/** Fit the pilot above the nose without clipping an off-axis wing. */
+export function fitCanopySeat(hull: CanopyReading, length: number, seat: Seat): Seat {
+  return { forward: seat.forward, up: Math.max(seat.up, hull.canopyHeight(seat.forward) / length) };
 }
 
 /** The looks a bridge must have clear: straight ahead, to either bow, and a little up. In the hull's frame. */

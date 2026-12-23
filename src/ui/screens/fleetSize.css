@@ -145,7 +145,7 @@
 
 .hud .ftl-panel:not([hidden]) {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   gap: .5em;
   align-items: center;
   border-inline-start: 2px solid var(--cyan);
@@ -153,14 +153,16 @@
 }
 .hud .ftl-panel .panel-title { flex-wrap: wrap; }
 .hud .ftl-panel [role='status'] { color: var(--text-dim); line-height: 1.25; }
-.hud .ftl-panel .btn { color: var(--cyan); align-self: stretch; min-height: 2.6em; }
-.hud .ftl-panel[data-phase='charging'] {
+.hud .ftl-panel .ftl-actions:not([hidden]) { display: flex; flex-wrap: wrap; gap: .3em; }
+.hud .ftl-panel .ftl-actions .btn { flex: 1 1 5em; min-inline-size: min-content; padding: .36em .2em; white-space: normal; color: var(--cyan); min-height: 2.6em; }
+.hud .ftl-panel .btn[aria-pressed="true"] { background: rgba(59, 214, 255, .15); border-color: currentColor; }
+.hud .ftl-panel:is([data-phase='charging'], [data-phase='transit']) {
   position: sticky;
   top: 0;
   z-index: 1;
   border-inline-start-color: var(--orange);
 }
-.hud .ftl-panel[data-phase='charging']::after {
+.hud .ftl-panel:is([data-phase='charging'], [data-phase='transit'])::after {
   content: '';
   position: absolute;
   inset: auto auto 0 0;
@@ -170,15 +172,24 @@
 }
 .hud .ftl-panel[data-phase='charging'] :is(.btn, [role='timer']) { color: var(--orange); }
 .hud .ftl-panel[data-phase='charging'] .btn { border-color: var(--orange); }
-@container (max-width: 540px) {
-  .hud .ftl-panel:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
-}
+.hud .ftl-panel[data-phase='transit']::after { background: var(--cyan); }
 
+.custom-heading .encounter-buttons {
+  display: flex;
+  align-items: stretch;
+  gap: .6em;
+  margin-inline-start: auto;
+  min-width: 0;
+}
+.custom-heading .encounter-buttons .btn {
+  white-space: normal;
+  text-align: center;
+}
+.custom-heading .launch-flight { border-color: #559cbf; color: var(--cyan); }
+.custom-heading .launch-flight:hover { color: white; background: #185270; }
 .custom-heading .launch-duel {
-  margin-left: auto;
   border-color: #cc935b;
   color: #ffd399;
-  white-space: normal;
 }
 .custom-heading .launch-duel:hover { color: white; background: #693e22; }
 .unique-note, .duel-note small {
@@ -195,7 +206,29 @@
 }
 .duel-note strong { color: #ffcd94; letter-spacing: .05em; }
 .duel-note p { margin: .4em 0; }
-@container (max-width: 950px) {
+.normandy-rule {
+  margin-bottom: .85em;
+  padding: .65em .9em;
+  border-left: 2px solid var(--cyan);
+  background: #206e9424;
+}
+.normandy-rule label {
+  display: flex;
+  gap: .6em;
+  align-items: center;
+  cursor: pointer;
+  color: var(--cyan);
+  font-weight: 600;
+}
+.normandy-rule input { accent-color: var(--cyan); }
+.normandy-rule small {
+  display: block;
+  margin-top: .3em;
+  font: 500 clamp(12px, .85cqw, 17px)/1.4 var(--sans);
+}
+.duel-note.flight-note { border-color: var(--cyan); background: #206e9424; }
+.flight-note :is(strong, small) { color: var(--cyan); }
+@container (max-width: 1050px) {
   .screen-header.custom-heading .sub { display: none; }
 }
 

@@ -2,6 +2,7 @@
 // tests/separation-exact.test.ts: the optimised field must return bit-identical thrust requests. It changes only
 // when the rule itself changes (the evasion term, hulls not giving way to fighters, and Reapers giving way to their own side, were added to both together).
 import { add, dot, length, lengthSq, normalize, scale, sub, v3, type Vec3 } from '@/core/vec3';
+import { TRAVEL_BRAKE, TRAVEL_THRUST } from '@/simulation/travel';
 import { SAFE_PASSING_MARGIN } from '@/simulation/separation';
 import type { ShipState } from '@/simulation/types';
 
@@ -35,7 +36,10 @@ export class ReferenceSeparationField {
     for (const ship of ships) {
       if (!ship.alive || ship.escaped) continue;
       const engine = 0.25 + 0.75 * ship.subsystems.engines;
-      const acceleration = Math.max(0.001, ship.acceleration * engine);
+      // Stopping distance uses the thrust available in this flight mode.
+      // A braking ship can already be in a neighbouring hull's search cube.
+      const available = ship.braking ? TRAVEL_BRAKE : ship.travel ? TRAVEL_THRUST : ship.acceleration;
+      const acceleration = Math.max(0.001, available * engine);
       const target = ship.targetId ? byId.get(ship.targetId) : undefined;
       const member: Neighbour = {
         id: ship.id, pos: { ...ship.pos }, vel: { ...ship.vel },

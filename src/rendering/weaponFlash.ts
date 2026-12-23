@@ -25,3 +25,14 @@ export function weaponBeamOrigin(group: THREE.Object3D, muzzle: THREE.Vector3 | 
     : new THREE.Vector3(weapon.offset.x, weapon.offset.y, weapon.offset.z).multiplyScalar(KM);
   return group.localToWorld(local);
 }
+
+/**
+ * Where a mount's muzzle is in the world, written into `out`: the model's own muzzle for a gun built along the
+ * keel (a spinal mass accelerator, a narrow forward projector), the hardpoint for any other. Makes nothing.
+ */
+export function weaponMuzzleInto(out: THREE.Vector3, group: THREE.Object3D, muzzle: THREE.Vector3 | undefined, weapon: WeaponState): THREE.Vector3 {
+  const keel = (weapon.def.kind === 'mass_accelerator' && weapon.def.antiCapital && weapon.def.arc <= 20) || (weapon.def.kind === 'thanix' && weapon.def.arc <= 30);
+  if (muzzle && keel && Math.cos(weapon.facing) > 0.999) out.copy(muzzle);
+  else out.set(weapon.offset.x, weapon.offset.y, weapon.offset.z).multiplyScalar(KM);
+  return group.localToWorld(out);
+}

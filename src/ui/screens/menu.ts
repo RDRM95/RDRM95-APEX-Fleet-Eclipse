@@ -2,7 +2,8 @@ import type { App } from '../app';
 import { el } from '../dom';
 import { missionLocation, LOCATIONS } from '@/rendering/locations';
 import { openAtlas } from '../orbitalAtlas';
-import { SCENARIOS, type ScenarioDef } from '@/scenarios';
+import { witnessFlight, WITNESS_SEED } from '@/scenarios/witness';
+import { buildCustomBattle, SCENARIOS, type ScenarioDef } from '@/scenarios';
 
 const paths = {
   gear: 'M10 3h4l.6 2.4 2 .9 2.2-1.2 2.2 3.6-2 1.7v3.2l2 1.7-2.2 3.6-2.2-1.2-2 .9L14 21h-4l-.6-2.4-2-.9-2.2 1.2L3 15.3l2-1.7v-3.2L3 8.7l2.2-3.6 2.2 1.2 2-.9L10 3 M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
@@ -52,6 +53,7 @@ export function renderMenu(app: App): HTMLElement {
         class: cls,
         'aria-label': caption && caption !== label ? caption + ' · ' + label : label,
         title: label,
+        'data-action': label==='Director studio' ? 'director-studio' : undefined,
         'data-menu': label.toLowerCase().replace(/[^a-z]+/g, '-'),
         onclick: () => {
           app.playUi('ui_click');
@@ -115,6 +117,12 @@ export function renderMenu(app: App): HTMLElement {
         'globe',
         'Galactic campaign',
       ),
+      menuButton('Director studio', () => {
+        const config=buildCustomBattle(witnessFlight(WITNESS_SEED));
+        config.worldState={...config.worldState,orbitalLocation:'earth_orbit'};
+        app.startBattle(config,{replay:true});
+        app.battle?.studio.open(1);
+      },'campaign ops-studio','edit'),
     ]),
     el('div', { class: 'menu-info ops-rule' }, [
       el('span', {}, 'Timeline'),
@@ -229,6 +237,7 @@ export function renderMenu(app: App): HTMLElement {
     el('div', { class: 'ops-position' }, [symbol('compass'), location]),
   ]);
   const tools = el('footer', {}, [
+    menuButton('APEX War', () => app.show('apex_war'), 'aw-open', 'timeline'),
     menuButton('AU Worlds & Civilizations', () => app.show('au_hub'), '', 'globe'),
     menuButton('Alternate Timelines', () => app.show('timelines'), '', 'timeline'),
     menuButton('Canon vs AU Comparison', () => app.show('comparison'), '', 'compare'),

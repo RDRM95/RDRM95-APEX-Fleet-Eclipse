@@ -34,6 +34,7 @@ export function fleetSurface(
     indices: number[] = [];
   const counts: number[] = [];
   const resolution = 24 / length;
+  let stern = Infinity, bow = -Infinity;
   for (const part of parts) {
     const g = part.geometry;
     const p = g.getAttribute('position'),
@@ -76,9 +77,11 @@ export function fleetSurface(
     }
     const source = g.index?.array;
     for (let i = 0; i < (source?.length ?? p.count); i += 3) {
-      const a = ids[source?.[i] ?? i],
-        b = ids[source?.[i + 1] ?? i + 1],
-        c = ids[source?.[i + 2] ?? i + 2];
+      const ia = source?.[i] ?? i, ib = source?.[i + 1] ?? i + 1, ic = source?.[i + 2] ?? i + 2;
+      const za = p.getZ(ia), zb = p.getZ(ib), zc = p.getZ(ic);
+      stern = Math.min(stern, za, zb, zc);
+      bow = Math.max(bow, za, zb, zc);
+      const a = ids[ia], b = ids[ib], c = ids[ic];
       if (a === b || b === c || c === a) continue;
       const lo = Math.min(a, b, c),
         hi = Math.max(a, b, c);
@@ -93,6 +96,24 @@ export function fleetSurface(
     const count = counts[Math.floor(i / 3)];
     positions[i] /= count;
     colours[i] /= count;
+  }
+  // Welding can collapse an entire prow to unused vertices. Measure both
+  // ends from *drawn triangles*, then taper the lost length into the last
+  // two cells at each end. No changes to beam, midships or face count.
+  let aft = Infinity, fore = -Infinity;
+  for (const id of indices) {
+    const z = positions[3 * id + 2];
+    aft = Math.min(aft, z);
+    fore = Math.max(fore, z);
+  }
+  const band = Math.min(2 / resolution, (fore - aft) * .5);
+  if (band > 0) {
+    for (let i = 2; i < positions.length; i += 3) {
+      const z = positions[i];
+      if (z < aft || z > fore) continue; // orphaned by collapsed triangles
+      if (z < aft + band) positions[i] += (stern - aft) * (1 - THREE.MathUtils.smoothstep(z, aft, aft + band));
+      else if (z > fore - band) positions[i] += (bow - fore) * THREE.MathUtils.smoothstep(z, fore - band, fore);
+    }
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));

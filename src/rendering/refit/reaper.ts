@@ -208,19 +208,24 @@ function iris(eye: T.Vector3, radius: number, light: number, paint: Pigment): vo
         point(s, r0, z0);
       }
     };
-    // The original glass sits inside an open collar. Carry the lens to
-    // the cowl face, leaving all four shutter sweeps in front of the glass.
-    arc(0, Math.PI / 2, 0, 0.052, 0.17, 0.165, light === 0xffa336 ? 0xffe28a : 0xff5840, true);
-    arc(0, Math.PI / 2, 0.052, 0.118, 0.165, 0.154, light, true);
-    arc(0, Math.PI / 2, 0.118, 0.142, 0.154, 0.159, shadow);
-    arc(0.22, 1.35, 0.142, 0.17, 0.159, 0.155, light, true);
-    arc(0.2, 1.37, 0.202, 0.217, 0.153, 0.168, bevel);
-    arc(0.2, 1.37, 0.217, 0.26, 0.168, 0.168, shadow);
-    arc(0.2, 1.37, 0.26, 0.275, 0.168, 0.151, 0x49515c);
-    arc(0.24, 1.33, 0.223, 0.243, 0.171, 0.171, light, true);
-    for (let i = 0; i < 6; i++) {
-      const p = 0.29 + i * 0.184;
-      arc(p, p + 0.063, 0.249, 0.261, 0.171, 0.171, 0x7d8792);
+    // The cap glows hottest at the centre. Recess the perimeter under
+    // overlapping blades so there is no continuous luminous outer hoop.
+    const gold = light === 0xffa336;
+    const quadrant = Math.PI / 2;
+    arc(0, quadrant, 0, .026, .185, .182, gold ? 0xfff5ca : 0xffc180, true);
+    arc(0, quadrant, .026, .057, .182, .175, gold ? 0xffdb72 : 0xff5229, true);
+    arc(0, quadrant, .057, .108, .175, .158, light, true);
+    arc(0, quadrant, .108, .129, .158, .15, gold ? 0xac550d : 0x99111b, true);
+    arc(0, quadrant, .129, .151, .15, .163, 0x0b0b11);
+    arc(0, quadrant, .151, .158, .163, .166, 0x655042);
+    arc(0, quadrant, .158, .262, .166, .143, shadow);
+    for (let i = 0; i < 3; i++) {
+      const p = .207 + .393 * i, e = p + .358;
+      arc(p, e, .166, .197, .166, .187, i === 1 ? 0x494753 : 0x222837);
+      arc(p, e, .197, .249, .187, .177, i === 1 ? 0x22222c : 0x111523);
+      arc(p, e, .249, .276, .177, .134, 0x353543);
+      arc(p+.037, p+.069, .175, .236, .185, .191, 0x73543b);
+      arc(p+.084, p+.308, .208, .216, .19, .19, i === 1 ? light : 0x585e65, i === 1);
     }
   }
 }
@@ -381,6 +386,34 @@ function mask(id: string, eye: T.Vector3, r: number, paint: Pigment, colours: nu
   }
 }
 
+/** The hood ends above the sensors. Fit paired, swept cheek plates to
+ * the last two stations of the underlying body. Sample the actual quad
+ * corners so the cheek relief follows the narrower Destroyer as well. */
+function cheeks(model: T.Object3D, r: number, paint: Pigment, colours: number[], id: string): void {
+  const body = model.getObjectByName('hull') as T.Mesh;
+  const pos = body.geometry.getAttribute('position'), index = body.geometry.index;
+  const vertex = (i: number) => new T.Vector3().fromBufferAttribute(pos, index ? index.getX(i) : i);
+  const gold = id === 'harbinger';
+  for (const row of [26,27]) for (let lane = 5; lane <= (gold ? 6 : 8); lane++) {
+    for (const j of [lane, 19 - lane]) {
+      // Original 28-station, 20-sector loft. Both the indexed core
+      // and its merged version keep the grid triangles in this order.
+      const k = (row * 20 + j) * 6;
+      const a = vertex(k), b = vertex(k+1), c = vertex(k+2), d = vertex(k+4);
+      const face = new Facet(a,b,c,d,paint,.023 * r);
+      const end = row === 27 ? .67 - (lane-5) * .067 : .98;
+      face.scale(colours[(lane+row)%colours.length], .024, end, .052, .154);
+      face.strip(0x0c111d,.085,end-.125,.27,.15,.84);
+      face.strip(0x454958,.09,end-.164,.295,.034,.87);
+      if (row === 27 && lane === 6) {
+        face.strip(gold ? 0xc78523 : 0x367eae,.105,end-.17,.71,.05,.92,true);
+      } else if (row === 26) {
+        for (const u of [.56,.64,.72]) face.strip(oxide,u,u+.044,.54,.171,.86);
+      }
+    }
+  }
+}
+
 function mantle(id: string, ship: BuiltShip, paint: Pigment, transform: T.Matrix4): boolean {
   const model = ship.group.getObjectByName('reaper-model-root');
   const shell = model?.getObjectByName('carapace') as T.Mesh | undefined;
@@ -449,6 +482,7 @@ function mantle(id: string, ship: BuiltShip, paint: Pigment, transform: T.Matrix
       face.strip(0x495461, 0.205, 0.67, 0.61, 0.074, 0.95);
     }
   }
+  if (!id.startsWith('axiom_')) cheeks(model, R, paint, armour, id);
   mask(id, eye.position, R, paint, armour);
   iris(eye.position, R, colour, paint);
   if (id === 'harbinger') harbingerEyes(eye.position, R, paint);

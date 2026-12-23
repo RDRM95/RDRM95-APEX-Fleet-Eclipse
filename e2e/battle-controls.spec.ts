@@ -35,6 +35,14 @@ test('quick camera controls preserve command selection and the guide isolates in
     const b = (window as unknown as { reaperwar: App }).reaperwar.battle!;
     return { mode: b.cameraMode, selected: [...b.view.selectedIds], followed: b.view.followId, paused: b.paused };
   });
+  const rate = () => page.evaluate(() => (window as unknown as { reaperwar: App }).reaperwar.battle!.speed);
+  expect(await rate()).toBe(1);
+  await expect(page.locator('[data-speed="0.75"]')).toBeInViewport();
+  await page.keyboard.press('BracketLeft');
+  expect(await rate()).toBe(.75);
+  await page.keyboard.press('BracketRight');
+  expect(await rate()).toBe(1);
+  expect((await state()).paused).toBe(true);
   await expect(page.locator('[data-order="hold_formation"]')).toBeInViewport();
   await page.locator('[data-action="target-details"]').click();
   await expect(page.locator('[data-action="ship-firing-cadence"]')).toBeVisible();

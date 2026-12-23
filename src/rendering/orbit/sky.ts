@@ -1,6 +1,7 @@
 // World-space rays: aim with the camera, never with the viewport.
 // The procedural colours are display-referred in both the HDR and direct paths.
 import { eclipseAtmosphere } from './eclipseAtmosphere';
+import { solSurface } from './sol';
 import { outerGalaxy } from './outerGalaxy';
 import { SCENE_COLOUR_GLSL } from '../sceneColour';
 
@@ -40,7 +41,7 @@ uniform float companionRadius;
 uniform vec3 air, shore, terrain, water, ice, axisOfGlobe;
 uniform float sea, clouds, seed;
 uniform vec3 planet, sun, moon, companion;
-uniform float radius, moonRadius, spin;
+uniform float radius, moonRadius, spin, sunVisibility;
 uniform int region;
 const mat2 turn = mat2(.819,.574,-.574,.819);
 
@@ -122,51 +123,72 @@ vec2 chartUV(vec3 p, float rotation) {
   float lon = dot(p.xz,p.xz)<1e-12 ? 0. : atan(p.x,p.z);
   return .5 + vec2((lon-rotation)*.15915494, asin(clamp(p.y,-1.,1.))*.31830989);
 }
-vec3 atlas(sampler2D chart, vec2 uv) {
+vec4 atlas(sampler2D chart, vec2 uv, vec2 tiles, float footprint) {
   vec2 u = dFdx(uv), v = dFdy(uv);
   u.x -= round(u.x);
   v.x -= round(v.x);
-  return textureGrad(chart,uv,u,v).rgb;
+  return textureGrad(chart,uv*tiles,u*tiles*footprint,v*tiles*footprint);
 }
 
 ${eclipseAtmosphere}
+float crater(vec2 uv,vec2 light);
 
 vec3 surface(vec3 n, vec3 v, float limb) {
-  vec3 x = normalize(cross(vec3(0.,1.,0.),axisOfGlobe));
-  vec3 y = cross(axisOfGlobe,x);
-  vec2 uv = vec2(dot(n,x*cos(spin)-axisOfGlobe*sin(spin)),dot(n,y))+vec2(seed,-seed*.71);
-  vec4 macro = texture2D(noiseMap, uv*.67 + .21);
-  vec4 ridge = texture2D(noiseMap, turn*uv*2.9 + .16*macro.rg);
-  vec4 detail = texture2D(noiseMap, uv*14.3 + .22*ridge.gr);
+  // The terrestrial map and cloud deck share the same geographic pole.
+  vec3 axis = region==0 ? transpose(terrestrial)[2] : axisOfGlobe;
+  vec3 x = region==0 ? transpose(terrestrial)[0] : normalize(cross(vec3(0.,1.,0.),axis));
+  vec3 y = cross(axis,x);
+  vec3 east = x*cos(spin)-axis*sin(spin);
+  vec3 depth = axis*cos(spin)+x*sin(spin);
+  vec2 uv = vec2(dot(n,east),dot(n,y))+vec2(seed,-seed*.71);
+  // Different projections for the main land masses and the smaller ranges.
+  // This breaks the east/west mirror and keeps detail at a grazing angle.
+  float farSide = 1.+dot(n,depth);
+  vec4 macro = texture2D(noiseMap,(uv+vec2(.093,-.13)*farSide)*.67 + .21);
+  vec2 crossUV = uv + vec2(-.54,.41)*farSide;
+  vec2 ranges = turn*crossUV*2.9 + .16*macro.rg;
+  vec4 ridge = texture2D(noiseMap,ranges);
+  vec4 detail = texture2D(noiseMap, (uv+vec2(.32,.67)*farSide)*14.3 + .14*ridge.gr);
   float rock = .54*macro.r + .18*ridge.g + .18*macro.b + .10*detail.b;
   float altitude = rock - sea;
-  float land = smoothstep(-.007,.009,altitude);
-  vec3 ocean = mix(water*.71,water*vec3(1.8,2.1,1.58),smoothstep(-.13,.01,altitude));
-  vec3 soil = mix(shore, terrain, .45*macro.g+.23*ridge.g+.32*detail.b);
-  soil = mix(soil,ice,smoothstep(.82,.98,abs(dot(n,y))+.14*ridge.g));
+  float land = smoothstep(-.008,.008,altitude);
+  float latitude = abs(dot(n,y));
+  float cosine = dot(n,sun);
+  float noon = sqrt(max(0.,cosine));
+  float day = smoothstep(-.058,.094,cosine);
+  float mountain = smoothstep(.44,.73,.49*ridge.g+.27*macro.b+.24*detail.r);
+  float climate = .52*macro.g+.21*mountain+.27*detail.b;
+  float high = smoothstep(.245,.81,climate);
+  float shelf = smoothstep(-.086,.01,altitude);
+  vec3 ocean = mix(water*.68,water*vec3(1.13,2.18,1.78),shelf*shelf);
+  vec3 soil = mix(shore*.82,terrain,high);
+  float polar = smoothstep(.83,1.02,latitude+.14*ridge.g);
+  vec3 tangent = sun-n*cosine;
+  vec2 offset = vec2(dot(tangent,east),dot(tangent,y)) + vec2(-.54,.41)*dot(tangent,depth);
 
+  vec2 geographic = vec2(0.);
   if (region==0 && mapped) {
-    vec3 blueMarble = atlas(earthMap,chartUV(terrestrial*n,spin));
+    geographic = chartUV(terrestrial*n,spin);
+    vec3 blueMarble = atlas(earthMap,geographic,vec2(1.),1.).rgb;
     float blue = blueMarble.b-max(blueMarble.g,blueMarble.r);
     land = 1.-smoothstep(-.004,.026,blue);
-    soil = min(vec3(.86),blueMarble*vec3(1.07,1.19,1.17)+vec3(.025,.04,.046));
-    ocean = vec3(.012,.066,.148)+blueMarble*vec3(.48,.78,1.46);
-  }
-  if (region==1) {
-    // Palaven's metallic highlands and copper coastal plains.
-    soil *= vec3(1.2,.88,.69);
-    ocean *= vec3(.75,1.07,1.45);
-  }
-  if (region==2) {
-    // Cool-silver continents and a broad shallow sea on Thessia.
-    soil *= vec3(.84,.98,1.16);
-    ocean *= vec3(.52,1.04,1.12);
+    soil = min(vec3(.91),blueMarble*vec3(1.04,1.19,1.15)+vec3(.019,.037,.041));
+    ocean = vec3(.012,.071,.126)+blueMarble*vec3(.46,1.,1.12);
+  } else if (region==1) {
+    // Palaven: oxide-rich lowlands, exposed silver ridges and dark inland seas.
+    soil = mix(vec3(.38,.19,.112),vec3(.88,.59,.337),high);
+    soil = mix(soil,vec3(.72,.72,.68),mountain*mountain);
+    ocean *= vec3(.76,.92,1.16);
+  } else if (region==2) {
+    // Thessia's silvery highlands stand above wide, turquoise shallows.
+    soil = mix(vec3(.112,.346,.33),vec3(.75,.8,.94),.32*high+.68*mountain);
+    ocean *= vec3(.53,1.12,1.04);
   }
   if (region==3) {
     // The red-brown equatorial band and asymmetric nitrogen ice plains of Pluto.
     vec3 face = normalize(vec3(.487,.575,-.658));
-    vec3 east = normalize(cross(vec3(0.,1.,0.),face));
-    vec3 local = vec3(dot(n,east),dot(n,cross(face,east)),dot(n,face));
+    vec3 right = normalize(cross(vec3(0.,1.,0.),face));
+    vec3 local = vec3(dot(n,right),dot(n,cross(face,right)),dot(n,face));
     float lon = local.x*cos(spin)-local.z*sin(spin);
     // Project across a second axis to break up polar stretching.
     float facing = local.z*cos(spin)+local.x*sin(spin);
@@ -184,59 +206,114 @@ vec3 surface(vec3 n, vec3 v, float limb) {
     soil = mix(vec3(.253,.114,.075),vec3(.905,.814,.732),mix(rock,relief,.58)+.21*local.y-dark*(.138+.341*cracks.b));
     soil *= .706+.604*relief;
     soil = mix(soil,vec3(.913,.815,.731)*(.746+.246*relief+.159*cracks.b),frost);
-    land = 1.;
+    // No cloud shadow, atmosphere or city lights on Pluto.
+    return max(vec3(.018,.012,.011),soil)*(.045+noon);
   }
-  if (region==4) soil *= vec3(1.07,.94,.79);
-  if (region==5) soil *= vec3(.78,1.21,.85);
+  if (region==4 || region==10) {
+    // Rannoch's stratified uplands and Tuchanka's broken, dusty badlands.
+    float strata = .69*macro.b+.19*ridge.r+.12*detail.g;
+    float plateau = smoothstep(.36,.44,strata)+smoothstep(.54,.57,strata)+smoothstep(.645,.7,strata);
+    soil *= .81+.107*plateau+.13*mountain;
+    if (region==10) {
+      float ash = 1.-smoothstep(.27,.47,macro.g*.74+ridge.b*.26);
+      soil = mix(soil,vec3(.265,.225,.207),ash*.78);
+    }
+  } else if (region==5) {
+    // Sur'Kesh: river valleys cutting through the rainforest canopy.
+    float valley = abs(.69*macro.g+.23*ridge.r+.08*detail.g-.53);
+    soil = mix(vec3(.052,.176,.137),vec3(.46,.655,.29),high);
+    soil *= .62+.38*smoothstep(.002,.042,valley);
+  } else if (region==11 || region==12) {
+    // Lowland crops, darker wooded uplands. Horizon has mauve vegetation.
+    soil = mix(soil,shore*.71,mountain*.59);
+  } else if (region==13) {
+    soil = mix(soil,vec3(.32,.143,.25),mountain*.63);
+  } else if (region==14) {
+    soil *= vec3(.94,.87,.91);
+  } else if (region==15) {
+    // Noveria: turquoise pack ice and deep blue fractures.
+    float rift = abs(.73*macro.r+.22*ridge.g+.05*detail.r-.49);
+    soil = mix(vec3(.41,.604,.72),mix(soil,ice,.47),smoothstep(.0,.059,rift));
+    ocean = mix(ocean,vec3(.38,.67,.774),shelf);
+  }
+  if (region!=0) soil = mix(soil,ice,polar);
+#ifndef ORBIT_LITE
+  // Estimate slope in the direction of the light from a second sample of
+  // the same mipmapped ridge field. Earth's chart already has shaded relief.
+  if (region!=0) {
+    vec2 uphill = texture2D(noiseMap,ranges + turn*offset*.008).gb;
+    float relief = dot(ridge.gb-uphill,vec2(.53,.69));
+    soil *= 1.+clamp(relief,-.29,.235);
+    if (region==10) soil *= 1.+crater(turn*uv*3.4,turn*offset)*1.43;
+  }
+#endif
 
 #ifdef ECLIPSE_ORBIT
   if (region!=3) return eclipseSurface(n,v,soil,ocean,land,uv,ridge,detail,altitude);
 #endif
   // Two wind scales advect the cirrus field, with a second, detached cloud
   // layer and shadow sample. Frequencies above the pixel footprint mip out.
-  vec2 flow = turn * uv * vec2(1.1,1.8) + spin*vec2(-.73,.12);
+  vec2 flow = turn * crossUV * vec2(.91,1.48) + spin*vec2(-.73,.12);
   vec4 wind = texture2D(noiseMap, .89*flow -.2 - .16*macro.gr);
-  vec2 storm = flow + .21*wind.rg + .064*wind.gb + .024*ridge.rb;
+  // Turbulence on two projections breaks up stretched cloud bands near
+  // the poles without a date-line seam or extra noise lookups.
+  vec2 storm = flow + .27*wind.rg + .064*wind.gb + .031*ridge.rb
+    + .119*(macro.gr-.5) + .017*(detail.rg-.5);
   vec4 weather = texture2D(noiseMap, storm*1.87);
 #ifdef ORBIT_LITE
-  vec4 stratus = wind, cirrus = detail;
+  vec4 stratus = wind, cirrus = detail, projected = weather;
 #else
   vec4 stratus = texture2D(noiseMap, turn*storm*6.18 + .04*weather.gr);
   vec4 cirrus = texture2D(noiseMap, storm*23.77 + .029*stratus.gb);
+  // Offset the cloud deck toward the sun to sample the cast shadow.
+  vec4 projected = texture2D(noiseMap, storm*1.87 + turn*offset*vec2(.91,1.48)*(.008/(.38+noon)));
 #endif
-  float cloud = .42*weather.r + .16*stratus.r + .16*weather.b + .115*stratus.b + .095*cirrus.r + .05*cirrus.b;
-  float cover = smoothstep(.474,.685,cloud);
-  cover *= clouds;
-  float shadow = .6*stratus.b + .4*weather.r;
-  float cosine = dot(n,sun);
-  float day = smoothstep(-.091,.086,cosine);
-  float grazing = pow(max(0.,1.-clamp(-dot(n,v),0.,1.)),2.);
-  float dusk = exp(-abs(cosine)*12.);
+  float fine = .17*stratus.r + .12*stratus.b + .09*cirrus.r + .04*cirrus.b;
+  float cloud = .42*weather.r + .16*weather.b + fine;
+  // Thin the deck where its projection becomes nearly edge-on, keeping
+  // the same opacity for its cast shadow and night-time light occlusion.
+  float projectedArea = abs(dot(n,.54*east-.41*y+depth));
+  float density = clouds*(.52+.48*smoothstep(.0,.34,projectedArea));
+  float cover = min(1.,smoothstep(.454,.655,cloud)*density);
+  float shadow = smoothstep(.467,.61,.42*projected.r + .16*projected.b + fine)*density;
+  float mu = clamp(-dot(n,v),0.,1.);
+  float grazing = (1.-mu)*(1.-mu);
+  float dusk = exp(-abs(cosine)*15.);
   float edge = exp(-limb*9.);
-  float insolation = min(1., .087 + day*(.17+.84*sqrt(max(0.,cosine))) + .13*edge);
-  vec3 waterLight = vec3(.45,.61,.83) * pow(max(0.,dot(reflect(v,n), sun)), 28.);
-  vec3 albedo = mix(ocean + waterLight, soil, land) * (1.-.3*shadow);
-  vec3 white = mix(vec3(.26,.385,.53),vec3(.936,.956,1.),.49*stratus.g + .51*cirrus.b);
-  albedo = mix(albedo, white, .89*cover);
+  float insolation = .047 + day*(.164+.852*noon);
+  float reflection = max(0.,dot(reflect(v,n),sun));
+  vec3 waterLight = vec3(.81,.8,.72) * (.22*pow(max(0.,reflection),28.)+.39*pow(max(0.,reflection),105.));
+  vec3 albedo = mix(ocean + waterLight, soil, land) * (1.-.39*shadow);
+  vec3 white = mix(vec3(.47,.59,.7),vec3(1.06,1.08,1.1),.4*stratus.g+.34*cirrus.b+.26*cover);
+  albedo = mix(albedo, white, .94*cover);
   vec3 rgb = albedo * insolation;
-  rgb += vec3(.62,.239,.058)*dusk*(.12+.42*cover);
-  rgb += air*(.08+.13*day)*grazing;
-  if (region==3) return rgb;
-  rgb += vec3(.011,.021,.052) + air*.264*edge;
+  rgb += vec3(.82,.32,.085)*dusk*(.053+.37*cover);
+  rgb += air*(.055+.18*day)*grazing;
+  rgb += vec3(.008,.016,.038) + air*(.129+.136*day)*edge;
 
   // Small ports of light cluster near coasts on the night side.
   float city = smoothstep(.45,.815, (ridge.r+detail.r)*.5 + detail.g*.20) * exp(-abs(altitude)*10.);
-  float street = smoothstep(.53,.945, texture2D(noiseMap, uv*3.48).a);
-  vec3 glow = region==1?vec3(1.,.288,.086):vec3(1.,.71,.365);
+  vec2 streets = (uv+vec2(.35,-.54)*farSide)*2.93 + .052*macro.rg;
+  vec4 zones = region==0 && mapped ? atlas(noiseMap,geographic,vec2(9.,5.),1.) : texture2D(noiseMap,streets);
+  float street = smoothstep(.53,.945,zones.a);
+  vec3 glow = vec3(1.,.71,.365);
   if (region==0 && mapped) {
-    rgb += vec3(.021,.05,.102)*(1.-land)*(1.-day);
-    city *= smoothstep(.058,.133,soil.g)*(1.-smoothstep(.29,.5,soil.r));
+    rgb += vec3(.017,.038,.072)*(1.-land)*(1.-day);
+    // Synthetic settlement clusters favour temperate ground; never use
+    // the procedural coastline mask on the mapped continents.
+    city = smoothstep(.38,.75,dot(zones.rgb,vec3(.42,.37,.21)))
+      * smoothstep(.065,.154,soil.g)*(1.-smoothstep(.25,.47,soil.r));
+  } else if (region==1 || region==14) {
+    float fires = smoothstep(.53,.73,macro.g*.5+ridge.b*.3+detail.r*.2);
+    rgb += vec3(1.,.135,.028)*fires*fires*land*(1.-day*.91)*(1.-cover*.61);
+    glow = vec3(1.,.312,.072);
+  } else if (region==2 || region==13) {
+    glow = vec3(.415,.87,1.);
+    if (region==13) city = min(1.,city*1.85+.22*mountain);
+  } else if (region==4 || region==10 || region==15) {
+    city *= .18;
   }
-  if (region==1) {
-    float fires = smoothstep(.52,.72,macro.g*.5+ridge.b*.3+detail.r*.2);
-    rgb += vec3(1.,.135,.028)*fires*fires*land*(1.-day*.89)*(1.-cover*.49);
-  }
-  rgb += glow * city * (street+.052) * (1.-day) * (1.-cover*.78) * land;
+  rgb += glow * city * (street+.079) * (1.-day) * (1.-cover*.78) * land;
   return rgb;
 }
 
@@ -262,13 +339,26 @@ vec3 satellite(vec3 v, vec3 center, float r, bool companionBody) {
   float mu = max(0.,-dot(v,n)), mu0 = max(0.,dot(n,sun));
   float bounce = .028+.05*max(0.,dot(n,planet));
   float lit = sqrt(max(0.,.28*mu0 + .72*mu0/max(.01,mu0+mu)));
-  if (region==0 && mapped) {
-    vec3 maria = atlas(moonMap,chartUV(lunar*n,0.));
-    vec3 grain = texture2D(noiseMap,n.xy*3.92+n.z*.77).rgb;
+  if (region==16 && mapped && companionBody) {
+    vec3 land = atlas(earthMap,chartUV(terrestrial*n,spin),vec2(1.),1.).rgb;
+    return land*(.035+lit)+vec3(.12,.32,.85)*pow(max(0.,1.-mu),3.)*(.09+lit);
+  }
+  if ((region==0 || region==16) && mapped) {
+    vec3 local = lunar*n;
+    vec2 uv = chartUV(local,0.);
+    vec3 maria = atlas(moonMap,uv,vec2(1.),1.).rgb;
+#ifndef ORBIT_LITE
+    // High-pass the native image against a wider mip footprint to retain
+    // crater rims in a small disc. Never add fictional impacts to Luna.
+    vec3 broad = atlas(moonMap,uv,vec2(1.),3.5).rgb;
+    maria += .36*(maria-broad);
+#endif
+    vec3 grain = texture2D(noiseMap,local.xy*3.92+local.z*.77).rgb;
     vec3 lunarAlbedo = max(vec3(.075),maria*1.48-.322);
     return vec3(.006,.011,.018) + lunarAlbedo*(bounce+lit*1.23)*(.927+.133*grain.b);
   }
-  vec3 x = normalize(cross(vec3(0.,1.,0.),center));
+  vec3 up = abs(center.y)>.9999 ? vec3(0.,0.,1.) : vec3(0.,1.,0.);
+  vec3 x = normalize(cross(up,center));
   vec3 y = cross(center,x);
   vec2 uv = vec2(dot(n,x),dot(n,y));
   vec2 light = vec2(dot(sun,x),dot(sun,y));
@@ -286,6 +376,8 @@ vec3 satellite(vec3 v, vec3 center, float r, bool companionBody) {
   return vec3(.008,.014,.023) + stone*(bounce+1.37*lit)*max(.08,hill);
 }
 
+${solSurface}
+
 void main() {
   vec3 v = normalize(ray);
   float facing = dot(v,planet);
@@ -294,39 +386,53 @@ void main() {
   float ds = distance(v,sun);
   float airDist = abs(h)*(.634/max(.1,radius));
   vec3 rgb;
+  float source = smoothstep(-.002,.002,h);
 
 #ifdef ORBIT_GLOBE
     #include <logdepthbuf_fragment>
     vec3 n = normalize(v*(facing-sqrt(max(0.,facing*facing+radius*radius-1.)))-planet);
-    rgb = surface(n,v,airDist);
+    #ifdef SOL_SYSTEM
+      rgb = region==16 ? satellite(v,planet,radius,false) : solSurface(n,v);
+    #else
+      rgb = surface(n,v,airDist);
+    #endif
 #else
     if (region == 8 || region == 9) {
       gl_FragColor = blendedOut(outerGalaxy(v),1.);
       return;
     }
     rgb = galaxy(v);
-    if(dot(v,moon)>sqrt(max(0.,1.-moonRadius*moonRadius))) rgb = satellite(v,moon,moonRadius,false);
-    if(region==1 && dot(v,companion)>sqrt(max(0.,1.-companionRadius*companionRadius))) rgb = satellite(v,companion,companionRadius,true);
+    if(moonRadius>0. && dot(v,moon)>sqrt(max(0.,1.-moonRadius*moonRadius))) {
+      rgb = satellite(v,moon,moonRadius,region==16);
+      source = 0.;
+    }
+    if(region==1 && dot(v,companion)>sqrt(max(0.,1.-companionRadius*companionRadius))) {
+      rgb = satellite(v,companion,companionRadius,true);
+      source = 0.;
+    }
 #endif
 
 #ifdef ECLIPSE_ORBIT
   rgb = eclipseHorizon(rgb,v,facing,ds);
 #else
-  float twilight = exp(-6.7*ds);
-  float halo = exp(-airDist * (h<0.?39.:82.));
-  float line = exp(-airDist * (h<0.?175.:530.));
-  float optical = .32+.68*max(0.,dot(sun,normalize(v-disc*planet))*.55+.45);
-  if(region==3) optical*=.12;
-  rgb += optical*(air*(halo + .27*exp(-airDist*17.)) + line*vec3(.72,.865,1.));
-  rgb += twilight*halo*vec3(.87,.473,.188);
+  float twilight = exp(-6.7*ds)*sunVisibility;
+  float halo = exp(-airDist * (h<0.?46.:112.));
+  float line = exp(-airDist * (h<0.?185.:590.));
+  // At the tangent point the normal is (disc*v - planet)/radius.
+  // A night-side limb only picks up a faint trace of scattered light.
+  float incidence = dot(sun,disc*v-planet)/max(.0001,radius);
+  bool airless = region==3 || region==16 || region==20;
+  float optical = airless ? 0. : .08+.815*smoothstep(-.43,.58,incidence);
+  rgb += optical*(air*(halo + .21*exp(-airDist*24.)) + line*vec3(.72,.865,1.));
+  if (!airless) rgb += twilight*halo*vec3(.87,.473,.188);
   rgb += twilight*vec3(.172,.112,.04);
   float haze = .42*exp(-10.*ds) + .47*exp(-27.*ds) + .94*exp(-73.*ds);
   float streak = .28*exp(-9.*ds - 450.*abs(v.y-sun.y));
-  rgb += vec3(1.,.667,.305) * (haze + streak);
-  rgb += vec3(1.,.884,.632)*(1.-smoothstep(.008,.011,ds))*smoothstep(-.002,.002,h);
+  rgb += vec3(1.,.667,.305) * (haze + streak)*sunVisibility;
+  rgb += vec3(1.,.884,.632)*(1.-smoothstep(.008,.011,ds))*source;
   // Compress the atmosphere shoulder while retaining the white sun core.
   rgb = min(vec3(.63),rgb) + .37*(1.-exp(-2.55*max(rgb-.63,vec3(0.))));
-  rgb += vec3(.58,.82,.955) * exp(-ds*110.);
+  rgb += vec3(.58,.82,.955) * exp(-ds*110.)*sunVisibility;
 #endif
   // Sub-byte dither to keep long gradients from banding on 8-bit displays.
   float grain = fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;

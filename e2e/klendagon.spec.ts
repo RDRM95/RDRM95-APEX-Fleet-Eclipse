@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { App } from '../src/ui/app';
 
-test('load the Klendagon duel, enforce each unique count and launch both named ships', async ({ page }) => {
+test('the duel starts one-to-one and allows repeated named ships in both the main fleet and reinforcements', async ({ page }) => {
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -29,23 +29,37 @@ test('load the Klendagon duel, enforce each unique count and launch both named s
   const project = page.locator('[data-count="sideA:cerberus_klendagon"]');
   const sovereign = page.locator('[data-count="sideB:sovereign"]');
   const reserve = page.locator('[data-count="reinforcements:sovereign"]');
-  await expect(project).toHaveAttribute('max', '1');
   await expect(project).toHaveValue('1');
   await expect(sovereign).toHaveValue('1');
-  await expect(reserve).toBeDisabled();
-  await sovereign.fill('0');
-  await sovereign.blur();
+  await expect(project).not.toHaveAttribute('max', '1');
   await expect(reserve).toBeEnabled();
-  await sovereign.fill('2');
+  await expect(page.locator('[data-numbers="sideB"] .unique-note').first()).toContainText('Unique');
+  await page.click('[data-action="scale-fleets-2"]');
+  await expect(project).toHaveValue('2');
+  await expect(sovereign).toHaveValue('2');
+  await page.locator('[data-size-step="sideA"]').selectOption('10');
+  await project.press('PageUp');
+  await expect(project).toHaveValue('12');
+  await page.locator('[data-size-undo="sideA"]').click();
+  await expect(project).toHaveValue('2');
+  await sovereign.fill('3');
   await sovereign.blur();
-  await expect(sovereign).toHaveValue('1');
-  await expect(reserve).toBeDisabled();
+  await reserve.fill('4');
+  await reserve.blur();
+  const time = page.locator('[data-action="reinforcement-time"]');
+  await time.fill('90');
+  await time.blur();
+  await expect(page.locator('[data-action="deployment-count"]')).toContainText('5 at launch + 4 scheduled');
+  await page.locator('[data-size-clear="sideB"]').click();
+  await page.locator('[data-size-undo="sideB"]').click();
+  await expect(sovereign).toHaveValue('3');
+  await expect(reserve).toHaveValue('4');
   await page.click('[data-action="launch-custom"]');
   await expect(page.locator('[data-action="pause"]')).toBeVisible();
   const deployed = await page.evaluate(() => {
     const app = (window as unknown as { reaperwar: App }).reaperwar;
     return app.battle!.sim.ships.map(s => s.classId).sort();
   });
-  expect(deployed).toEqual(['cerberus_klendagon', 'sovereign']);
+  expect(deployed).toEqual(['cerberus_klendagon', 'cerberus_klendagon', 'sovereign', 'sovereign', 'sovereign']);
   expect(errors).toEqual([]);
 });

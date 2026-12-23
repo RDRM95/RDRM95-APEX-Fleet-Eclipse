@@ -1,6 +1,10 @@
+import { RATES } from '../director/types';
 import type { ShipState, Side } from '@/simulation/types';
 import { el } from './dom';
 import type { BattleController } from './app';
+
+/** All cinematic rates, plus fast-forward for manual playback. */
+export const SPEEDS: readonly number[] = [...RATES, 8];
 
 type Subject = Pick<ShipState, 'id' | 'alive' | 'escaped' | 'rearming' | 'role' | 'side'>;
 
@@ -24,11 +28,15 @@ type Section = { name: string; entries: [string, string][] };
 const sections: Section[] = [
   { name: 'Battle', entries: [
     ['Space', 'Pause or resume'],
-    ['[ / ]', 'Slower or faster'],
+    ['[ / ]', 'Slower or faster · one step below 1× is 0.75×'],
     ['Y', 'Watch battle or return to command'],
     ['P', 'Toggle command panels'],
+    ['.', 'Lens · cycle exterior field of view'],
+    [',', 'Image · clean, film, sensor or ember'],
+    ['U', 'Sensors plot · select a fleet, right-drag to adjust altitude, double-click to descend'],
+    ['Shift + U', 'Sol system map in multi-site battles'],
     ['H', 'Cycle full, minimal and hidden HUD'],
-    ['O', 'Toggle tactical overlay'],
+    ['O', 'Tactical overlay · cockpit IFF or theatre labels'],
     ['T', 'Enter or leave theatre'],
     ['F8', 'Save a clean PNG at render resolution'],
     ['Esc', 'Exit theatre or open battle menu'],
@@ -38,17 +46,19 @@ const sections: Section[] = [
   { name: 'Spectate', entries: [
     ['J / K', 'Follow previous or next allied ship'],
     ['Shift J / K', 'Follow previous or next hostile ship'],
-    ['N', 'Chase next allied fighter'],
+    ['N', 'Chase next allied fighter · then 9 for its cockpit'],
     ['Shift N', 'Chase next hostile fighter'],
+    ['I', 'Open Director studio'],
+    ['Shift I', 'Start or stop recording'],
     ['G', 'Automatic gun camera'],
     ['Z', 'Zoom in gunnery view'],
   ] },
   { name: 'Cameras', entries: [
     ['1', 'Tactical map'],
-    ['2', 'Cinematic director'],
+    ['2', 'Automatic cinematic director'],
     ['3', 'Follow a ship'],
     ['4', 'Free flight'],
-    ['5', 'Track a projectile'],
+    ['5', 'Long shot · hold one long flight, then return to fleet coverage'],
     ['6', 'Reaper view'],
     ['7', 'Command view'],
     ['8', 'Gunnery view'],
@@ -66,6 +76,8 @@ const sections: Section[] = [
     ['Arrows', 'Look around the cockpit'],
   ] },
   { name: 'Fleet command', entries: [
+    ['M', 'Open formation control or return to the battle'],
+    ['1–9', 'Issue a pattern while formation control is open'],
     ['Click', 'Select a ship'],
     ['Double click', 'Focus the camera'],
     ['Shift click', 'Add or remove a ship'],

@@ -1,4 +1,5 @@
-import type { Vec3 } from '@/core/vec3';
+import { TRAVEL_BRAKE } from './travel';
+import { distanceSq, type Vec3 } from '@/core/vec3';
 import { FleetGrid } from './projectileBroadphase';
 import type { ShipState, Side } from './types';
 
@@ -63,12 +64,22 @@ export class WeaponTargetField {
       if (!ship.alive || ship.escaped) continue;
       const p = ship.pos;
       this.snapX[i] = p.x; this.snapY[i] = p.y; this.snapZ[i] = p.z;
-      const travel = ship.maxSpeed * sprint * dt;
+      // Bound the actual momentum plus one powered tick. The ordinary
+      // twofold sprint is no longer an upper bound for a fast approach.
+      let speed = ship.maxSpeed * sprint;
+      if (ship.vel) {
+        const { x, y, z } = ship.vel;
+        const squared = x*x + y*y + z*z;
+        const dv = dt * Math.max(TRAVEL_BRAKE, (ship.acceleration ?? 0) * 6);
+        if (speed <= dv || squared > (speed-dv)*(speed-dv)) speed = Math.max(speed, Math.sqrt(squared) + dv);
+      }
+      const travel = speed * dt;
       if (ship.side === 'A') { A.add(i, p); a = Math.max(a, travel); }
       else { B.add(i, p); b = Math.max(b, travel); }
     }
     this.maxTravel.A = a; this.maxTravel.B = b;
-    A.build(ships, CELL_SIZE); B.build(ships, CELL_SIZE);
+    A.build(ships, CELL_SIZE, this.snapX, this.snapZ);
+    B.build(ships, CELL_SIZE, this.snapX, this.snapZ);
     return this;
   }
 
@@ -97,6 +108,42 @@ export class WeaponTargetField {
     }
   }
 
+  /** A distant priority target must not pull a travelling ship through
+   * another battle line. Newly launched fighters never define this limit. */
+  inContact(ship: ShipState, reach: number): boolean {
+    const enemy = ship.side === 'A' ? 'B' : 'A';
+    const grid = enemy === 'A' ? this.grids.A : this.grids.B;
+    if (!grid.count) return false;
+    // A yes/no check should not materialise a neighbourhood or evict the
+    // mount cache. Cells are from tick start, distances use live positions.
+    const r = reach + (enemy === 'A' ? this.maxTravel.A : this.maxTravel.B) + 1e-6;
+    const p = ship.pos;
+    if (p.y + r < grid.minY || p.y - r > grid.maxY) return false;
+    const z0 = Math.max(grid.z0, Math.floor((p.z-r)/CELL_SIZE));
+    const z1 = Math.min(grid.z1, Math.floor((p.z+r)/CELL_SIZE));
+    if (z1 < z0) return false;
+    const x0 = Math.max(grid.x0, Math.floor((p.x-r)/CELL_SIZE));
+    const x1 = Math.min(grid.x1, Math.floor((p.x+r)/CELL_SIZE));
+    if (x1 < x0) return false;
+    const squared = reach * reach;
+    if ((x1-x0+1)*(z1-z0+1) > Math.min(2048, grid.count) ||
+        !Number.isSafeInteger(x0) || !Number.isSafeInteger(x1) ||
+        !Number.isSafeInteger(z0) || !Number.isSafeInteger(z1)) {
+      for (let j = 0; j < grid.count; j++) {
+        const other = this.ships[grid.members[j]];
+        if (other.alive && !other.escaped && other.role !== 'fighter' && distanceSq(p, other.pos) <= squared) return true;
+      }
+    } else {
+      for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
+        for (let i = grid.first(x, z); i >= 0; i = grid.next[i]-1) {
+          const other = this.ships[i];
+          if (other.alive && !other.escaped && other.role !== 'fighter' && distanceSq(p, other.pos) <= squared) return true;
+        }
+      }
+    }
+    return false;
+  }
+
   /** The centre check often repeats for every identical mount. Only cache
    * the snapshot result; a launch can change the answer between calls. */
   hasCandidates(side: Side, origin: Vec3, range: number): boolean {
@@ -116,12 +163,15 @@ export class WeaponTargetField {
   }
 
   private candidates(side: Side, enemy: Side, origin: Vec3, range: number): number[] | undefined {
-    const grid = this.grids[enemy];
-    const reach = range + this.maxTravel[enemy] + 1e-6;
+    const grid = enemy === 'A' ? this.grids.A : this.grids.B;
+    const reach = range + (enemy === 'A' ? this.maxTravel.A : this.maxTravel.B) + 1e-6;
     const ox = origin.x, oy = origin.y, oz = origin.z;
+    // The opening approach is primarily along Z. Compare its squared gap
+    // before loading either lateral bound. Keep the full sum in XYZ order.
+    const bz = oz < grid.minZ ? grid.minZ - oz : oz > grid.maxZ ? oz - grid.maxZ : 0;
+    if (bz * bz > reach * reach) return undefined;
     const bx = ox < grid.minX ? grid.minX - ox : ox > grid.maxX ? ox - grid.maxX : 0;
     const by = oy < grid.minY ? grid.minY - oy : oy > grid.maxY ? oy - grid.maxY : 0;
-    const bz = oz < grid.minZ ? grid.minZ - oz : oz > grid.maxZ ? oz - grid.maxZ : 0;
     if (!(bx * bx + by * by + bz * bz <= reach * reach)) return undefined;
     for (let i = 0; i < this.used; i++) {
       const slot = this.slots[i];

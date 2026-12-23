@@ -16,6 +16,7 @@ export interface DamageOutcome {
   destroyed: boolean;
   /** Yield reserved for the internal stage even when the round fails to enter. */
   payloadDamage?: number;
+  heroGraze?: boolean;
   internalDetonated?: boolean;
   internalWarheadDamage?: number;
 }
@@ -43,7 +44,7 @@ export function throughArmour(amount: number, reduction: number): number {
  * through by a flat amount scaled by the weapon's penetration, and ablates
  * slowly. The remainder strikes the hull and may disable a subsystem.
  */
-export function applyDamage(target: ShipState, raw: number, weapon: EffectiveWeapon, rng: Rng, now: number): DamageOutcome {
+export function applyDamage(target: ShipState, raw: number, weapon: EffectiveWeapon, rng: Rng, now: number, covered = false): DamageOutcome {
   const out: DamageOutcome = { barrierDamage: 0, hullDamage: 0, barriersCollapsed: false, destroyed: false };
   if (!target.alive || raw <= 0) return out;
   target.lastHitAt = now;
@@ -67,7 +68,13 @@ export function applyDamage(target: ShipState, raw: number, weapon: EffectiveWea
   }
   if (amount <= 0) return out;
 
-  const hullDamage = throughArmour(amount, armourReduction(target.armour, weapon));
+  let hullDamage = throughArmour(amount, armourReduction(target.armour, weapon));
+  // A close shave still spends the actual barrier and leaves a real scar.
+  // Clamp before ablation, scoring and death. Never heal an almost-lost ship.
+  if (covered && target.isNormandy) {
+    const limit = Math.max(0, Math.min(target.maxHull * .065, target.hull * .14, target.hull - 1));
+    if (hullDamage > limit) { hullDamage = limit; out.heroGraze = true; }
+  }
   // Ablation: armour wears down under sustained fire.
   target.armour = Math.max(0, target.armour - hullDamage * 0.002);
 
@@ -97,12 +104,14 @@ export function applyDamage(target: ShipState, raw: number, weapon: EffectiveWea
  * detonates inside, bypassing the exterior barrier/armour. Both stages share
  * the existing shot budget; this is not an extra arbitrary damage multiplier.
  */
-export function applyProjectileDamage(target: ShipState, raw: number, weapon: EffectiveWeapon, rng: Rng, now: number): DamageOutcome {
+export function applyProjectileDamage(target: ShipState, raw: number, weapon: EffectiveWeapon, rng: Rng, now: number, covered = false): DamageOutcome {
   const fraction = weapon.kind === 'mass_accelerator' ? Math.max(0, Math.min(0.8, weapon.internalWarheadFraction ?? 0)) : 0;
-  if (fraction === 0) return applyDamage(target, raw, weapon, rng, now);
-  const kinetic = applyDamage(target, raw * (1 - fraction), weapon, rng, now);
+  if (fraction === 0) return applyDamage(target, raw, weapon, rng, now, covered);
+  const kinetic = applyDamage(target, raw * (1 - fraction), weapon, rng, now, covered);
   kinetic.payloadDamage = raw * fraction;
   if (kinetic.hullDamage <= 0) return kinetic;
+  // A glancing strike cannot seed a second detonation inside the ship.
+  if (covered && target.isNormandy) { kinetic.heroGraze = true; return kinetic; }
   const internal = applyDamage(target, kinetic.payloadDamage, { ...weapon, damageType: 'warhead', armourBypass: 1, barrierEfficiencyMultiplier: 0 }, rng, now);
   return {
     hullDamage: kinetic.hullDamage + internal.hullDamage,

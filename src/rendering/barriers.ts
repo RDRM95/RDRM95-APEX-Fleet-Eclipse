@@ -1,3 +1,4 @@
+import { shieldStyle } from './visualWeight';
 import * as THREE from 'three';
 import { SHIP_CLASSES } from '@/data/ships';
 import type { FactionId } from '@/data/types';
@@ -26,7 +27,7 @@ function shieldMaterial(hdr: boolean, eclipse: boolean): THREE.ShaderMaterial {
       colour: { value: new THREE.Color() }, centre: { value: new THREE.Vector3() },
       radii: { value: new THREE.Vector3() }, extent: { value: 1 }, collapse: { value: 0 },
       flashScale: { value: 1 },
-      spread: { value: 0 }, priorSpread: { value: 0 },
+      energy: { value: 0 }, spread: { value: 0 }, priorSpread: { value: 0 },
       impact: { value: new THREE.Vector3() }, age: { value: 0 }, opacity: { value: 0 },
       priorImpact: { value: new THREE.Vector3() }, priorAge: { value: 0 }, priorOpacity: { value: 0 },
     },
@@ -56,6 +57,7 @@ function shieldMaterial(hdr: boolean, eclipse: boolean): THREE.ShaderMaterial {
       uniform float extent, collapse, age, opacity, priorAge, priorOpacity, spread, priorSpread;
       varying vec3 vP, vN, vV;
 
+      uniform float energy;
       float bell(float x) { return exp(-min(x*x, 60.)); }
       vec3 unit(vec3 v) { return v / max(length(v), .00001); }
 
@@ -113,6 +115,13 @@ function shieldMaterial(hdr: boolean, eclipse: boolean): THREE.ShaderMaterial {
         vec3 cold = mix(colour, vec3(.79,.94,1.), .69);
         vec3 light = colour * (.42 * haze + .31 * wake + (.54 + rim * .62) * surface)
                    + cold * (1.65 * flash + .88 * arcLight);
+        // A diffuse blue-green patch spreads along the hull. Keep the
+        // exact same contact, occlusion, prior hit and rupture masks.
+        if (energy > .5) {
+          float field = bell(d / (.17 + front * .63)) * (.85 + .15 * grain);
+          light = vec3(.25,1.,.85) * (field * (.68 + rim * .5) + .36 * haze)
+                + vec3(.8,.97,1.) * (flash * 1.2 + .54 * arcLight);
+        }
         float dim = .42 * bell((phase + .046) / (.056 + aa)) + .22 * wake + .18 * surface;
         if (broken > .5) {
           // The centre is punched out first. A short ragged edge runs off
@@ -245,6 +254,7 @@ export class HullBarriers {
       geometry.boundingBox!.getSize(u.radii.value).multiplyScalar(.5);
       u.extent.value = Math.max(.01, geometry.boundingSphere!.radius * 2);
       const faction = SHIP_CLASSES[classId].faction;
+      u.energy.value = shieldStyle(faction) === 'energy' ? 1 : 0;
       u.colour.value.setRGB(...(COLOURS[faction] ?? COLOURS.alliance!));
       u.priorOpacity.value = 0;
       u.age.value = 0;

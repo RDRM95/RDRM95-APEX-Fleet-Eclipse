@@ -67,7 +67,6 @@ export const PASSAGES: readonly Passage[] = [
     line: 'Super Earth to Earth. Every district voted. Every district sent ships.',
     counts: { se_bastion: 2, se_vanguard: 6, se_picket: 12 } },
 ];
-const singletons = new Set(['alliance_titan', 'cerberus_omaha', 'destiny_ascension', 'harbinger']);
 
 const lastStandWaves: Record<string, Record<string, number>> = {
   harvest: { reaper_capital: 13, reaper_destroyer: 34 },
@@ -84,7 +83,7 @@ export function operationFleets(size: OperationSize, lastStand = false): FleetSp
       position: { x, y: 0, z }, heading: { x: -x / reach, y: 0, z: -z / reach },
       formation, playerControlled: allied, arrivalTime: at,
       ships: Object.entries((lastStand && lastStandWaves[key]) || counts).map(([classId, base]) => ({
-        classId, count: singletons.has(classId) ? 1 : base * multiple,
+        classId, count: base * multiple,
       })),
     };
   });
@@ -103,8 +102,8 @@ export const convergence: ScenarioDef = {
     { id: 'operation_size', kind: 'au', label: 'Battle size', description: 'Formation strength', default: 'vanguard',
       choices: [
         { id: 'vanguard', label: 'Vanguard', description: 'Smaller task forces, with all allies present.' },
-        { id: 'armada', label: 'Armada', description: 'Four times the line ships. Flagships remain unique.' },
-        { id: 'galaxy', label: 'Galactic', description: 'Fourteen times the line ships. Heavy simulation load.' },
+        { id: 'armada', label: 'Armada', description: 'Four times every ship, including flagships.' },
+        { id: 'galaxy', label: 'Galactic', description: 'Fourteen times every ship. Heavy simulation load.' },
       ] },
     { id: 'operation_threat', kind: 'au', label: 'Reaper strength', description: 'Change the number of Reapers in both waves.', default: 'standard',
       choices: [

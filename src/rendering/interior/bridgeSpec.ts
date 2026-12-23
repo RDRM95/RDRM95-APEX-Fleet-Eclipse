@@ -1,3 +1,5 @@
+import type { FactionId, MassEffectFactionId } from '../../data/types';
+
 /**
  * What a warship's bridge is, before any of it is built: its measures, its fittings and its colours. Pure data
  * and choices, so it can be tested without a renderer.
@@ -8,9 +10,8 @@
  * watch stations run along either bow. Empty stations line the upper deck's walls. The room is dark and
  * lit by its instruments. The windows are one sweep of glass round the bow with no bar across it (the owner, 7 Dec
  * 2026: "no bars on the window, looks sloppy, something better, like a cool tactical display"), and the glass
- * across the bow carries a tactical display of its own. The pattern is the Systems Alliance's;
- * the other navies keep the same room (the same instruments in the same places, so nothing is learned twice) in
- * their own colours, glazing and fittings.
+ * across the bow carries a tactical display of its own. The fleets share a control layout so the player
+ * can move between ships without relearning the controls. Their windows, frames, fittings and consoles vary.
  *
  * Everything is in metres in the seat's own frame: the eye at the origin, x to starboard, y up, the bow at −z.
  */
@@ -31,7 +32,17 @@ export interface BridgePalette {
   alert: number;
 }
 
+type Architecture = 'spar' | 'blade' | 'crescent' | 'lattice' | 'duct' | 'lens' | 'split' | 'vault';
+interface BridgeFrame {
+  style: Architecture;
+  /** Number of repeated elements on each side of the command gantry. */
+  modules: number;
+  /** Width of the forward window as a tangent from the observer. */
+  aperture: number;
+}
+
 export interface BridgeSpec {
+  frame: BridgeFrame;
   tier: BridgeTier;
   faction: string;
   /** Painted over the windows. */
@@ -77,7 +88,8 @@ const lin = (hex: number): readonly [number, number, number] => {
 
 /** Each navy's bridge. The Alliance's is the pattern: dark blue-grey plating, cold white strip lights, amber
  * haptics, a blue plot. The rooms are dark on purpose: they are lit by what the crew work at. */
-const NAVIES: Record<string, { navy: string; arched: boolean; seated: boolean; palette: BridgePalette }> = {
+type Builder = Exclude<MassEffectFactionId, 'reaper'>;
+const NAVIES: Record<Builder, { navy: string; arched: boolean; seated: boolean; palette: BridgePalette }> = {
   alliance: { navy: 'SYSTEMS ALLIANCE NAVY', arched: false, seated: true,
     palette: { wall: lin(0x4c5d75), deck: lin(0x202c3b), fitting: lin(0x172234), stripe: lin(0x469ed2), light: 0xc4eaff, haptic: 0xffbe66, plot: 0x69d8ff, alert: 0xff3a2a } },
   turian: { navy: 'TURIAN HIERARCHY', arched: false, seated: true,
@@ -94,15 +106,47 @@ const NAVIES: Record<string, { navy: string; arched: boolean; seated: boolean; p
     palette: { wall: lin(0x9a9a94), deck: lin(0x222326), fitting: lin(0x141518), stripe: lin(0xe07a1a), light: 0xfff0d8, haptic: 0xffb14a, plot: 0xffc46a, alert: 0xff3020 } },
 };
 
-/**
- * The navy a faction's bridge is fitted out as. The founding navies have their own; every faction descended from
- * one (the human branches, the Black Fleet) takes its parent's; anything else is fitted on the Alliance pattern.
- */
-export function bridgeNavy(faction: string): string {
-  if (faction in NAVIES) return faction;
-  if (faction.startsWith('cerberus')) return 'cerberus';
-  for (const navy of Object.keys(NAVIES)) if (faction.startsWith(navy)) return navy;
-  return 'alliance';
+// A refit keeps its parent navy's deck plating and control layout. The forward
+// section is a separate design even for fleets with a common equipment supplier.
+interface Refit extends BridgeFrame {
+  builder: Builder;
+  registry?: string;
+  colours?: readonly [stripe: number, instruments: number, plot: number];
+}
+
+const REFITS: Record<Exclude<FactionId, 'reaper'>, Refit> = {
+  alliance:         { builder: 'alliance', style: 'spar', modules: 3, aperture: 0.56 },
+  turian:           { builder: 'turian', style: 'blade', modules: 4, aperture: 0.545 },
+  asari:            { builder: 'asari', style: 'crescent', modules: 2, aperture: 0.567 },
+  salarian:         { builder: 'salarian', style: 'lattice', modules: 6, aperture: 0.552 },
+  quarian:          { builder: 'quarian', style: 'duct', modules: 3, aperture: 0.542 },
+  geth:             { builder: 'geth', style: 'lens', modules: 3, aperture: 0.55 },
+  cerberus:         { builder: 'cerberus', style: 'split', modules: 2, aperture: 0.558 },
+  unsc:             { builder: 'alliance', style: 'spar', modules: 5, aperture: 0.548, registry: 'UNSC', colours: [0x708179, 0x8fcbff, 0x91ffc4] },
+  covenant:         { builder: 'asari', style: 'crescent', modules: 3, aperture: 0.548, registry: 'COVENANT', colours: [0x9344c8, 0xf594ff, 0x83eeff] },
+  imperium:         { builder: 'quarian', style: 'vault', modules: 4, aperture: 0.54, registry: 'IMPERIUM', colours: [0xd9ba7a, 0xffb45c, 0xffe5bc] },
+  chaos:            { builder: 'turian', style: 'vault', modules: 5, aperture: 0.559, registry: 'CHAOS', colours: [0xc45247, 0xff9177, 0xff6235] },
+  skynet:           { builder: 'geth', style: 'lens', modules: 5, aperture: 0.562, registry: 'SKYNET', colours: [0xd05446, 0xff7f69, 0xfca491] },
+  galactic_empire:  { builder: 'turian', style: 'lattice', modules: 8, aperture: 0.555, registry: 'GALACTIC EMPIRE', colours: [0x5f7088, 0xff9182, 0xceebff] },
+  super_earth:      { builder: 'alliance', style: 'blade', modules: 3, aperture: 0.556, registry: 'SUPER EARTH', colours: [0xffd85f, 0xffd966, 0x92ceff] },
+  starfleet:        { builder: 'cerberus', style: 'crescent', modules: 1, aperture: 0.562, registry: 'STARFLEET', colours: [0x9c79e3, 0xffcb7a, 0xb39ffd] },
+  sangheili:        { builder: 'asari', style: 'blade', modules: 5, aperture: 0.549, registry: 'SANGHEILI', colours: [0x6c77d8, 0xb5aaff, 0x7fecff] },
+  prothean:         { builder: 'salarian', style: 'vault', modules: 3, aperture: 0.556, registry: 'PROTHEAN EMPIRE', colours: [0x96ac48, 0xf9c571, 0xcaff75] },
+  past_cycle:       { builder: 'salarian', style: 'lens', modules: 4, aperture: 0.548, registry: 'PAST CYCLE', colours: [0x78cbb4, 0xe0ffde, 0x6ee0c8] },
+  player_civ:       { builder: 'alliance', style: 'split', modules: 3, aperture: 0.547, registry: 'CHARTER FLEET', colours: [0x91c6ee, 0xc5edff, 0x74baff] },
+  axiom_guard:      { builder: 'geth', style: 'crescent', modules: 2, aperture: 0.552, registry: 'AXIOM GUARD', colours: [0xa8dfea, 0xeafff6, 0x74e3ef] },
+  exile_hegemony:   { builder: 'asari', style: 'lattice', modules: 4, aperture: 0.556, registry: 'EXILE HEGEMONY', colours: [0x987adb, 0xbeafed, 0xc3b2ff] },
+  terminus_compact: { builder: 'quarian', style: 'duct', modules: 2, aperture: 0.551, registry: 'TERMINUS COMPACT', colours: [0xe3ad63, 0xffb36b, 0xf5dbab] },
+};
+
+const hasRefit = (faction: string): faction is keyof typeof REFITS => Object.hasOwn(REFITS, faction);
+
+/** Equipment a faction's stations descend from. Variants inherit from the
+ * named parent navy. Unknown fleets retain the Alliance layout. */
+export function bridgeNavy(faction: string): Builder {
+  if (hasRefit(faction)) return REFITS[faction].builder;
+  const names = Object.keys(NAVIES) as Builder[];
+  return names.find((navy) => faction.startsWith(navy)) ?? 'alliance';
 }
 
 /** A frigate's bridge is close and narrow; a dreadnought's is a flag bridge. */
@@ -117,15 +161,17 @@ const SCALE: Record<BridgeTier, number> = { compact: 0.82, standard: 1, flag: 1.
 export const HEADER_DEPTH = 0.34;
 
 export function bridgeSpec(role: string, faction: string): BridgeSpec {
-  const tier = bridgeTier(role), k = SCALE[tier], navy = NAVIES[bridgeNavy(faction)];
+  const tier = bridgeTier(role), k = SCALE[tier];
+  const frame = REFITS[hasRefit(faction) ? faction : bridgeNavy(faction)];
+  const navy = NAVIES[frame.builder];
   // A small bridge is narrower more than it is shorter: the pit still needs its length.
   const nose = 5.0 * (0.62 + 0.38 * k);
   // The windows keep their place in the picture whatever the room's size: they are measured by the way to them.
   // The ceiling stands where the beam over the windows is just inside the top of the picture.
-  const sill = -0.285 * nose, ceiling = 0.47 * nose;
+  const sill = -0.345 * nose, ceiling = 0.508 * nose;
   return {
-    tier, faction, navy: navy.navy,
-    halfWidth: 4.0 * k, noseHalfWidth: 0.5 * nose * (0.84 + 0.16 * k), nose, shoulder: 1.9 * k, aft: 2.6 * k,
+    tier, faction, frame, navy: frame.registry ?? navy.navy,
+    halfWidth: 4.0 * k, noseHalfWidth: frame.aperture * nose * (0.87 + 0.13 * k), nose, shoulder: 1.9 * k, aft: 2.6 * k,
     // Heights are a crew's, whatever the size of the room: the eye is 1.7 m above its deck on every bridge, and
     // the pit is deep enough that an officer standing in it is head and shoulders against the windows.
     dais: -1.7, deck: sill - 1.3, ceiling,
@@ -137,7 +183,9 @@ export function bridgeSpec(role: string, faction: string): BridgeSpec {
     helms: 2,
     seated: navy.seated,
     plotRadius: 0.62 + 0.3 * k,
-    palette: navy.palette,
+    palette: frame.colours ? {
+      ...navy.palette, stripe: lin(frame.colours[0]), haptic: frame.colours[1], plot: frame.colours[2],
+    } : navy.palette,
   };
 }
 

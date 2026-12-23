@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SHIP_CLASSES } from '@/data/ships';
 import type { BuiltShip } from '../ships/types';
 import { apexPlan, type CapitalPlan } from '../ships/apexCapitals';
 import type { RefitKit } from './kit';
@@ -552,13 +553,53 @@ function drawings(rows: CapitalPlan['spine']) {
   };
 }
 
+// Each Thanix port is centred on its actual simulation mount. Follow
+// the hull slope across the back of the housing. The lens is the luminous
+// centre of the contact face, so a beam never originates in empty space.
+function casemates(r: Relief, id: string, plan: CapitalPlan) {
+  const ship = SHIP_CLASSES[id];
+  const keel = drawings(plan.shoulder);
+  for (const mount of ship.hardpoints) {
+    if (mount.weaponId !== 'apex_thanix_casemate') continue;
+    const [x, y, z] = mount.offset.map(n => n * 1000 / ship.lengthM.value);
+    const side = Math.sign(x), wall = keel.wall(side);
+    const [skin, mid] = wall(0, z, 0);
+    const out = Math.abs(x - skin);
+    const face: Surface = (u, v, h) => wall(y - mid + u, z + v, out + h);
+    r.panel(face, alloy, -9, 9, -28, 22, -2, -out - 4);
+    r.panel(face, seam, -8, 8, -25, 19, -1.2, -2.5);
+    r.panel(face, soot, -5.7, 5.7, -11, 13, -0.85, -1.3);
+    for (const a of [-6.9, 5.2]) {
+      r.strip(face, blue, a, a + 1.7, -22, 13, -0.8, 3);
+      r.strip(face, snow, a, a + 1.7, 6, 8, -0.55, 3);
+    }
+    for (let i = 0; i < 4; i++) r.strip(face, steel, -4, 4, -22 + 3*i, -20.4 + 3*i, -0.6, 1);
+    r.panel(face, steel, -4.8, 4.8, -6, 6, -0.5, -1.3);
+    r.strip(face, water, -3.5, 3.5, -4, 4, -0.35);
+    r.strip(face, ice, -2.8, 2.8, -1, 1, -0.16, 0, true);
+    r.strip(face, white, -1.1, 1.1, -0.6, 0.6, 0, 0, true);
+  }
+}
+
 // Titan has a raised dorsal hull separated from both drive keels. Fit the
 // drawing to each member independently so the nine open frames stay visible.
 function titanDrawings(r: Relief, plan: CapitalPlan) {
   const blade = drawings(plan.spine), keel = drawings(plan.shoulder);
   const tower = drawings(plan.bridge), trunk = drawings(plan.nose);
   const deck = blade.roof(1), under = trunk.belly(1);
-  bowMark(r, deck, 10, 343, 384);
+  // The four dorsal housings use a common cross-section. The twin
+  // slots in each cap run down the same slope as the white overhang.
+  for (const z of [51, 145, 236, 323]) {
+    const start = deck(0, z - 9, 6)[1], end = deck(0, z + 18, 5)[1];
+    const cover: Surface = (x, v, h) => [x, start + (end - start) * (v + 9) / 27 + h, z + v];
+    r.panel(cover, steel, -5, 5, -7, 16, 0.7);
+    for (const a of [-3.9, 1]) {
+      r.strip(cover, soot, a, a + 2.9, -5, 14, 0.9);
+      r.strip(cover, ice, a + 1, a + 1.8, 6, 13.5, 1.08, 0, true);
+      for (const v of [-4, -1, 2]) r.strip(cover, alloy, a, a + 2.9, v, v + 1, 1.2);
+    }
+  }
+  bowMark(r, deck, 10, 363, 384);
   bowMark(r, deck, 8, -433, -368);
   r.panel(deck, steel, -15, 15, -344, -300, 1.3);
   r.exchanger(deck, 0, 20, -340, -309, 2.3, 7);
@@ -650,6 +691,17 @@ function titanDrawings(r: Relief, plan: CapitalPlan) {
     r.gallery(visor, 2, -245, -161, 0.85, 3, 3);
     r.strip(visor, gold, 1, 3.3, -164, -161, 1.5, 0, true);
     const belt = keel.wall(side), roof = keel.roof(side), sole = keel.belly(side);
+    // Stagger the segments so the keel remains a continuous blue blade
+    // at fleet distance. Each inset follows its own section of the loft.
+    const cells: Surface = (u, z, h) => roof(keel.width(z) * u, z, h);
+    for (const start of [-160, -23, 114]) {
+      for (let j = 0; j < 4; ++j) {
+        const z = start + 9 + j * 26;
+        r.strip(cells, steel, 0.22, 0.38, z, z + 18, 3.35);
+        r.strip(cells, ice, 0.26, 0.31, z + 4, z + 15, 3.57, 0, true);
+        r.strip(cells, navy, 0.4, 0.58, z + 1, z + 4, 4.85, 2);
+      }
+    }
     for (const [a, b, w] of keel.bounds) {
       if (w < 10) continue;
       const mid = (a + b) / 2, width = Math.min(w * 0.48, 16);
@@ -684,7 +736,7 @@ function titanDrawings(r: Relief, plan: CapitalPlan) {
   }
 }
 
-function capitalDrawings(r: Relief, plan: CapitalPlan) {
+function capitalDrawings(r: Relief, plan: CapitalPlan, id: string) {
   const middle = drawings(plan.spine),
     pod = drawings(plan.shoulder),
     fairing = drawings(plan.fairing),
@@ -696,6 +748,32 @@ function capitalDrawings(r: Relief, plan: CapitalPlan) {
   r.panel(top, steel, -cw * 305, cw * 305, zc - 19, zc + 19, 2);
   r.exchanger(top, 0, cw * 370, zc - 15, zc + 14, 2.55, 7);
   const deck = middle.roof(1);
+  if (id === 'alliance_aegis_command') {
+    // The command hull carries an uninterrupted forward sensor vane,
+    // set into the last flat of the bow ahead of the command gallery.
+    bowMark(r, deck, 7.6, 326, 436);
+    for (const sign of [-1, 1]) {
+      const edge = middle.roof(sign);
+      r.strip(edge, steel, 10, 14, 313, 396, 0.5, -10);
+      r.strip(edge, water, 11, 13, 319, 391, 0.7, -6);
+      r.strip(edge, ice, 11.5, 12.5, 336, 365, 0.91, 0, true);
+    }
+  } else if (id === 'alliance_valkyrie') {
+    // NOVA's trunk is exposed through the split prow. Two interleaved
+    // banks run out along its tapered top, between the white prongs.
+    const channel = drawings(plan.nose);
+    for (const sign of [-1, 1]) {
+      const cap = channel.roof(sign);
+      r.panel(cap, steel, 4, 19, 264, 385, 1.2);
+      r.strip(cap, soot, 5, 18, 268, 381, 1.45);
+      r.strip(cap, ice, 6, 7.1, 272, 375, 1.68, 0, true);
+      for (let j = 0; j < 10; j++) {
+        const z = 270 + 10.5 * j;
+        r.strip(cap, j % 3 ? alloy : blue, 9, 17, z, z + 6, 1.77, 3);
+        r.strip(cap, frost, 9, 17, z, z + 1, 1.93, 3);
+      }
+    }
+  }
   const [from, to, width] = middle.bounds[middle.bounds.length - 2];
   const start = Math.max(from, plan.bridge.at(-1)![0] * 1000 + 11);
   if (to - start > 52) bowMark(r, deck, Math.min(15, width * 0.29), start + 9, to - 3);
@@ -799,6 +877,19 @@ function capitalDrawings(r: Relief, plan: CapitalPlan) {
       const w0 = pod.width(a),
         w1 = pod.width(b);
       const band: Surface = (u, z, h) => roof(u * pod.width(z), z, h);
+      // Segment the long flanks into sloped armour panels. Leave clear
+      // intervals of uninterrupted paint between service markings.
+      if (w > 21 && b - a > 52) {
+        const count = Math.ceil((b - a) / 109);
+        for (let i = 0; i < count; i++) {
+          const start = a + i * (b - a) / count + 4;
+          const end = a + (i + 1) * (b - a) / count - 14;
+          r.strip(band, steel, 0.38, 0.67, start, end, gap + 0.42, 8);
+          r.strip(band, frost, 0.40, 0.66, start + 1, end - 1, gap + 0.73, 8);
+          r.strip(band, alloy, 0.55, 0.61, start + 4, end - 8, gap + 1.05, 2);
+          r.strip(band, blue, 0.4, 0.66, start + 3, start + 6, gap + 1.45, 8);
+        }
+      }
       if (w0 > 25 && w1 > 25) {
         r.strip(band, snow, 0.03, 0.18, a + 6, a + 9, gap + 5, 4);
         r.strip(band, snow, 0.03, 0.18, a + 12, a + 13.5, gap + 5, 4);
@@ -843,8 +934,9 @@ export function allianceRefit(id: string, ship: BuiltShip, k: RefitKit): boolean
     default: {
       const plan = apexPlan(id);
       if (!plan) return false;
+      casemates(relief, id, plan);
       if (id === 'alliance_titan') titanDrawings(relief, plan);
-      else capitalDrawings(relief, plan);
+      else capitalDrawings(relief, plan, id);
     }
   }
   relief.emit(

@@ -1,4 +1,4 @@
-import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Mesh, Vector3 } from 'three';
 import type { BuiltShip } from '../ships/types';
 import type { RefitKit } from './kit';
 
@@ -630,9 +630,245 @@ function asari(d: Trim, k: number, lateral: number, dorsal: number, ventral: num
   }
 }
 
+/**
+ * The Rannoch shell is a family of overlapping lofts. Sample the outward
+ * faces of the finished triangle soup, including the raised cheek pieces,
+ * so the lines follow both courses of plating. The index lives only during
+ * template creation. All three ships have mirrored, untransformed halves.
+ */
+function gethSkin(ship: BuiltShip, face: 'deck' | 'side' | 'keel') {
+  type Triangle = [number, number, number, number, number, number, number, number, number];
+  const rows: Triangle[][] = Array.from({ length: 128 }, () => []);
+  const bin = (z: number) => Math.min(127, Math.max(0, Math.floor((z + 0.5) * 128)));
+  const point = new Vector3();
+  for (const mesh of ship.group.children) {
+    if (!(mesh instanceof Mesh) || mesh.name === 'windows' || mesh.name === 'engine') continue;
+    const p = mesh.geometry.getAttribute('position');
+    const vertex = (i: number) => {
+      const { x, y, z } = point.fromBufferAttribute(p, i).divideScalar(ship.lengthUnits);
+      return face === 'side' ? new Vector3(z, y, x) : new Vector3(z, x, face === 'deck' ? y : -y);
+    };
+    for (let i = 0; i < p.count; i += 3) {
+      const a = vertex(i),
+        b = vertex(i + 1),
+        c = vertex(i + 2);
+      const lo = bin(Math.min(a.x, b.x, c.x)),
+        hi = bin(Math.max(a.x, b.x, c.x));
+      b.sub(a);
+      c.sub(a);
+      const area = b.x * c.y - c.x * b.y;
+      if (Math.abs(area) < 1e-10) continue;
+      const triangle: Triangle = [a.x, a.y, a.z, c.y / area, -c.x / area, b.z, -b.y / area, b.x / area, c.z];
+      for (let row = lo; row <= hi; row++) rows[row].push(triangle);
+    }
+  }
+  return (z: number, u: number, h: number, side: number): Vector3 => {
+    // Opposite halves have different triangle diagonals even on a
+    // symmetrical loft. Sample both sides independently at the joins.
+    let surface = -Infinity;
+    const lane = face === 'side' ? u : side * u;
+    const normal = face === 'side' ? side : 1;
+    for (const t of rows[bin(z)]) {
+      const x = z - t[0],
+        y = lane - t[1];
+      const b = x * t[3] + y * t[4],
+        c = x * t[6] + y * t[7];
+      if (b >= -1e-6 && c >= -1e-6 && b + c <= 1.000001) surface = Math.max(surface, normal * (t[2] + t[5] * b + t[8] * c));
+    }
+    if (!Number.isFinite(surface)) throw Error('Geth detail outside ' + face + ' at ' + z + ', ' + u);
+    if (face === 'side') return new Vector3(side * (surface + h), u, z);
+    return new Vector3(side * u, (face === 'deck' ? 1 : -1) * (surface + h), z);
+  };
+}
+
+type GethPath = [number, number][];
+function geth(d: Trim, ship: BuiltShip, id: string) {
+  const dread = id === 'geth_dreadnought',
+    escort = id === 'geth_frigate';
+  const deck = gethSkin(ship, 'deck'),
+    flank = gethSkin(ship, 'side'),
+    keel = gethSkin(ship, 'keel');
+  const seam = dread ? 0x1b1d2a : 0x566379,
+    lip = dread ? 0x666878 : 0xa7abb8,
+    bus = 0x232233;
+  const violet = dread ? 0x888edd : 0x7caed8,
+    ice = 0xb4c4ff;
+  const span = dread ? 1 : 0.75;
+  for (const side of sides) {
+    // Follow the tangents of the actual shell instead of projecting a
+    // flat decal across the waist. All dimensions are fractions of length.
+    function mark(surface: typeof deck, points: GethPath, width: number, colour = seam, relief = 0.00065, lit = false) {
+      for (let i = 1; i < points.length; i++) {
+        const [z, u] = points[i - 1],
+          [z1, u1] = points[i];
+        const dz = z1 - z,
+          du = u1 - u,
+          length = Math.hypot(dz, du);
+        const skin: Skin = (t, v, h) => surface(z + t * dz - (v * du) / length, u + t * du + (v * dz) / length, h, side);
+        const steps = Math.ceil(length / (escort ? 0.008 : 0.005));
+        const rows: Section[] = [];
+        for (let j = 0; j <= steps; j++) rows.push([j / steps, -width * 0.4, width * 0.4]);
+        d.strip(skin, colour, relief, rows, 0, lit);
+      }
+    }
+    // A field of gently crowned scales with folded edges. Subdivide each
+    // plate across its width to follow the changing radius of the shoulder.
+    function scale(path: Section[], colour: number, height = 0.002) {
+      const rows: Section[] = [];
+      for (let i = 1; i < path.length; i++) {
+        const a = path[i - 1],
+          b = path[i];
+        const steps = Math.ceil(Math.abs(a[0] - b[0]) / 0.007);
+        for (let j = 0; j < steps; j++) rows.push([mix(a[0], b[0], j / steps), mix(a[1], b[1], j / steps), mix(a[2], b[2], j / steps)]);
+      }
+      rows.push(path[path.length - 1]);
+      const skin: Skin = (t, u, h) => {
+        const i = Math.round(t),
+          [z, a, b] = rows[i];
+        const crown = Math.sin(Math.PI * u) * Math.sin((Math.PI * i) / (rows.length - 1));
+        return deck(z, mix(a, b, u), h + height * crown, side);
+      };
+      const edges = [0, 0.1, 0.34, 0.66, 0.9, 1];
+      for (let i = 1; i < edges.length; i++)
+        d.strip(
+          skin,
+          i === 1 || i === edges.length - 1 ? seam : colour,
+          0.00079,
+          rows.map((_, j) => [j, edges[i - 1], edges[i]]),
+        );
+    }
+    const shell = (path: GethPath) => path.map(([z, x]): [number, number] => [z, x * span]);
+    const bank = (surface: typeof deck, z: number, u: number, slope: number, n: number) => {
+      const a: [number, number] = [z, u],
+        b: [number, number] = [z - n * 0.0045, u - slope * n * 0.0045];
+      mark(surface, [a, b], 0.0055, bus, 0.001);
+      for (let i = 0; i < n; i++) {
+        const t = (i + 0.2) * 0.0045;
+        mark(
+          surface,
+          [
+            [z - t, u - t * slope],
+            [z - t - 0.0023, u - (t + 0.0023) * slope],
+          ],
+          0.0023,
+          i % 3 ? violet : ice,
+          0.00145,
+          true,
+        );
+      }
+    };
+
+    const casing = dread ? 0x505260 : 0xb2bdcb;
+    const ceramic = dread ? 0x454957 : 0xd4d7de;
+    // The frigate has two unbroken aft blades. The large hulls carry
+    // overlapping shoulder plates and a separate shield over the spine.
+    if (!escort) {
+      scale([[0.218, 0.003, 0.005], [0.174, 0.002, 0.021], [0.122, 0.002, 0.026], [0.067, 0.002, 0.028], [0.038, 0.001, 0.019], [0.026, 0.001, 0.004]], casing);
+      scale([[0.018, 0.002, 0.024], [-0.047, 0.002, 0.025], [-0.094, 0.001, 0.018], [-0.134, 0.001, 0.004]], ceramic);
+      scale(
+        [
+          [0.215, 0.046, 0.048],
+          [0.199, 0.053, 0.082],
+          [0.153, 0.093, 0.119],
+          [0.138, 0.1, 0.119],
+          [0.124, 0.105, 0.111],
+        ].map(([z, a, b]) => [z, a * span, b * span]),
+        ceramic,
+      );
+      scale(
+        [
+          [0.114, 0.095, 0.098],
+          [0.095, 0.094, 0.114],
+          [0.048, 0.092, 0.117],
+          [0.02, 0.086, 0.11],
+          [0.009, 0.09, 0.093],
+        ].map(([z, a, b]) => [z, a * span, b * span]),
+        casing,
+      );
+      scale([[-0.039, 0.034, 0.042], [-0.068, 0.031, 0.058], [-0.099, 0.025, 0.063], [-0.143, 0.022, 0.042], [-0.178, 0.034, 0.04]], casing);
+      scale([[-0.185, 0.044, 0.056], [-0.209, 0.032, 0.078], [-0.232, 0.046, 0.082]], ceramic);
+    } else {
+      scale([[0.219, 0.042, 0.047], [0.183, 0.041, 0.081], [0.147, 0.057, 0.079]], ceramic);
+      scale([[0.1, 0.042, 0.087], [0.057, 0.036, 0.071], [0.018, 0.044, 0.047]], casing);
+    }
+    scale([[-0.301, 0.042, 0.062], [-0.329, 0.037, 0.077], [-0.36, 0.044, 0.068], [-0.405, 0.027, 0.029]], casing);
+    scale([[-0.426, 0.001, 0.023], [-0.45, 0.001, 0.036], [-0.482, 0.002, 0.006]], ceramic);
+    // MEIMG-047 / 051. Wing-like recesses to each side of the axial
+    // shell, with individual blue emitters seated down inside the returns.
+    if (!escort) {
+      const edge = shell([
+        [0.194, 0.032],
+        [0.17, 0.061],
+        [0.139, 0.087],
+        [0.053, 0.091],
+        [0.022, 0.076],
+      ]);
+      mark(deck, edge, 0.017, bus);
+      mark(deck, edge, 0.008, lip, 0.0011);
+      mark(deck, shell([[0.241, 0.045], [0.221, 0.043], [0.193, 0.063], [0.154, 0.092]]), 0.0028);
+      mark(deck, shell([[0.218, 0.044], [0.165, 0.038], [0.072, 0.046], [0.016, 0.038]]), 0.0025);
+      mark(deck, shell([[0.251, 0.001], [0.248, 0.046], [0.234, 0.079], [0.203, 0.112]]), 0.005);
+      mark(deck, shell([[0.294, 0.001], [0.281, 0.052], [0.252, 0.093]]), 0.0035);
+      mark(deck, shell([[0.136, 0.089], [0.124, 0.118], [0.092, 0.123]]), 0.0032);
+      mark(deck, [[0.122, 0.003], [0.123, 0.025], [0.118, 0.038]], 0.0025, seam, 0.0032);
+      bank(deck, 0.112, 0.067 * span, 0.01, 6);
+      bank(deck, 0.165, 0.055 * span, -0.34, 5);
+      bank(deck, -0.032, 0.014, -0.035, 4);
+      // The yoke mates to a tapered two-part cowling.
+      mark(deck, [[0.305, 0.013], [0.34, 0.014], [0.365, 0.025], [0.382, 0.034]], 0.004);
+      mark(deck, [[0.357, 0.003], [0.381, 0.021], [0.405, 0.027], [0.424, 0.037]], 0.0028);
+      mark(deck, [[0.434, 0.003], [0.446, 0.019], [0.47, 0.021]], 0.0025);
+      for (const z of [0.364, 0.378, 0.392])
+        mark(deck, [[z, 0.014], [z + 0.005, 0.014]], 0.005, bus);
+    } else {
+      mark(deck, shell([[0.279, 0.001], [0.246, 0.07], [0.14, 0.12], [0.044, 0.09]]), 0.0035);
+      mark(deck, shell([[0.253, 0.006], [0.194, 0.043], [0.09, 0.064], [0.018, 0.06]]), 0.004);
+      bank(deck, 0.125, 0.068, 0.06, 5);
+    }
+
+    // Segmentation changes direction across the waist. The cruiser has a
+    // shorter diagonal return and opens toward the broad rear fan.
+    mark(deck, shell([[0.02, 0.039], [0.019, 0.072], [-0.012, 0.1], [-0.033, 0.115]]), 0.0035);
+    mark(deck, [[0.026, 0.028], [-0.079, 0.028], [-0.145, 0.014], [-0.184, 0.022], [-0.204, 0.039]], 0.0017);
+    mark(deck, [[0.005, 0.044], [-0.053, 0.049], [-0.131, escort ? 0.067 : 0.074], [-0.153, escort ? 0.071 : 0.081]], 0.004, bus);
+    mark(deck, [[-0.124, 0.001], [-0.145, 0.034], [-0.19, 0.06], [-0.223, 0.075]], 0.003);
+    mark(deck, [[-0.231, 0.001], [-0.244, 0.013], [-0.284, 0.016], [-0.301, 0.043], [-0.323, 0.071]], 0.0024);
+    mark(deck, [[-0.284, 0.016], [-0.301, 0.009], [-0.32, 0.027], [-0.358, 0.037], [-0.393, 0.032], [-0.418, 0.018], [-0.424, 0.001]], 0.0021);
+    mark(deck, [[-0.377, 0.058], [-0.403, 0.05], [-0.427, 0.023]], 0.0025);
+    if (dread) {
+      mark(deck, [[-0.19, 0.001], [-0.199, 0.012], [-0.215, 0.024], [-0.239, 0.013], [-0.245, 0.001]], 0.006, bus);
+      bank(deck, -0.167, 0.047, -0.16, 7);
+    }
+
+    // Rannoch exterior (MEIMG-306): broken strings of violet under the
+    // shoulder. Several tight clusters instead of crew-scale windows.
+    mark(flank, [[0.288, -0.007], [0.212, -0.014], [0.17, -0.008], [0.117, -0.01], [0.079, -0.025], [0.018, -0.029]], 0.007, bus);
+    mark(flank, [[0.241, -0.01], [0.208, 0.014], [0.156, 0.018], [0.123, -0.01]], 0.002);
+    mark(flank, [[0.123, -0.01], [0.075, 0.011], [0.007, 0.013], [-0.018, -0.006], [-0.11, -0.032]], 0.0027);
+    mark(flank, [[0.043, -0.036], [-0.036, -0.044], [-0.11, -0.032], [-0.185, -0.039]], 0.005, bus);
+    mark(flank, [[-0.199, -0.032], [-0.225, -0.035], [-0.256, -0.03], [-0.307, -0.036], [-0.371, -0.05]], 0.003);
+    bank(flank, 0.265, -0.01, 0.095, 7);
+    bank(flank, 0.2, -0.012, -0.12, 6);
+    bank(flank, 0.116, -0.012, 0.375, 7);
+    bank(flank, 0.047, -0.026, 0.08, 5);
+    bank(flank, -0.025, -0.042, -0.125, 6);
+    bank(flank, -0.223, -0.034, -0.09, 4);
+    mark(keel, [[0.268, 0.019], [0.227, 0.054], [0.176, 0.065], [0.099, 0.041], [0.029, 0.039], [-0.006, 0.016]], 0.004);
+    mark(keel, [[0.217, 0.002], [0.198, 0.033], [0.162, 0.044], [0.099, 0.032], [0.065, 0.002]], 0.003);
+    mark(keel, [[-0.063, 0.01], [-0.095, 0.039], [-0.172, 0.041], [-0.202, 0.027], [-0.22, 0.004]], 0.003);
+    bank(keel, 0.199, 0.023, -0.19, 5);
+    bank(keel, 0.011, 0.022, 0.017, 4);
+  }
+}
+
 export function alienRefit(id: string, ship: BuiltShip, k: RefitKit): boolean {
   const d = new Trim();
   switch (id) {
+    case 'geth_dreadnought':
+    case 'geth_cruiser':
+    case 'geth_frigate':
+      geth(d, ship, id);
+      break;
     case 'turian_cruiser':
       turian(d, false);
       break;

@@ -1,10 +1,13 @@
 {
   "cols": 8,
-  "rows": 14,
+  "rows": 16,
   "ids": [
     "alliance_fighter",
     "alliance_frigate",
     "alliance_normandy_sr1",
+    "normandy_sr2",
+    "normandy_sr3",
+    "utah_sr4",
     "alliance_frigate_thanix",
     "alliance_cruiser",
     "alliance_dreadnought",
@@ -87,6 +90,7 @@
     "past_cycle_dreadnought",
     "prothean_cruiser",
     "prothean_dreadnought",
+    "crucible",
     "alliance_interceptor",
     "alliance_frigate_javelin",
     "alliance_strike_cruiser",
@@ -111,6 +115,14 @@
     "unsc_vindication",
     "unsc_orion",
     "unsc_epoch",
-    "unsc_moncton"
+    "unsc_moncton",
+    "covenant_seraph",
+    "covenant_sdv",
+    "covenant_crs",
+    "covenant_cpv",
+    "covenant_ors",
+    "covenant_rcs",
+    "covenant_ruma",
+    "covenant_cso"
   ]
 }

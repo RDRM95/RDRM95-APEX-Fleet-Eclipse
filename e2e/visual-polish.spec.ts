@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
+import { SPEEDS } from '../src/ui/battleControls';
 import type { App } from '../src/ui/app';
 
 async function launchFleet(page: Page, large = false) {
   await page.goto('/');
   await expect(page.locator('[data-menu="quick-battle"]')).toBeVisible();
-  await page.evaluate(big => {
+  await page.evaluate(({big, index}) => {
     const app = (window as unknown as { reaperwar: App }).reaperwar;
     app.prefs.showOverlay = true;
     app.startBattle({
@@ -23,7 +24,7 @@ async function launchFleet(page: Page, large = false) {
     });
     const ctrl = app.battle!;
     ctrl.togglePause();
-    ctrl.setSpeed(3);
+    ctrl.setSpeed(index);
     for (const ship of ctrl.sim.ships) {
       for (const weapon of ship.weapons) weapon.def = { ...weapon.def, damage: 0 };
       const enemy = ctrl.sim.ships.find(candidate => candidate.side !== ship.side)!;
@@ -34,7 +35,7 @@ async function launchFleet(page: Page, large = false) {
     ctrl.view.rig.distance = big ? 900 : 400;
     for (let i = 0; i < 40; i++) ctrl.view.update(0.1, 1);
     ctrl.hud.refresh();
-  }, large);
+  }, {big: large, index: SPEEDS.indexOf(2)});
   await expect(page.locator('[data-action="pause"]')).toHaveClass(/active/);
 }
 

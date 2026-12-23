@@ -1,51 +1,24 @@
-import type { BattleConfig, FleetSpec, ShipSpec } from './types';
-
-/** The identity belongs to the battle, even if its first hull has already
- * been destroyed before a reserve arrives. Ordinary capital hulls scale freely. */
-const identities = new Map([
+/** Named designs keep their identity even when fielded in numbers. */
+export const namedHulls: ReadonlyMap<string, string> = new Map([
   ['sovereign', 'Sovereign'],
+  ['normandy_sr2', 'SSV Normandy SR-2'],
+  ['normandy_sr3', 'SSV Normandy SR-3'],
+  ['utah_sr4', 'SSV Utah SR-4'],
   ['cerberus_klendagon', 'Project Klendagon'],
 ]);
 
-export const isUniqueHull = (id: string): boolean => identities.has(id);
+export const isUniqueHull = (id: string): boolean => namedHulls.has(id);
 
-/** Allocate once before deployment. Earliest scheduled arrival wins, ties
- * follow the order in the roster. Preserve the original order of all groups,
- * plus the caller's config (saves, replays and worker startup share it). */
-export function uniqueDeployments(fleets: FleetSpec[]): FleetSpec[] {
-  if (!fleets.some(f => f.ships.some(g => isUniqueHull(g.classId)))) return fleets;
-  const owners = new Map<string, { time: number; fleet: number; group: number }>();
-  fleets.forEach((fleet, i) => {
-    const time = Math.max(0, fleet.arrivalTime ?? 0);
-    fleet.ships.forEach((ship, j) => {
-      if (!isUniqueHull(ship.classId) || !Number.isFinite(ship.count) || ship.count < 1) return;
-      const first = owners.get(ship.classId);
-      if (!first || time < first.time) owners.set(ship.classId, { time, fleet: i, group: j });
-    });
-  });
-  const result: FleetSpec[] = [];
-  fleets.forEach((fleet, i) => {
-    const ships: ShipSpec[] = [];
-    let changed = false;
-    fleet.ships.forEach((ship, j) => {
-      const name = identities.get(ship.classId);
-      if (!name) { ships.push(ship); return; }
-      const owner = owners.get(ship.classId);
-      if (owner?.fleet !== i || owner.group !== j) { changed = true; return; }
-      if (ship.count === 1 && ship.names?.length === 1 && ship.names[0] === name) {
-        ships.push(ship);
-      } else {
-        ships.push({ ...ship, count: 1, names: [name] });
-        changed = true;
-      }
-    });
-    if (!changed) result.push(fleet);
-    else if (ships.length) result.push({ ...fleet, ships });
-  });
-  return result.length === fleets.length && result.every((f, i) => f === fleets[i]) ? fleets : result;
-}
-
-export function uniqueBattleConfig(config: BattleConfig): BattleConfig {
-  const fleets = uniqueDeployments(config.fleets);
-  return fleets === config.fleets ? config : { ...config, fleets };
+/** Number copies in deployment order across teams and waves. Hand-authored
+ * callsigns take precedence over the default name. */
+export function deploymentName(id: string, ordinal: number, explicit?: string): string | undefined {
+  const base = namedHulls.get(id);
+  // A saved fleet can repeat the same first-name template across waves.
+  // Let the Alliance name generator commission all subsequent SR-2s.
+  if (id === 'normandy_sr2') {
+    if (ordinal === 1) return base;
+    return explicit?.trim() && explicit.trim().toLowerCase() !== base?.toLowerCase() ? explicit : undefined;
+  }
+  if (!base || (explicit?.trim() && explicit !== base)) return explicit;
+  return ordinal === 1 ? base : `${base} · ${String(ordinal).padStart(2, '0')}`;
 }

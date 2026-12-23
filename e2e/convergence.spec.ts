@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { SPEEDS } from '../src/ui/battleControls';
 import type { App } from '../src/ui/app';
 
 declare global { interface Window { reaperwar: App } }
@@ -36,7 +37,7 @@ test('inspect the coalition, meet the relay watch in the worker and return to co
   // Keep software WebGL runners fast while exercising the real worker, controls and clock.
   await page.setViewportSize({ width: 1024, height: 608 });
   await page.locator('[data-action=launch-convergence]').click({ timeout: 60_000 });
-  await page.evaluate(() => window.reaperwar.battle!.setSpeed(5));
+  await page.evaluate(index => window.reaperwar.battle!.setSpeed(index), SPEEDS.indexOf(8));
   await page.waitForFunction(() => {
     const b = window.reaperwar.battle;
     if (!b || b.sim.time < 6.1) return false;

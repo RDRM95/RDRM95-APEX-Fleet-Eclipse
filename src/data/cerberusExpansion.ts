@@ -374,7 +374,7 @@ export const CERBERUS_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
       'Orbital torpedo battery. Four cells of heavy station torpedoes, each good for three; two overload tubes; two sentry turrets against fighters and two rapid light turrets. It cannot move and has no heavy gun: a squadron that shoots its torpedoes down, or stays beyond their 42 km, has little to fear from it.',
   },
   // The Destroy branch of the Illusive Man's story. Only one assembly
-  // survived the retrieval. The simulation admits one across both sides.
+  // survived the retrieval. Fleet builder can repeat the design.
   cerberus_klendagon: {
     id: 'cerberus_klendagon',
     name: 'Project Klendagon',

@@ -119,7 +119,7 @@ float plRelief, plFade;
   // chitin absorbs light across the entire plate.
   diffuseColor.rgb *= ${axiom
     ? 'vec3(0.96, 1.0, 1.0) * (1.0 - 0.55 * trough + 0.26 * wear)'
-    : 'vec3(0.42, 0.48, 0.56) * (1.0 - 0.81 * trough + 0.52 * wear)'};
+    : 'mix(vec3(0.405, 0.412, 0.53), vec3(0.495, 0.575, 0.68), pow2(1.0 - clamp(abs(dot(normal, vViewPosition)) / max(length(vViewPosition), 0.00001), 0.0, 1.0))) * (1.0 - 0.81 * trough + 0.39 * wear)'};
   roughnessFactor = clamp(roughnessFactor + 0.27 * trough - 0.13 * wear - 0.06, 0.19, 0.89);
   float pitch = length(dFdx(vViewPosition)) + length(dFdy(vViewPosition));
   plRelief = (wear * 0.26 - trough) * min(0.018, pitch / max(0.09, footprint) * 0.018);
@@ -154,7 +154,7 @@ export function applySurface(shader: Shader & { instancing?: boolean }, surface:
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${SCUTE_UV}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${RELIEF}`)
-      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${carapace(surface === 'enamel')}`);
+      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n${carapace(surface === 'enamel')}`);
   }
   if (surface === 'lightpipe')
     shader.fragmentShader = shader.fragmentShader.replace(

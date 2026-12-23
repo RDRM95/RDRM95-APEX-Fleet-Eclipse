@@ -119,7 +119,7 @@ const FIGHTER_FIRST = words('Silver|Scarlet|Azure|Silent|Swift|Golden|Ashen|Iron
 const FIGHTER_LAST = words('Kestrel|Falcon|Lance|Warden|Talon|Harrier|Comet|Spear|Arrow|Phoenix|Raven|Viper|Osprey|Lancer|Ghost|Peregrine');
 const GENERIC = style('', 'Distant|Ancient|Resolute|Radiant|Silent|Unbroken|Rising|Enduring', 'Horizon|Beacon|Vigil|Promise|Archive|Sentinel|Dawn|Concord', 'Dawn|Hope|Memory|Stars|Concord|Resolve|Unity|Legacy');
 const SIGNATURE_NAMES: Record<string, string> = {
-  alliance_omaha: 'SSV Omaha', cerberus_omaha: 'SSV Omaha — Black Fleet', alliance_frigate_thanix: 'SSV Normandy SR-2', destiny_ascension: 'Destiny Ascension',
+  alliance_omaha: 'SSV Omaha', cerberus_omaha: 'SSV Omaha — Black Fleet', normandy_sr2: 'SSV Normandy SR-2', destiny_ascension: 'Destiny Ascension',
   unsc_infinity: 'UNSC Infinity',
 };
 const ALLIANCE_ROLE_SEEDS: Partial<Record<ShipRole, readonly string[]>> = {
@@ -198,7 +198,8 @@ export class ShipNameGenerator {
         const cycle = Math.floor(pair / (first.length * last.length));
         if (cycle > 0) label += ` of ${wordQualifier(cycle, profile.qualifiers)}`;
       }
-      const candidate = join(fighter ? profile.fighterPrefix : profile.prefix, label);
+      const candidate = join(fighter ? profile.fighterPrefix : profile.prefix,
+        request.classId === 'normandy_sr2' ? label + ' SR-2' : label);
       if (this.used.has(key(candidate))) continue;
       this.next.set(counter, ordinal);
       this.used.add(key(candidate));

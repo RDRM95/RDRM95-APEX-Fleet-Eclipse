@@ -1,6 +1,14 @@
+import { ruptureTexture } from './ruptureTexture';
 import { spallMaterial, tornFragments } from './spall';
 import { RAIL_STREAK, explosionSize, explosionSmoke, impactSize, impactSparks, pointDefenceBrightness, tracerColour, tracerShown, tracerSize } from './visualWeight';
 import * as THREE from 'three';
+import { Torpedoes } from './torpedoes';
+export { missileScale } from './torpedoes';
+import { projectileBatch, railStreak } from './projectileTrails';
+export { railStreak } from './projectileTrails';
+import { SignatureBatch, type FlightDraw } from './signatures';
+import { SIGNATURE_LOOKS } from './visualWeight';
+import { TracerSelection } from './tracerSelection';
 import { Rng } from '@/core/rng';
 import { KM } from './geometry';
 import { HullBarriers } from './barriers';
@@ -9,6 +17,21 @@ import { FragmentBatch, SparkBatch } from './effectBatches';
 import { NuclearDetonations, planDetonation, type DetonationMoment } from './nuclear';
 import { Wrecks } from './wrecks';
 import { eclipseEnabled } from './eclipse';
+import type { BattleEvent } from '@/simulation/types';
+import type { WeaponDef, WeaponSignature } from '@/data/types';
+
+const COOLING_LIFE = .20;
+const COOLING_LIMIT = 64;
+
+function tracerScale(calibre: number): number {
+  return calibre >= 10000 ? Math.min(2.7, 1.6 + Math.log10(calibre / 10000) * .55) : 1;
+}
+
+function wakeLength(speed: number, big: boolean, length: number, scale: number,
+                    weapon?: { pierce?: unknown; blast?: unknown }): number {
+  const seconds = weapon?.pierce ? .052 : big ? (weapon?.blast ? .067 : .098) : .083;
+  return Math.max(big ? 1.5 : .8, speed * seconds) * length * Math.sqrt(scale) * (weapon?.pierce ? RAIL_STREAK : 1);
+}
 
 /**
  * Pooled visual effects: tracer projectiles, beams, impact flashes, barrier
@@ -41,6 +64,10 @@ interface Spark {
   startScale: number;
   endScale: number;
   profile: 'trail' | 'cloud' | 'glow';
+  /** Time to ignition. The cloud keeps its parent hull's momentum. */
+  delay?: number;
+  /** Direction relative to the parent, for a cooling tail. */
+  ejecta?: THREE.Vector3;
   /** Linear colour. */
   r: number; g: number; b: number;
 }
@@ -62,16 +89,6 @@ interface Fragment {
 const MAX_FRAGMENTS = 700;
 
 /**
- * How long a piercing round's lance is drawn: `full` at most, and no longer than the way the round has flown
- * (`speed` in render units a second; its age is read from what is left of the life it was fired with).
- */
-export function railStreak(full: number, speed: number, ttl: number | undefined, weapon: { range?: number; projectileSpeed?: number }): number {
-  if (ttl === undefined || !weapon.range || !weapon.projectileSpeed) return full;
-  const flown = Math.max(0, (weapon.range * 1.6) / weapon.projectileSpeed + 0.5 - ttl) * speed;
-  return Math.max(0.05, Math.min(full, flown));
-}
-
-/**
  * The shape a round in flight is drawn as: a bolt one unit long and a tenth across, pointed ahead (+z) with its
  * widest part a fifth of the way back from its point and a long tail drawn to nothing. (It was a square stick.)
  */
@@ -84,27 +101,6 @@ export function boltGeometry(): THREE.BufferGeometry {
   g.setIndex(index);
   g.computeVertexNormals();
   return g;
-}
-
-/** Use the existing instanced bolt and its exact simulation-owned tip.
- * The colour comes from the battery, the hottest part sits just aft of
- * the tip and the trail cools as it falls behind the round. */
-function burnTracer(shader: {vertexShader: string; fragmentShader: string}): void {
-  const vary = 'varying vec2 vBurn;\n';
-  shader.vertexShader = vary + shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
-    mat4 bolt = modelViewMatrix * instanceMatrix;
-    vec3 side = cross(bolt[2].xyz, bolt[3].xyz);
-    vec3 radial = mat3(bolt) * vec3(position.xy, 0.);
-    vBurn = vec2(position.z + .5, dot(side, radial) / max(1.e-8, .05 * length(side) * length(bolt[0].xyz)));
-  `);
-  shader.fragmentShader = vary + shader.fragmentShader.replace('#include <opaque_fragment>', `
-    float hot = smoothstep(.61,.95,vBurn.x);
-    float line = exp2(-7. * vBurn.y * vBurn.y);
-    float body = .23 + 1.43 * line + hot * .83;
-    outgoingLight = mix(outgoingLight, vec3(1.), hot * .46) * body;
-    diffuseColor.a *= smoothstep(.0, .71, vBurn.x);
-    #include <opaque_fragment>
-  `);
 }
 
 // Use the torus as a carrier for a thin, fragmented front of luminous
@@ -129,11 +125,21 @@ function vapourArc(shader: {vertexShader:string; fragmentShader:string}): void {
   `);
 }
 
-/** A missile's point of light: its radius in render units, its scale at a distance, and the widest it is drawn as an angle (radians). */
-const MISSILE_RADIUS = 0.12, MISSILE_SCALE = 2.2, MISSILE_ANGLE = 0.006;
-/** The scale a missile is drawn at from `distance` away (render units): never wider than MISSILE_ANGLE. */
-export function missileScale(distance: number): number {
-  return Math.min(MISSILE_SCALE, Math.max(0.02, (distance * MISSILE_ANGLE) / MISSILE_RADIUS));
+/** Local +Z points at the far end. A miss only loses its radius and
+ * light in the second half. The same clear end is used by core and halo. */
+function beamTube(miss: boolean): THREE.CylinderGeometry {
+  const tube = new THREE.CylinderGeometry(1, 1, 1, 10, miss ? 4 : 1, true);
+  const p = tube.getAttribute('position');
+  const colour = new THREE.BufferAttribute(new Uint8Array(p.count * 4), 4, true);
+  for (let i = 0; i < p.count; i++) {
+    // Use one span for the straight section and three for the falloff.
+    const z = miss && p.getY(i) > -.5 ? (p.getY(i) + .25) * (2 / 3) : p.getY(i);
+    const fade = miss ? 1 - THREE.MathUtils.smoothstep(z, 0, .5) : 1;
+    colour.setXYZW(i, 1, 1, 1, fade);
+    p.setXYZ(i, p.getX(i) * fade, z, p.getZ(i) * fade);
+  }
+  tube.setAttribute('color', colour);
+  return tube.rotateX(Math.PI / 2);
 }
 
 /** How a beam is drawn: the Reapers' red, the Collectors' yellow, or a Thanix gun's blue. */
@@ -148,15 +154,19 @@ export class EffectsSystem {
   private readonly blueTex = radialTexture('rgba(220,240,255,1)', 'rgba(120,180,255,0.7)', 'rgba(40,80,200,0)');
   private readonly redTex = radialTexture('rgba(255,240,230,1)', 'rgba(255,80,40,0.8)', 'rgba(120,10,0,0)');
 
+  private readonly softTex = radialTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0.8)', 'rgba(255,255,255,0)');
+  readonly signatures = new SignatureBatch(this.group, this.softTex);
+  private nextBurn = 0;
+  private readonly sigSide = new THREE.Vector3();
   private sparks: Spark[] = [];
   /** Pieces of the destroyed ship's own model. Generic fragments are in `fragments`. */
   private fragments: Fragment[] = [];
   readonly barriers = new HullBarriers();
   /** One batch per spark texture, then one for the HADES core, which shows through hulls. */
-  private readonly sparkTextures = [this.flashTex, this.fireTex, this.smokeTex, this.blueTex, this.redTex];
-  private readonly sparkBatches = [...this.sparkTextures.map(texture => new SparkBatch(texture, true, 1024,
-    this.eclipse && (texture === this.fireTex || texture === this.redTex || texture === this.smokeTex))),
-    new SparkBatch(this.blueTex, false)];
+  private readonly cloud = ruptureTexture();
+  private readonly sparkTextures: THREE.Texture[] = [this.flashTex, this.fireTex, this.smokeTex, this.blueTex, this.redTex, this.cloud, this.softTex];
+  private readonly cloudBatch = this.sparkTextures.indexOf(this.cloud);
+  private readonly sparkBatches = [...this.sparkTextures.map(texture => new SparkBatch(texture,true,1024,this.eclipse && (texture===this.fireTex || texture===this.redTex || texture===this.smokeTex), texture===this.cloud)), new SparkBatch(this.blueTex, false)];
   private readonly sparkColour = new THREE.Color();
   private nuclearRings: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; life: number; size: number; span: number }[] = [];
   private ringPool: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
@@ -177,22 +187,34 @@ export class EffectsSystem {
 
   // Tracers (instanced).
   private readonly tracerMax = 1024;
+  private readonly tracerSelection = new TracerSelection(this.tracerMax);
   private readonly tracerMesh: THREE.InstancedMesh;
   private readonly tracerColour = new THREE.Color();
-  private readonly tracerDummy = new THREE.Object3D();
   private readonly tracerAxis = new THREE.Vector3();
+  private readonly tracerRight = new THREE.Vector3();
+  private readonly tracerUp = new THREE.Vector3();
+  private readonly tracerFrame = new THREE.Matrix4();
+  // Stationary terminal wakes share the live batch. Only a transform and
+  // colour survive contact, never a reference to a projectile or hull.
+  private readonly coolingWakes = Array.from({ length: COOLING_LIMIT }, () => ({
+    frame: new THREE.Matrix4(), tint: new THREE.Color(), start: 0,
+  }));
+  private coolingNext = 0;
+  private coolingCount = 0;
+  private coolingTime = 0;
 
   // Beams.
   private readonly beamPool: { core: THREE.Mesh; glow: THREE.Mesh; impact: THREE.Sprite }[] = [];
-  private readonly beamGeometry = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true);
+  private readonly beamGeometry = beamTube(false);
+  private readonly missedBeamGeometry = beamTube(true);
   private readonly beamMid = new THREE.Vector3();
-  private readonly beamCoreMatReaper = new THREE.MeshBasicMaterial({ color: 0xfff0e0, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
-  private readonly beamGlowMatReaper = new THREE.MeshBasicMaterial({ color: 0xff1738, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false });
+  private readonly beamCoreMatReaper = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xfff0e0, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+  private readonly beamGlowMatReaper = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xff1738, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false });
   // The Collectors' particle beam: a hot yellow, as it is seen cutting the first Normandy apart.
-  private readonly beamCoreMatCollector = new THREE.MeshBasicMaterial({ color: 0xfffbe0, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
-  private readonly beamGlowMatCollector = new THREE.MeshBasicMaterial({ color: 0xffb21e, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false });
-  private readonly beamCoreMatThanix = new THREE.MeshBasicMaterial({ color: 0xf0f8ff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
-  private readonly beamGlowMatThanix = new THREE.MeshBasicMaterial({ color: 0x4fa0ff, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false });
+  private readonly beamCoreMatCollector = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xfffbe0, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+  private readonly beamGlowMatCollector = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xffb21e, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false });
+  private readonly beamCoreMatThanix = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xf0f8ff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+  private readonly beamGlowMatThanix = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x4fa0ff, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false });
 
   // Point defence lines.
   private readonly pdGeometry = new THREE.BufferGeometry();
@@ -200,8 +222,7 @@ export class EffectsSystem {
   private readonly pdColors = new Float32Array(512 * 6);
   private readonly pdLines: THREE.LineSegments;
 
-  // Missiles (instanced points).
-  private readonly missileMesh: THREE.InstancedMesh;
+  readonly torpedoes = new Torpedoes();
 
   private readonly debrisGeo = tornFragments();
   private readonly debrisTint = new THREE.Color();
@@ -217,15 +238,7 @@ export class EffectsSystem {
   private flashLightLife = 0;
 
   constructor() {
-    this.beamGeometry.rotateX(Math.PI / 2);
-    const tracerGeo = boltGeometry();
-    // White, tinted for each round: amber for a slug, blue to violet for a round with a blast (see tracerColour).
-    const tracerMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
-    if (this.eclipse) tracerMat.onBeforeCompile = burnTracer;
-    this.tracerMesh = new THREE.InstancedMesh(tracerGeo, tracerMat, this.tracerMax);
-    this.tracerMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.tracerMesh.frustumCulled = false;
-    this.tracerMesh.count = 0;
+    this.tracerMesh = projectileBatch(boltGeometry(), this.tracerMax);
     this.group.add(this.tracerMesh);
 
     this.pdGeometry.setAttribute('position', new THREE.BufferAttribute(this.pdPositions, 3).setUsage(THREE.DynamicDrawUsage));
@@ -235,14 +248,7 @@ export class EffectsSystem {
     this.pdGeometry.setDrawRange(0, 0);
     this.group.add(this.pdLines);
 
-    const mGeo = new THREE.SphereGeometry(MISSILE_RADIUS, 10, 6);
-    const mMat = new THREE.MeshBasicMaterial({ color: 0x9fd0ff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
-    this.missileMesh = new THREE.InstancedMesh(mGeo, mMat, 512);
-    this.missileMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.missileMesh.frustumCulled = false;
-    this.missileMesh.count = 0;
-    this.group.add(this.missileMesh);
-
+    this.group.add(this.torpedoes.casings, this.torpedoes.trails);
     this.group.add(this.flashLight, this.barriers.group, this.barriers.illumination, this.nuclear.group, this.wrecks.group);
     this.nuclear.onDetonation = (moment) => this.detonated(moment);
     for (const batch of this.sparkBatches) this.group.add(batch.mesh);
@@ -268,14 +274,145 @@ export class EffectsSystem {
 
   private spark(pos: THREE.Vector3, vel: THREE.Vector3, life: number, startScale: number, endScale: number, tex: THREE.Texture, color: number): void {
     if (this.sparks.length > 900) return;
-    this.addSpark(this.sparkTextures.indexOf(tex as THREE.CanvasTexture), pos, vel, life, startScale, startScale, endScale, color);
+    this.addSpark(this.sparkTextures.indexOf(tex), pos, vel, life, startScale, startScale, endScale, color);
   }
 
   // ------------------------------------------------------------ event hooks
 
+  /**
+   * What an energy projector does to plating while it rests on it: metal boiled off and thrown back up the beam,
+   * and a glow that crawls out over the hull from where it rests. Call it every frame the beam is on a hull: it
+   * throws something fourteen times a second, whatever the number of beams.
+   */
+  projectorBurn(end: THREE.Vector3, start: THREE.Vector3, weight: number, drift?: THREE.Vector3): void {
+    if (this.coolingTime < this.nextBurn) return;
+    this.nextBurn = this.coolingTime + 0.07;
+    const back = this.sigSide.copy(start).sub(end);
+    if (back.lengthSq() < 1e-8) back.set(0, 1, 0); else back.normalize();
+    const size = 0.5 * weight, look = SIGNATURE_LOOKS.energy_projector;
+    for (let i = 0; i < 2; i++) {
+      const v = new THREE.Vector3(this.rng.gaussian(0, 1), this.rng.gaussian(0, 1), this.rng.gaussian(0, 1)).multiplyScalar(size * 2.2).addScaledVector(back, size * (3 + 3 * this.rng.next()));
+      if (drift) v.add(drift);
+      this.spark(end, v, 0.35 + 0.4 * this.rng.next(), size * 0.3, size * 0.04, this.softTex, i ? look.colour : 0xffffff);
+    }
+    const crawl = new THREE.Vector3(this.rng.gaussian(0, 1), this.rng.gaussian(0, 1), this.rng.gaussian(0, 1));
+    crawl.addScaledVector(back, -crawl.dot(back)).multiplyScalar(size * 1.2);
+    if (drift) crawl.add(drift);
+    this.spark(end, crawl, 0.9, size * 0.9, size * 2.4, this.softTex, look.colour);
+  }
+
+  /**
+   * A MAC's discharge: a great white-yellow flash thrown forward off the bow, a ring of shock about it that opens
+   * across the line of fire, and white-hot gas from the coils blown out ahead. `heavy`: a second, wider ring.
+   */
+  macDischarge(position: THREE.Vector3, direction: THREE.Vector3, size: number, heavy = false): void {
+    if (this.sparks.length > 900) return;
+    this.spark(position, direction.clone().multiplyScalar(size * 2.6), 0.16, size * 0.8, size * 2.6, this.flashTex, 0xfff4c8);
+    this.spark(position, direction.clone().multiplyScalar(size * 0.6), 0.34, size * 0.5, size * 1.7, this.softTex, 0xffd884);
+    this.shockRing(position, direction, size * 0.15, 0.4, 0xffe6b0);
+    if (heavy) this.shockRing(position, direction, size * 0.26, 0.7, 0xffc070);
+    for (let i = 0; i < (heavy ? 12 : 8); i++) {
+      const v = new THREE.Vector3(this.rng.gaussian(0, 1), this.rng.gaussian(0, 1), this.rng.gaussian(0, 1)).multiplyScalar(size * 1.1).addScaledVector(direction, size * (5 + 6 * this.rng.next()));
+      this.spark(position, v, 0.18 + 0.2 * this.rng.next(), size * 0.16, size * 0.02, this.softTex, i % 2 ? 0xffe6b0 : 0xffffff);
+    }
+    this.flashLight.position.copy(position); this.flashLight.color.setHex(0xffe2a8);
+    this.flashLight.intensity = Math.max(this.flashLight.intensity, (heavy ? 60 : 34) * size * this.nuclear.flashScale); this.flashLightLife = 0.4;
+  }
+
+  /**
+   * A signature weapon's launch, where it leaves the hull. `outward` is the way it leaves (a unit vector).
+   * - `archer`: the pod's cell blown open: a small hard flash and a pale puff.
+   * - `javelin`: a cold launch: a puff of gas thrown off the rack, then the motor's light a little way out.
+   * - `overload`: an electrical snap: a blue-white discharge at the tube.
+   * - `plasma_torpedo`: plasma welling out of its bank: a magenta bloom.
+   * - `plasma_cannon`, `pulse_laser`: a glint at the mount, in the weapon's own colour.
+   */
+  launchFlash(signature: WeaponSignature, position: THREE.Vector3, outward: THREE.Vector3, size = 1): void {
+    if (this.sparks.length > 900) return;
+    const look = SIGNATURE_LOOKS[signature];
+    switch (signature) {
+      case 'archer':
+        this.spark(position, outward.clone().multiplyScalar(size * 1.5), 0.12, size * 0.35, size * 0.9, this.flashTex, 0xfff0d0);
+        this.spark(position, outward.clone().multiplyScalar(size * 0.7), 0.6, size * 0.3, size * 1.3, this.softTex, 0x59606c);
+        break;
+      case 'javelin':
+        this.spark(position, outward.clone().multiplyScalar(size * 1.2), 0.5, size * 0.3, size * 1.5, this.softTex, 0x6c7888);
+        this.spark(position.clone().addScaledVector(outward, size * 0.9), outward.clone().multiplyScalar(size * 3), 0.16, size * 0.3, size * 0.8, this.softTex, look.core);
+        break;
+      case 'overload':
+        this.arc(position, size * 0.9, look.colour);
+        break;
+      case 'plasma_torpedo':
+        this.spark(position, outward.clone().multiplyScalar(size * 0.8), 0.45, size * 0.5, size * 2.2, this.softTex, look.colour);
+        this.spark(position, outward.clone().multiplyScalar(size * 0.8), 0.2, size * 0.3, size * 0.9, this.softTex, look.core);
+        break;
+      default:
+        this.spark(position, outward.clone().multiplyScalar(size), 0.12, size * 0.3, size * 0.8, this.softTex, look.colour);
+    }
+  }
+
+  signatureImpact(signature: WeaponSignature, position: THREE.Vector3, barrierDamage: number, hullDamage: number, centre?: THREE.Vector3, drift?: THREE.Vector3): boolean {
+    if (signature === 'archer' || signature === 'javelin' || signature === 'energy_projector') return false;
+    if (this.sparks.length > 900) return true;
+    const total = barrierDamage + hullDamage, look = SIGNATURE_LOOKS[signature];
+    if (!(total > 0)) return true;
+    const out = centre ? this.sprayOut.copy(position).sub(centre) : this.sprayOut.set(0, 0, 0);
+    const aimed = out.lengthSq() > 1e-6;
+    if (aimed) out.normalize(); else out.set(0, 1, 0);
+    const still = drift ?? new THREE.Vector3();
+    const random = (): THREE.Vector3 => new THREE.Vector3(this.rng.gaussian(0, 1), this.rng.gaussian(0, 1), this.rng.gaussian(0, 1));
+    /** A direction along the surface: across `out`. */
+    const along = (): THREE.Vector3 => { const v = random(); v.addScaledVector(out, -v.dot(out)); return v.lengthSq() > 1e-6 ? v.normalize() : v.set(1, 0, 0); };
+    if (signature === 'mac') {
+      const size = impactSize(total), stopped = barrierDamage > hullDamage;
+      this.spark(position, still.clone(), 0.12, size * (stopped ? 0.4 : 0.7), size * (stopped ? 0.9 : 1.5), this.softTex, 0xffffff);
+      // Stopped by a shield or a barrier, that is all of it: the field's own flare is the rest (barriers.ts).
+      if (stopped) return true;
+      this.shockRing(position, out, size * 0.11, 0.36, 0xffd9a0);
+      const n = Math.min(26, 10 + Math.floor(hullDamage / 250));
+      for (let i = 0; i < n; i++) {
+        // Out of the wound in a cone, and some of it along the plating.
+        const v = random().multiplyScalar(size * 0.9).addScaledVector(out, size * (1.6 + 2.6 * this.rng.next()));
+        if (i % 4 === 0) v.copy(along()).multiplyScalar(size * (1.4 + 1.6 * this.rng.next()));
+        this.spark(position, v.add(still), 0.45 + this.rng.next() * 0.8, size * (i % 3 === 0 ? 0.3 : 0.22), size * 0.03, this.softTex, i % 3 === 0 ? 0xfff6e0 : i % 3 === 1 ? 0xffc860 : 0xff8a2a);
+      }
+      const plates = Math.min(6, 1 + Math.floor(hullDamage / 700));
+      for (let i = 0; i < plates; i++) this.shard(position, random().multiplyScalar(size * 0.5).addScaledVector(out, size * (0.8 + this.rng.next())).add(still), size * (0.03 + 0.04 * this.rng.next()), 3 + this.rng.next() * 4);
+      return true;
+    }
+    if (signature === 'plasma_torpedo' || signature === 'plasma_cannon') {
+      const size = impactSize(total) * (signature === 'plasma_torpedo' ? 0.8 : 0.55);
+      this.spark(position, still.clone(), 0.14, size * 0.35, size * 0.9, this.softTex, look.core);
+      this.spark(position, still.clone(), 0.5, size * 0.6, size * 1.9, this.softTex, look.colour);
+      const blobs = signature === 'plasma_torpedo' ? 16 : 5;
+      for (let i = 0; i < blobs; i++) {
+        // Slow, and along the surface: it spreads over what it has hit and stays to boil. Each is small; there are many.
+        const v = along().multiplyScalar(size * (0.25 + 0.75 * this.rng.next())).addScaledVector(out, size * 0.06);
+        this.spark(position.clone().addScaledVector(v, 0.25), v.add(still), 0.8 + 1.6 * this.rng.next(), size * (0.14 + 0.14 * this.rng.next()), size * (0.3 + 0.3 * this.rng.next()), this.softTex, i % 5 === 0 ? look.core : i % 2 ? look.colour : look.trail);
+      }
+      for (let i = 0; i < blobs / 2; i++) this.spark(position, random().multiplyScalar(size * 0.6).addScaledVector(out, size * (1.2 + 1.6 * this.rng.next())).add(still), 0.4 + 0.5 * this.rng.next(), size * 0.12, size * 0.02, this.softTex, look.colour);
+      return true;
+    }
+    if (signature === 'overload') {
+      const size = Math.max(1.2, impactSize(total) * 1.3);
+      this.arc(position, size, look.colour, still);
+      for (let i = 0; i < 14; i++) {
+        const v = along().multiplyScalar(size * (4 + 7 * this.rng.next())).addScaledVector(out, size * 0.4);
+        this.spark(position, v.add(still), 0.25 + 0.45 * this.rng.next(), size * 0.2, size * 0.03, this.softTex, i % 3 === 0 ? 0xffffff : i % 3 === 1 ? look.colour : look.trail);
+      }
+      return true;
+    }
+    // A pulse laser's bolt.
+    this.spark(position, still.clone(), 0.1, 0.25, 0.7, this.softTex, look.core);
+    return true;
+  }
+
   /** Muzzle flash for a mass accelerator shot. */
   muzzleFlash(pos: THREE.Vector3, dir: THREE.Vector3, size: number, reaper = false): void {
-    this.spark(pos, dir.clone().multiplyScalar(size * 2), 0.1, size * 0.5, size * 1.3, reaper ? this.redTex : this.flashTex, 0xffffff);
+    // A compact white release at the emitter. The flash stays at the
+    // launch point instead of swelling and chasing the departing round.
+    this.spark(pos, dir.clone().multiplyScalar(size * .26), .12, size * .53, size * .24,
+      reaper ? this.redTex : this.flashTex, reaper ? 0xffe3c4 : 0xe0ecff);
   }
 
   /** Impact: barrier hit shimmer or hull hit sparks. */
@@ -343,21 +480,23 @@ export class EffectsSystem {
     for (let i = 0; i < fires; i++) {
       const off = new THREE.Vector3(this.rng.gaussian(0, 1), this.rng.gaussian(0, 1), this.rng.gaussian(0, 1)).multiplyScalar(size * 0.3);
       const s = size * (0.14 + this.rng.next() * 0.22);
-      this.spark(pos.clone().add(off), off.clone().multiplyScalar(0.5).add(velocity), 0.5 + this.rng.next() * 0.8, s * 0.3, s * 1.7, reaper && this.rng.chance(0.5) ? this.redTex : this.fireTex, 0xffffff);
+      this.spark(pos.clone().add(off), off.clone().multiplyScalar(0.5).add(velocity), 0.5 + this.rng.next() * 0.8, s * .45, s * 1.94, this.cloud, reaper ? 0xff7350 : 0xffffff);
     }
     // Molten metal, fast and bright, and plating, slower and for longer.
-    const streaks = Math.min(26, Math.round(8 * shards + size));
+    const streaks = Math.min(26, Math.round(8 * shards + size), 900 - this.sparks.length);
     for (let i = 0; i < streaks; i++) {
       const way = new THREE.Vector3(this.rng.gaussian(0, 1), this.rng.gaussian(0, 1), this.rng.gaussian(0, 1)).normalize();
-      this.spark(pos.clone().addScaledVector(way, size * 0.1), way.multiplyScalar(size * (0.5 + 1.1 * this.rng.next())).add(velocity), 0.6 + this.rng.next() * 1.1,
-        size * 0.11, size * 0.012, this.fireTex, reaper ? 0xff7a48 : i % 2 ? 0xffb060 : 0xfff0d0);
+      const start = pos.clone().addScaledVector(way, size * .055);
+      const ejecta = way.multiplyScalar(size * (.6 + 1.28 * this.rng.next()));
+      this.spark(start, ejecta.clone().add(velocity), .6 + this.rng.next() * 1.1,
+        size * .087, size * .007, this.fireTex, reaper ? 0xff7a48 : i % 2 ? 0xffb060 : 0xfff0d0);
+      this.sparks[this.sparks.length-1].ejecta = ejecta;
     }
-    const plates = Math.min(90, Math.floor(8 + size * 5 * shards));
+    const plates = Math.min(90, MAX_FRAGMENTS-this.fragments.length, Math.floor(8 + size * 5 * shards));
     for (let i = 0; i < plates; i++) {
       const way = new THREE.Vector3(this.rng.gaussian(0, 1), this.rng.gaussian(0, 1), this.rng.gaussian(0, 1));
       this.shard(pos.clone().addScaledVector(way, size * 0.14), way.multiplyScalar(size * 0.22).add(velocity), size * (0.012 + this.rng.next() ** 2 * 0.05), 8 + this.rng.next() * 9);
     }
-    this.drawFragments();
     if (big && 40 * size * flash > this.flashLight.intensity) {
       this.flashLight.position.copy(pos);
       this.flashLight.color.setHex(reaper ? 0xff6040 : 0xffb070);
@@ -457,8 +596,8 @@ export class EffectsSystem {
 
   /** The discharge of a gun whose round carries a blast: a flash in the round's own colour and a ring thrown back off the muzzle. */
   lanceDischarge(position: THREE.Vector3, direction: THREE.Vector3, size: number, colour: number): void {
-    this.spark(position, direction.clone().multiplyScalar(size * 3), 0.22, size * 0.9, size * 2.6, this.flashTex, 0xffffff);
-    this.spark(position, direction.clone().multiplyScalar(size * 1.2), 0.5, size * 0.6, size * 3.4, this.blueTex, colour);
+    this.spark(position, direction.clone().multiplyScalar(size * .34), .19, size * .92, size * .46, this.flashTex, 0xffffff);
+    this.spark(position, direction.clone().multiplyScalar(size * .12), .43, size * .65, size * 1.55, this.blueTex, colour);
     if (this.nuclearRings.length < 12) this.shockRing(position, direction, size * 0.5, 0.6, colour);
     this.flashLight.position.copy(position); this.flashLight.color.setHex(colour); this.flashLight.intensity = Math.max(this.flashLight.intensity, 40 * size); this.flashLightLife = 0.5;
   }
@@ -529,38 +668,35 @@ export class EffectsSystem {
   /** A fireball of the given size (render units): fire, a core flash, a cloud, plating, and the pooled light for a big one. */
   private fireballOf(pos: THREE.Vector3, size: number, reaper: boolean, velocity: THREE.Vector3, flash: number): void {
     const big = size > 4;
-    const n = Math.round((big ? 30 : size > 1.5 ? 14 : 6) * flash);
+    const n = Math.min(899 - this.sparks.length, Math.round((big ? 24 : size > 1.5 ? 12 : 6) * flash));
     for (let i = 0; i < n; i++) {
       const off = new THREE.Vector3(this.rng.gaussian(0, 1), this.rng.gaussian(0, 1), this.rng.gaussian(0, 1)).multiplyScalar(size * 0.45);
-      const delay = this.rng.next() * (big ? 1.4 : 0.4);
-      const life = 0.7 + this.rng.next() * 0.7 + delay;
-      const s = size * (0.2 + this.rng.next() * 0.35);
-      // Keep the same particle count and random sequence. Start overlapping
-      // at the breach and carry hot pockets apart with the expansion.
-      const drift = velocity.clone().multiplyScalar(.8);
-      if (this.eclipse) {
-        if (!i) off.set(0, 0, 0);
-        drift.addScaledVector(off, .53);
-        off.multiplyScalar(.2);
-      }
-      const start = this.eclipse ? (i === 0 ? size * .59 : s * .66) : s * .3;
-      const end = this.eclipse ? (i === 0 ? size * 1.87 : s * 2.56) : s * 1.8;
-      this.spark(pos.clone().add(off), drift, life, start, end, reaper && this.rng.chance(0.5) ? this.redTex : this.fireTex, 0xffffff);
+      const delay = i < 2 ? 0 : this.rng.next() ** 1.5 * (big ? .86 : .24);
+      const life = .58 + this.rng.next()*.85;
+      const s = size * (.23 + this.rng.next()*.35);
+      const jet = i%3 === 0;
+      const relative = off.clone().multiplyScalar(jet ? 2.35 : .27);
+      this.spark(pos.clone().addScaledVector(off,.34), velocity.clone().add(relative), life,
+        jet ? size*.11 : s*.3, jet ? size*.008 : s*1.55,
+        jet ? this.fireTex : this.cloud, jet ? 0xffc993 : reaper ? 0xff805f : 0xffffff);
+      const spark = this.sparks[this.sparks.length-1];
+      spark.delay = jet ? 0 : delay;
+      if (jet) spark.ejecta = relative;
     }
     // Core flash.
     this.spark(pos, velocity.clone(), 0.35, size * 0.8, size * 2.2, this.flashTex, 0xffffff);
     // Smoke / debris cloud.
-    for (let i = 0; i < explosionSmoke(size); i++) {
+    for (let i = 0; i < explosionSmoke(size) && this.sparks.length < 900; i++) {
       const v = new THREE.Vector3(this.rng.gaussian(0, 1), this.rng.gaussian(0, 1), this.rng.gaussian(0, 1)).multiplyScalar(size * 0.5).add(velocity);
       this.spark(pos, v, 4 + this.rng.next() * 4, size * 0.4, size * 2.2, this.smokeTex, 0x9a9a9a);
     }
     // Plating thrown clear.
-    const fragments = Math.min(60, Math.floor(size * 5));
+    const fragments = Math.min(60, MAX_FRAGMENTS-this.fragments.length, Math.floor(size * 5));
     for (let i = 0; i < fragments; i++) {
       this.shard(pos.clone().add(new THREE.Vector3(this.rng.gaussian(0, 1), this.rng.gaussian(0, 1), this.rng.gaussian(0, 1)).multiplyScalar(size * 0.3)),
         new THREE.Vector3(this.rng.gaussian(0, 1), this.rng.gaussian(0, 1), this.rng.gaussian(0, 1)).multiplyScalar(size * 0.35).add(velocity), size * (0.02 + this.rng.next() ** 2 * 0.07), 12 + this.rng.next() * 10);
     }
-    if (fragments > 0) this.drawFragments();
+    // Fragments from all breakups are committed together in update().
     if (big) {
       this.flashLight.position.copy(pos);
       this.flashLight.color.setHex(reaper ? 0xff6040 : 0xffb070);
@@ -572,7 +708,7 @@ export class EffectsSystem {
   /** Secondary explosion along a dying capital ship (pre-destruction sequence). */
   /** A secondary explosion on a dying hull. `drift` is the hull's own velocity, so the burst stays with it. */
   secondary(pos: THREE.Vector3, size: number, drift = new THREE.Vector3()): void {
-    this.spark(pos, drift.clone(), 0.5, size * 0.3, size * 1.1, this.fireTex, 0xffffff);
+    this.spark(pos, drift.clone(), .61, size*.23, size*1.2, this.cloud, 0xffffff);
     for (let i = 0; i < 4; i++) {
       const v = new THREE.Vector3(this.rng.gaussian(0, 1), this.rng.gaussian(0, 1), this.rng.gaussian(0, 1)).multiplyScalar(size * 0.5).add(drift);
       this.spark(pos, v, 0.8, size * 0.15, size * 0.03, this.fireTex, 0xffc080);
@@ -581,18 +717,52 @@ export class EffectsSystem {
 
   // --------------------------------------------------------- per-frame sync
 
+  /** Place the positive end of the stroke exactly on the tip. */
+  private orientTracer(frame: THREE.Matrix4, px: number, py: number, pz: number, width: number, length: number): void {
+    const dir = this.tracerAxis, right = this.tracerRight, up = this.tracerUp;
+    if (Math.abs(dir.y) < .98) right.set(dir.z, 0, -dir.x);
+    else right.set(0, -dir.z, dir.y);
+    right.setLength(width);
+    up.crossVectors(dir, right);
+    dir.multiplyScalar(length);
+    frame.makeBasis(right, up, dir).setPosition(px - dir.x * .5, py - dir.y * .5, pz - dir.z * .5);
+  }
+
+  /** The worker removes a stopped round before presenting its final tick.
+   * Hold just the last length of hot wake, ending on the corrected surface.
+   * Never stretch a short flight back past its launch point. */
+  terminalTracer(e: Extract<BattleEvent, { type: 'projectile_impact' }>, pos: THREE.Vector3, weapon?: WeaponDef): void {
+    const origin = e.trailOrigin;
+    if (weapon?.signature || !origin || e.through !== undefined || weapon?.kind !== 'mass_accelerator' ||
+        weapon.pierce || weapon.damage < 600 || !(e.hullDamage > 0 || e.barrierDamage > 0)) return;
+    const dir = this.tracerAxis.set(pos.x - origin.x * KM, pos.y - origin.y * KM, pos.z - origin.z * KM);
+    const flight = dir.length();
+    if (!(flight > 1e-5)) return;
+    dir.multiplyScalar(1 / flight);
+    const size = tracerSize(weapon.damage), scale = tracerScale(weapon.damage);
+    const length = Math.min(flight, wakeLength(weapon.projectileSpeed * KM, true, size.length, scale, weapon));
+    const wake = this.coolingWakes[this.coolingNext];
+    this.orientTracer(wake.frame, pos.x, pos.y, pos.z, size.width * scale, length);
+    wake.tint.setHex(tracerColour(weapon));
+    wake.start = this.coolingTime;
+    this.coolingNext = (this.coolingNext + 1) % COOLING_LIMIT;
+    this.coolingCount = Math.min(this.coolingCount + 1, COOLING_LIMIT);
+  }
+
   /** Update tracers from simulation projectiles (positions in km). */
-  setTracers(items: readonly { id?: number; prevPos?: { x: number; y: number; z: number }; pos: { x: number; y: number; z: number }; vel: { x: number; y: number; z: number }; big?: boolean; ttl?: number; weapon?: { damage: number; blast?: unknown; pierce?: unknown; projectileSpeed?: number; range?: number } }[], alpha: number, dt: number): void {
+  setTracers(items: readonly FlightDraw[], alpha: number, dt: number, pinnedId?:number): void {
     let n = 0;
     const dir = this.tracerAxis;
-    const stride=Math.max(1,Math.ceil(items.length/this.tracerMax));
-    for(let i=0;i<items.length;i+=stride){
-      const it=items[i];
+    let lastTint = -1;
+    // Leave the common unsaturated path at one pass. A tracked round gets
+    // the first slot even when it would normally be skipped by the belt.
+    const selection = items.length > this.tracerMax || pinnedId !== undefined ? this.tracerSelection : undefined;
+    const count = selection ? selection.select(items, pinnedId) : items.length;
+    for (let i = 0; i < count; i++) {
+      const it = items[selection ? selection.indices[i] : i];
       const calibre=it.weapon?.damage??(it.big?900:50);
       const big=calibre>=600;
-      if (n >= this.tracerMax) break;
-      // A light cannon's rounds are drawn one in four, as tracer is loaded (see visualWeight.ts).
-      if (!tracerShown(calibre, it.id ?? 0)) continue;
+      if (!selection && !it.weapon?.signature && !tracerShown(calibre, it.id ?? 0)) continue;
       // Match the hull interpolation interval. Extrapolating here drew
       // fast slugs through a deck before the next collision tick.
       const prev = it.prevPos ?? it.pos;
@@ -601,31 +771,51 @@ export class EffectsSystem {
       const pz = (prev.z + (it.pos.z - prev.z) * alpha) * KM;
       dir.set(it.vel.x, it.vel.y, it.vel.z);
       const speed = dir.length() * KM;
-      dir.normalize();
-      this.tracerDummy.position.set(px, py, pz);
-      this.tracerDummy.lookAt(px + dir.x, py + dir.y, pz + dir.z);
+      if (!(speed > 0)) continue;
+      dir.multiplyScalar(KM / speed);
+      const signature = it.weapon?.signature;
+      if (signature) {
+        if (signature === 'mac' || signature === 'plasma_cannon' || signature === 'pulse_laser')
+          this.signatures.round(signature, it, calibre, alpha, dt, px, py, pz, dir, speed);
+        continue;
+      }
       // Subtle calibre-dependent visual thickness: large HADES/NOVA
       // projectiles read as heavy axial slugs, not a global bloom flash.
       // Projectile origin, timing, trajectory and impact remain sim-owned.
-      const superHeavy=calibre>=10000?
-        Math.min(2.7,1.6+Math.log10(calibre/10000)*0.55):1;
+      const superHeavy = tracerScale(calibre);
       // Secondary guns are fine streaks, so the main batteries read first (see visualWeight.ts).
       const size = tracerSize(calibre);
       // A piercing round is drawn as a long lance of light: it is through the line before the eye has followed it.
-      let len = Math.max(big ? 1.5 : 0.8, speed * 0.06) * size.length * Math.sqrt(superHeavy) * (it.weapon?.pierce ? RAIL_STREAK : 1);
+      let len = wakeLength(speed, big, size.length, superHeavy, it.weapon);
       // Keep the tip on the simulated round, the entire wake behind it.
       if (it.weapon && it.ttl !== undefined)
         len = railStreak(len, speed, it.ttl + (it.prevPos ? (1 - alpha) * dt : 0), it.weapon);
-      this.tracerDummy.position.addScaledVector(dir, -len / 2);
-      const w = size.width*superHeavy;
-      this.tracerDummy.scale.set(w, w, len);
-      this.tracerDummy.updateMatrix();
-      this.tracerMesh.setColorAt(n, this.tracerColour.setHex(tracerColour(it.weapon)));
-      this.tracerMesh.setMatrixAt(n++, this.tracerDummy.matrix);
+      // Build the oriented frame directly. Thousands of lookAt calls would
+      // also update world matrices and round-trip through Euler angles.
+      this.orientTracer(this.tracerFrame, px, py, pz, size.width * superHeavy, len);
+      const tint = tracerColour(it.weapon);
+      if (tint !== lastTint) { this.tracerColour.setHex(tint); lastTint = tint; }
+      this.tracerMesh.setColorAt(n, this.tracerColour);
+      this.tracerMesh.setMatrixAt(n++, this.tracerFrame);
+    }
+    const cooling = this.tracerMesh.geometry.getAttribute('cooling') as THREE.InstancedBufferAttribute | undefined;
+    if (cooling) {
+      cooling.array.fill(0, 0, n);
+      // Live tracks always win. Discard old or crowded-out wakes for good
+      // so they cannot flash back on when the next volley clears.
+      this.coolingCount = Math.min(this.coolingCount, this.tracerMax - n);
+      for (let i = 0; i < this.coolingCount; i++) {
+        const wake = this.coolingWakes[(this.coolingNext + COOLING_LIMIT - 1 - i) % COOLING_LIMIT];
+        const age = (this.coolingTime - wake.start) / COOLING_LIFE;
+        if (age >= 1) { this.coolingCount = i; break; }
+        cooling.setX(n, Math.max(.001, age));
+        this.tracerMesh.setColorAt(n, wake.tint);
+        this.tracerMesh.setMatrixAt(n++, wake.frame);
+      }
     }
     this.tracerMesh.count = n;
     if (!n) return;
-    for (const a of [this.tracerMesh.instanceMatrix, this.tracerMesh.instanceColor]) {
+    for (const a of [this.tracerMesh.instanceMatrix, this.tracerMesh.instanceColor, cooling]) {
       if (!a) continue;
       a.clearUpdateRanges();
       a.addUpdateRange(0, a.itemSize * n);
@@ -633,31 +823,13 @@ export class EffectsSystem {
     }
   }
 
-  /**
-   * A missile is drawn as a point of light. From a seat on the ship that launched it, it was a ball a few dozen
-   * metres across leaving the bow, and filled the picture: `eye` is where the camera is, and a missile is drawn no
-   * larger than a few pixels' worth of the way to it.
-   */
-  setMissiles(items: readonly { pos: { x: number; y: number; z: number }; vel: { x: number; y: number; z: number }; alive?: boolean }[], alpha: number, dt: number, eye?: THREE.Vector3): void {
-    let n = 0;
-    const stride=Math.max(1,Math.ceil(items.length/512));
-    for(let i=0;i<items.length;i+=stride){
-      const it=items[i];
-      if(it.alive===false)continue;
-      if (n >= 512) break;
-      this.tracerDummy.position.set((it.pos.x + it.vel.x * alpha * dt) * KM, (it.pos.y + it.vel.y * alpha * dt) * KM, (it.pos.z + it.vel.z * alpha * dt) * KM);
-      this.tracerDummy.rotation.set(0, 0, 0);
-      this.tracerDummy.scale.setScalar(eye ? missileScale(this.tracerDummy.position.distanceTo(eye)) : MISSILE_SCALE);
-      this.tracerDummy.updateMatrix();
-      this.missileMesh.setMatrixAt(n++, this.tracerDummy.matrix);
-    }
-    this.missileMesh.count = n;
-    this.missileMesh.instanceMatrix.needsUpdate = true;
+  setMissiles(items: Parameters<Torpedoes['update']>[0], alpha: number, dt: number, eye?: THREE.Vector3, time = 0, reduced = false): void {
+    this.torpedoes.update(items, alpha, dt, eye, time, reduced, this.signatures);
   }
 
   /** Active beams: reuse geometry, meshes and impact sprites instead of
    * searching the pool and spawning a short-lived spark on every frame. */
-  setBeams(beams: { start: THREE.Vector3; end: THREE.Vector3; kind: BeamLook; intensity: number }[]): void {
+  setBeams(beams: { start: THREE.Vector3; end: THREE.Vector3; kind: BeamLook; intensity: number; miss?: boolean }[]): void {
     let used = 0;
     for (const beam of beams) {
       let slot = this.beamPool[used++];
@@ -674,6 +846,8 @@ export class EffectsSystem {
         slot = { core, glow, impact };
         this.beamPool.push(slot);
       }
+      // Pooled slots can alternate between a miss and a contact every tick.
+      slot.core.geometry = slot.glow.geometry = beam.miss ? this.missedBeamGeometry : this.beamGeometry;
       const collector = beam.kind === 'collector', reaper = beam.kind === 'reaper_beam' || collector;
       slot.core.material = collector ? this.beamCoreMatCollector : reaper ? this.beamCoreMatReaper : this.beamCoreMatThanix;
       slot.glow.material = collector ? this.beamGlowMatCollector : reaper ? this.beamGlowMatReaper : this.beamGlowMatThanix;
@@ -688,7 +862,7 @@ export class EffectsSystem {
       slot.glow.position.copy(mid);
       slot.glow.lookAt(beam.end);
       slot.glow.scale.set(coreR * 3.2, coreR * 3.2, len);
-      slot.impact.visible = true;
+      slot.impact.visible = !beam.miss;
       slot.impact.position.copy(beam.end);
       slot.impact.scale.setScalar(coreR * 9);
       const mat = slot.impact.material as THREE.SpriteMaterial;
@@ -706,12 +880,16 @@ export class EffectsSystem {
    * THREE.Vector3 allocations or array mapping per shot. Optional scale
    * converts km into render units. Uniform sampling retains all battle wings.
    */
-  setPointDefence(lines: readonly { from: {x:number;y:number;z:number}; to: {x:number;y:number;z:number}; kind?: 'gardian'|'reaper_pd'; reaper?:boolean }[], positionScale = 1): void {
+  setPointDefence(lines: readonly { from: {x:number;y:number;z:number}; to: {x:number;y:number;z:number}; kind?: 'gardian'|'reaper_pd'; reaper?:boolean; signature?: WeaponSignature; ttl?: number }[], positionScale = 1): void {
     let n=0;
     const capacity=512;
     const stride=Math.max(1,Math.ceil(lines.length/capacity));
     for(let index=0;index<lines.length&&n<capacity;index+=stride){
       const l=lines[index];
+      if (l.signature) {
+        this.signatures.pulse(l.from, l.to, positionScale, l.ttl ?? .07, l.signature === 'plasma_cannon');
+        continue;
+      }
       const i=n++*6;
       this.pdPositions[i]=l.from.x*positionScale;
       this.pdPositions[i+1]=l.from.y*positionScale;
@@ -731,6 +909,8 @@ export class EffectsSystem {
   }
 
   update(dt: number, eye?: THREE.Vector3): void {
+    this.signatures.commit(dt);
+    this.coolingTime += dt;
     const rings = [];
     for (const ring of this.nuclearRings) {
       ring.life -= dt;
@@ -741,23 +921,51 @@ export class EffectsSystem {
     }
     this.nuclearRings = rings;
     // Sparks.
-    const keep: Spark[] = [];
     const brightness = this.eclipse ? this.nuclear.flashScale : 1;
-    if (this.eclipse) (this.tracerMesh.material as THREE.MeshBasicMaterial).opacity = .95 * brightness;
+    let written = 0, tailBudget = 180;
     for (const batch of this.sparkBatches) batch.begin();
     for (const s of this.sparks) {
-      s.life -= dt;
+      // Newly queued sparks must survive their first presented frame,
+      // even when a catch-up or accelerated tick spans the whole flash.
+      let elapsed = dt;
+      if (s.delay) {
+        const skip = Math.min(s.delay, elapsed);
+        s.delay -= skip;
+        elapsed -= skip;
+        s.pos.addScaledVector(s.vel, skip);
+        if (s.delay > 0) { this.sparks[written++] = s; continue; }
+      }
+      const step = s.life === s.maxLife ? Math.min(elapsed, s.maxLife * .25) : elapsed;
+      s.life -= step;
       if (s.life <= 0) continue;
       const t = 1 - s.life / s.maxLife;
-      s.pos.addScaledVector(s.vel, dt);
-      this.sparkBatches[s.batch].push(s.pos.x, s.pos.y, s.pos.z, s.startScale + (s.endScale - s.startScale) * t, s.r, s.g, s.b,
-        brightness * (t < 0.1 ? t / 0.1 : 1 - (t - 0.1) / 0.9),
-        s.profile === 'glow' ? undefined : s.vel, s.maxLife - s.life, s.maxLife, s.profile === 'cloud');
-      keep.push(s);
+      s.pos.addScaledVector(s.vel, step);
+      const alpha = t < .1 ? t/.1 : (1-t)/.9;
+      if (s.batch === this.cloudBatch) {
+        const scale = s.startScale+(s.endScale-s.startScale)*t*(2-t);
+        this.sparkBatches[s.batch].push(s.pos.x,s.pos.y,s.pos.z,scale,s.maxLife+s.startScale,
+          s.g*(1-.9*t),s.b*(1-t)*(1-t),brightness*alpha*.84);
+      } else {
+        this.sparkBatches[s.batch].push(s.pos.x,s.pos.y,s.pos.z,s.startScale+(s.endScale-s.startScale)*t,s.r,s.g,s.b,brightness*alpha,
+          s.profile === 'glow' ? undefined : s.vel, s.maxLife - s.life, s.maxLife, s.profile === 'cloud');
+      }
+      if (s.ejecta && tailBudget > 0) {
+        // Only the hot end of a fragment emits light. Sample its wake
+        // in the wreck's frame, so moving hulls do not trail backwards.
+        const e = s.ejecta;
+        const span = Math.min(s.maxLife - s.life,.135);
+        for (let i = 1; i <= 5 && tailBudget > 0; i++, tailBudget--) {
+          const k = i / 6, back = k * span;
+          const fade = (1-k)*(1-t);
+          this.sparkBatches[s.batch].push(s.pos.x-e.x*back,s.pos.y-e.y*back,s.pos.z-e.z*back,
+            s.startScale*(.82-.53*k)*(1-.76*t),s.r,s.g*(1-k),s.b*(1-k)*(1-k),brightness*fade*.71);
+        }
+      }
+      this.sparks[written++] = s;
     }
-    this.sparks = keep;
+    this.sparks.length = written;
     // Generic fragments.
-    const keepF: Fragment[] = [];
+    let remaining = 0;
     for (const f of this.fragments) {
       f.life -= dt;
       if (f.life <= 0) continue;
@@ -773,10 +981,10 @@ export class EffectsSystem {
         this.sparkBatches[1].push(f.pos.x, f.pos.y, f.pos.z, f.scale * 1.6, 1, .56, .28,
           brightness * (1 - age / .74) ** 2, f.vel, age);
       }
-      keepF.push(f);
+      this.fragments[remaining++] = f;
     }
+    this.fragments.length = remaining;
     for (const batch of this.sparkBatches) batch.commit();
-    this.fragments = keepF;
     this.drawFragments();
     this.wrecks.update(dt);
     this.barriers.update(dt, eye, this.nuclear.flashScale);
@@ -810,6 +1018,7 @@ export class EffectsSystem {
    * beam's own hue instead (linear RGB): they read hot again, and their spill of light keeps the beam's colour.
    */
   setHdrScene(boost: number): void {
+    this.signatures.sigBoost = Math.max(1, Math.min(boost, 2.2));
     this.barriers.hdr = true;
     this.nuclear.setHdr(boost);
     this.beamCoreMatReaper.color.setRGB(1.0 * boost, 0.42 * boost, 0.3 * boost);
@@ -820,7 +1029,8 @@ export class EffectsSystem {
   dispose(): void {
     this.clear();
     this.barriers.dispose();
-    const geometries = new Set<THREE.BufferGeometry>();
+    this.torpedoes.casings.dispose();
+    const geometries = new Set<THREE.BufferGeometry>([this.beamGeometry, this.missedBeamGeometry]);
     const materials = new Set<THREE.Material>();
     this.group.traverse(object => {
       const mesh = object as THREE.Mesh;
@@ -830,7 +1040,7 @@ export class EffectsSystem {
     for (const geometry of geometries) geometry.dispose();
     for (const material of materials) material.dispose();
     for (const beam of this.beamPool) beam.impact.material.dispose();
-    for (const texture of [this.flashTex, this.fireTex, this.smokeTex, this.blueTex, this.redTex]) texture.dispose();
+    for (const texture of this.sparkTextures) texture.dispose();
     for (const batch of this.fragmentBatches) batch.dispose();
     for (const geometry of this.debrisGeo) geometry.dispose();
     this.debrisMat.dispose();
@@ -851,7 +1061,10 @@ export class EffectsSystem {
     this.setBeams([]);
     this.setPointDefence([]);
     this.tracerMesh.count = 0;
-    this.missileMesh.count = 0;
+    this.coolingCount = this.coolingNext = this.coolingTime = 0;
+    this.torpedoes.clear();
+    this.signatures.clear();
+    this.nextBurn = 0;
     this.flashLight.intensity = 0;
   }
 }

@@ -38,10 +38,13 @@ export function renderDatabase(app: App, preview?: { ship: string; pose: string 
     const c = current;
     const eff = applyRulesToShip(c, rules);
     const f = FACTIONS[c.faction];
+    const identity = c.id === 'normandy_sr2' ? ' · UNIQUE CREW ON FIRST SR-2'
+      : isUniqueHull(c.id) ? ' · UNIQUE · MULTIPLE ALLOWED' : '';
     setChildren(bodyPane,
       el('header', { class: 'yard-heading' }, [
         el('h2', { 'aria-live': 'polite' }, c.name),
-        el('div', { class: 'dim mono' }, `${f.name.toUpperCase()} · ${c.role.replaceAll('_', ' ').toUpperCase()}${isUniqueHull(c.id) ? ' · UNIQUE · ONE PER BATTLE' : ''}`),
+        el('div', { class: 'dim mono', 'data-crew-rule': c.id === 'normandy_sr2' ? 'first' : undefined },
+          `${f.name.toUpperCase()} · ${c.role.replaceAll('_', ' ').toUpperCase()}${identity}`),
       ]),
       yard.host,
       el('p', {}, [provenanceBadge(c.designProvenance.provenance), ' ', c.designProvenance.value]),
@@ -133,7 +136,7 @@ export function renderDatabase(app: App, preview?: { ship: string; pose: string 
         renderEntry();
       } }, [portrait(c.id),el('span',{},c.name)]);
       nav.append(button);
-      entries.push({ ship: c, button, terms: [c.name, c.id, c.shortName, c.role, FACTIONS[fid].name, isUniqueHull(c.id) ? 'unique' : ''].join(' ').toLowerCase() });
+      entries.push({ ship: c, button, terms: [c.name, c.id, c.shortName, c.name.replace(/SR-/gi, 'SR'), c.id === 'normandy_sr2' ? 'Shepard Joker hero' : c.id === 'utah_sr4' ? 'Garrus calibrations' : '', c.role, FACTIONS[fid].name, isUniqueHull(c.id) ? 'unique named' : ''].join(' ').toLowerCase() });
     }
   }
   nav.append(empty);
@@ -150,7 +153,8 @@ export function renderDatabase(app: App, preview?: { ship: string; pose: string 
     nav.scrollTop = 0;
     // Sovereign shares its name with a class. Prefer a direct match.
     const query = words.join(' ');
-    const exact = shown.find(({ship}) => ship.id === query || ship.name.toLowerCase() === query);
+    const exact = shown.find(({ship}) => ship.id === query || ship.name.toLowerCase() === query)
+      ?? shown.find(({ship}) => ship.shortName?.toLowerCase() === query);
     if (shown.length && (exact ? exact.ship !== current : !shown.some(({ ship }) => ship === current))) {
       current = (exact ?? shown[0]).ship;
       renderEntry();

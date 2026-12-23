@@ -374,13 +374,13 @@ describe('carriers and their Longswords', () => {
     expect(events.some((e) => e.type === 'fighter_rearmed' && e.carrierId === epoch.id)).toBe(true);
   });
 
-  it('the Longsword is a big fighter: three times a Trident\'s length, tougher and slower, with four missiles to its two', () => {
+  it('the Longsword is a big fighter: three times a Trident\'s length, tougher and slower, with four missiles', () => {
     const l = cls('unsc_longsword'), t = cls('alliance_fighter');
     expect(l.role).toBe('fighter');
     expect(l.lengthM.value).toBeGreaterThan(t.lengthM.value * 3);
     expect(l.hull.value).toBeGreaterThan(t.hull.value + t.barriers.value);
     expect(l.maxSpeed.value).toBeLessThan(t.maxSpeed.value); expect(l.turnRate.value).toBeLessThan(t.turnRate.value);
-    expect(WEAPONS.unsc_longsword_missile.magazine).toBe(WEAPONS.fighter_torpedo.magazine! * 2);
+    expect(WEAPONS.unsc_longsword_missile.magazine).toBe(4);
     expect(WEAPONS.unsc_longsword_cannon.antiSmall).toBe(true);
     expect(l.pointValue).toBeGreaterThan(t.pointValue);
   });

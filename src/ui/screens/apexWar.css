@@ -1,0 +1,75 @@
+.aw-room,.ar-event {
+  --wire:#8cc9ff38;--ice:#90d5ff;--sun:#ffca7f;
+  background:linear-gradient(122deg,#030a13f7,#091c2fd9 55%,#020b17f2),url('../../art/earth.webp') center/cover;
+  font:500 clamp(13px,min(1.16cqw,2.06cqh),34px)/1.42 var(--sans); color:#edf7ff;
+  display:flex;flex-direction:column;padding:0 3.4cqw;overflow:auto
+}
+.aw-room :is(button,input,select),.ar-event button {
+  cursor:pointer;padding:.65em 1em;border:1px solid var(--wire); color:#deeff9;
+  font:600 1em var(--sans);background:#061425bf;border-radius:1px;
+}
+.aw-room button:hover,.aw-room button[aria-pressed=true],.ar-event button:hover {background:#153957;color:white;border-color:var(--ice)}
+.aw-room header,.aw-room footer,.ar-event header {display:flex;align-items:center;gap:1.3em;min-height:5em;border-bottom:1px solid var(--wire);flex:none}
+.aw-room header b,.aw-room footer>span,.aw-room .aw-era,.aw-room .aw-split,.aw-room .aw-order,.aw-room h2,.ar-event header,.ar-source,.ar-console>span {
+  font:500 .86em/1.4 var(--mono);text-transform:uppercase;letter-spacing:.105em;color:var(--ice);
+}
+.aw-room .aw-tabs,.aw-room .aw-config {display:flex;margin-left:auto;gap:.55em;align-items:end}
+.aw-room [hidden] {display:none!important}
+.aw-layout {display:grid;grid-template-columns:minmax(15em,22fr) minmax(0,53fr) minmax(17em,25fr);gap:2.1em;flex:1;min-height:33em;padding:1.5em 0}
+.aw-layout nav,.aw-layout aside {overflow:auto;min-height:0;scrollbar-width:thin;scrollbar-color:#456989 transparent}
+.aw-layout nav {border-right:1px solid var(--wire)}
+.aw-layout nav button {display:grid;grid-template-columns:3.4em 1fr 1.4em;align-items:center;gap:.3em; text-align:left;width:100%;border:0;border-bottom:1px solid #8ecaff1a;background:transparent;min-height:2.78em;padding:.58em .75em}
+.aw-layout nav button[aria-current=true] {background:linear-gradient(90deg,#1e5270,#102e4899);box-shadow:inset .22em 0 var(--ice);color:white}
+.aw-layout :is(small,i,time),.aw-last {font:500 .83em var(--mono);color:#8aaec8}
+.aw-layout nav i {color:var(--sun)}
+.aw-layout .aw-split {padding:1.45em .8em .6em;color:var(--sun)}
+.aw-layout article {display:flex;flex-direction:column;min-height:0;overflow:auto}
+.aw-layout h1,.ar-event h1 {margin:.18em 0;font:600 2.67em/1.06 var(--head);letter-spacing:.01em}
+.aw-layout p {margin:0 0 1.1em;color:#cdddeb;font-size:1.07em}
+.aw-room .yard-host {flex:1;min-height:14em;margin:0}
+.aw-room .yard-host>.shipyard {height:100%;border:1px solid var(--wire)}
+.aw-room .yard-host>.shipyard .yard-stage {flex:1;height:auto}
+.aw-room .yard-host>.shipyard .yard-controls {padding:.3em .5em}
+.aw-room .yard-host>.shipyard :is(.yard-views,[data-yard-model],.yard-tag) {display:none}
+.aw-room .yard-host>.shipyard :is(select,button,.yard-legend,.yard-banner,.yard-scale,.yard-vessel,.yard-length,.yard-zoom){font-size:max(10px,.8em)}
+.aw-ships {display:flex;flex-wrap:wrap;gap:.4em;padding-top:.6em}
+.aw-ships button {font-size:.92em;padding:.5em .73em}
+.aw-layout aside {padding:1.25em 1.2em;background:#040e1bc9;border-top:2px solid var(--sun)}
+.aw-layout h2,.aw-layout .aw-order {margin:0 0 .9em;color:var(--sun)}
+.aw-layout .aw-order {border-top:1px solid var(--wire);padding-top:1.5em;margin-top:1.5em;color:var(--ice)}
+.aw-manifest div {display:flex;align-items:center;gap:.65em;padding:.78em 0;border-bottom:1px solid var(--wire)}
+.aw-manifest div b {margin-left:auto;color:var(--ice)}
+.aw-manifest [data-side=B] b {color:#ff8979}
+.aw-last {margin-top:2em;color:var(--sun)}
+.aw-room footer {border-top:1px solid var(--wire);border-bottom:0;min-height:5.7em}
+.aw-room footer :is(input,select) {display:block;padding:.4em .6em;width:9em;color-scheme:dark}
+.aw-room footer label {font-size:.92em;color:#bad9f1}
+.aw-room .aw-start,.ar-event .aw-start {font:600 1.32em var(--head);background:linear-gradient(105deg,#ffe4a7,#ffa84d);color:#25180d;letter-spacing:.06em;text-transform:uppercase;min-width:10em;clip-path:polygon(0 0,100% 0,100% 75%,95% 100%,0 100%)}
+.aw-room footer .aw-start {margin-left:auto}
+.ar-event {background:#030914;position:absolute;inset:0;isolation:isolate}
+.ar-space {position:absolute;inset:0;z-index:-1}
+.ar-space canvas {display:block;width:100%;height:100%}
+.ar-event header {justify-content:space-between}
+.ar-source {display:grid;gap:.3em;margin-top:1.6em;text-shadow:0 2px 6px black}
+.ar-source b {color:white}
+.ar-console {align-self:center;margin:auto auto 2.3em;width:min(52em,94%);text-align:center;background:linear-gradient(0deg,#010b15f5,#07182ade);padding:1em 2em;border-top:1px solid var(--wire)}
+.ar-console strong {display:inline-block;font:500 1.6em var(--mono);min-width:9em}
+.ar-console .ar-track {height:.45em;background:#5484a252;position:relative;margin:.9em 0}
+.ar-track b {position:absolute;left:82.5%;width:10%;height:100%;background:#8ce9c1}
+.ar-track i {position:absolute;top:-.32em;width:.22em;height:1.1em;background:white;box-shadow:0 0 8px white}
+.ar-console .ar-hint {margin:.45em 0 .85em}
+.ar-console.ready strong {color:#87ffcc}
+.ar-console.ready .aw-start {background:#89ffce;color:#03211b}
+.ar-console button {margin:.25em}.ar-event button:disabled {opacity:.6;cursor:default}
+.aw-sol {position:absolute;top:var(--hud-notice-top,120px);left:50%;transform:translateX(-50%);background:#031124e6;color:#bde4ff;z-index:1;pointer-events:none;font:500 max(11px,.84em)/1.4 var(--mono);text-align:center;padding:.42em .8em;width:max-content;max-width:54%;border-top:1px solid #97d8ff80}
+@container (max-width:960px) {
+  .aw-layout {grid-template-columns:14em 1fr;min-height:54em;grid-template-rows:35em auto;gap:1em}
+  .aw-layout nav {grid-row:span 2}.aw-room header b,.aw-room footer>span {display:none}
+  .aw-layout aside {padding:.75em}.aw-manifest {display:grid;grid-template-columns:repeat(2,1fr);column-gap:.8em}
+}
+@container (max-width:590px) {
+  .aw-layout {display:flex;flex-direction:column;min-height:74em}
+  .aw-layout nav {max-height:12em}.aw-layout article {min-height:36em}
+  .aw-room header,.aw-room footer {flex-wrap:wrap;padding:1em 0;gap:.5em}
+  .aw-room .aw-tabs,.aw-room .aw-config {margin:0}.aw-room .aw-tabs button {font-size:.9em}
+}

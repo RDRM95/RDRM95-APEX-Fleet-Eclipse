@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { at, merge, plateStrip, rot, taperedBox, wedge, zCylinder } from '../geometry';
+import { at, merge, rot, taperedBox, zCylinder } from '../geometry';
+import { loft } from './loft';
 import { paletteFor } from '../materials';
 import { buildFighter, type FighterSpec } from './fighterKit';
 import type { BuiltShip } from './types';
@@ -191,47 +192,83 @@ export function buildNormandySR2(): BuiltShip {
   return built;
 }
 
-/** Ordinary Alliance frigate: independently retained at 170 m. */
 /**
- * Alliance frigate. A slim dart of a fuselage with a raised spine, swept wings carrying the outboard drives at
- * their tips, a swept dorsal fin and a keel gun. Original procedural geometry; length, muzzle and the four engine
- * nodes are those of the model it replaces.
+ * The standard 170 m Alliance patrol frigate retains its swept plan and
+ * four drive axes. The bowed upper shell, recessed windscreen and split
+ * lower prow draw on the Alliance language in MEIMG-002 and MEIMG-003.
+ * Sections are in metres from the midpoint. The dark keel continues into
+ * the wing spars and leaves both inboard exhausts clear.
  */
 export function buildAllianceFrigate(normandy = false): BuiltShip {
   if (normandy) return buildNormandySR2();
-  const L = 1.7;
   const parts = newParts();
-  // Fuselage: a dart, widest aft of the middle, drawn to a point at the bow, over a dark belly.
-  // Its upper face slopes down over the forward third, so the bow is a low chisel, not a slab.
-  parts.hull.push(slopeBow(deckPlate([[0.088, -0.47], [0.095, -0.3], [0.085, 0.08], [0.05, 0.33], [0.014, 0.485], [0, 0.5]], 0.05, 0.085, L), 0, L * 0.12, L * 0.5, L * 0.05));
-  parts.hullDark.push(deckPlate([[0.06, -0.46], [0.075, -0.28], [0.065, 0.1], [0.03, 0.34], [0, 0.42]], -0.035, 0.03, L));
-  // Raised spine and bridge, with the bridge strip looking forward.
-  parts.hull.push(at(taperedBox(L * 0.1, L * 0.065, L * 0.41, 0.45, 0.9, { frontHeight: 0.4 }), 0, L * 0.06, -L * 0.085));
-  parts.hullDark.push(at(taperedBox(L * 0.06, L * 0.022, L * 0.12, 0.7, 1), 0, L * 0.09, -L * 0.1));
-  parts.windows.push(at(new THREE.BoxGeometry(L * 0.036, L * 0.008, L * 0.004), 0, L * 0.092, -L * 0.039));
-  parts.accent.push(at(new THREE.BoxGeometry(L * 0.07, L * 0.004, L * 0.1), 0, L * 0.088, -L * 0.22));
-  for (const s of [-1, 1]) {
-    // Swept wing out to the tip drive, with a blue leading band and a dark trailing edge.
-    parts.hull.push(plate([[s * 0.07, 0.14], [s * 0.44, -0.16], [s * 0.47, -0.42], [s * 0.3, -0.4], [s * 0.07, -0.3]], -0.004, 0.026, L));
-    parts.accent.push(plate([[s * 0.12, 0.085], [s * 0.4, -0.142], [s * 0.4, -0.19], [s * 0.12, 0.037]], -0.002, 0.004, L));
-    parts.hullDark.push(plate([[s * 0.1, -0.3], [s * 0.3, -0.385], [s * 0.3, -0.41], [s * 0.1, -0.325]], -0.008, 0.02, L));
-    // Tip drive: a dark nacelle under a pale armour cap.
-    parts.hullDark.push(at(zCylinder(0.07, 0.08, 0.7, 10), s * 0.78, -0.06, -0.4));
-    parts.hull.push(at(taperedBox(0.13, 0.04, 0.5, 0.5, 1), s * 0.78, 0.005, -0.38));
-    parts.engine.push(at(zCylinder(0.055, 0.04, 0.06, 10), s * 0.78, -0.06, -0.78));
-    // Lit ports along the fuselage.
-    portRow(parts, [s * 0.0935, 0.02, -0.28], [s * 0.0865, 0.02, 0.07], 9, L);
+  type Section = [z: number, w: number, top: number, bottom: number];
+  const strake = (x: number, ...stations: Section[]) => loft(
+    stations.map(([z, w, top, bottom]) => ({
+      z, x, w, y: (top + bottom) / 2, top: (top - bottom) / 2,
+    })),
+    { section: 'chamfer', chamfer: 0.56 },
+  ).scale(.01, .01, .01);
+  const drives = [
+    new THREE.Vector3(.78, -.06, -.8), new THREE.Vector3(-.78, -.06, -.8),
+    new THREE.Vector3(.09, 0, -.85), new THREE.Vector3(-.09, 0, -.85),
+  ];
+  // A chin extending forward of the bridge, and a darker second shell
+  // under the shoulders. The line between these two reads at fleet scale.
+  parts.hull.push(strake(0, [85, 1.3, -.4, -2.8], [65, 5.8, 2.6, -3.4],
+    [29, 12, 6.4, -3.8], [6, 15, 8.4, -3.9], [-31, 16.3, 8.4, -4.2],
+    [-58, 16, 7.7, -5], [-75, 14, 5.4, -4]));
+  parts.hullDark.push(strake(0, [77, 2.8, -.9, -4], [26, 10, 1, -7.5],
+    [-27, 15.4, 1, -11.2], [-77, 14, 2, -5.6]));
+  // Upper bridge lens under a raised, swept back hood.
+  parts.hullDark.push(strake(0, [42, 3.5, 5.8, 3.7], [8, 8.3, 13.1, 6], [-52, 6, 9.3, 5]));
+  parts.hull.push(strake(0, [29, 4, 10.1, 8.1], [3, 8.9, 14.6, 10.6],
+    [-28, 9.4, 13.2, 8.3], [-57, 3.9, 10, 5]));
+  // Bonded wing plates. Two sweep angles and a cut-out expose each
+  // load-bearing black spar without splitting the ship into extra meshes.
+  for (const side of [-1, 1]) {
+    const panel = (layer: keyof Parts, top: number, bottom: number, outline: [number, number][]) =>
+      parts[layer].push(plate(outline.map(([x, z]) => [x * side, z]), top, top - bottom, .01));
+    // Flush paint has no hidden bottom faces. The plane is wound up,
+    // even on the mirrored wing, by ShapeGeometry's winding correction.
+    const stripe = (y: number, outline: [number, number][]) => {
+      const shape = new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(side * x, -z)));
+      parts.accent.push(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2)
+        .translate(0, y, 0).scale(.01, .01, .01));
+    };
+    panel('hullDark', -1.3, -6.8, [[11, 19], [76, -34], [74, -66], [55, -55], [41, -53], [11, -42]]);
+    panel('hull', -.68, -5.1, [[10, 27], [32, 9], [61, -19], [76, -25],
+      [78, -64], [66, -61], [51, -47], [45, -46], [32, -50], [12, -40]]);
+    stripe(-.59, [[17, 18], [31, 7], [61, -23], [71, -27],
+      [70, -34], [56, -27], [29, 1], [17, 11]]);
+    panel('hull', -6.1, -8.3, [[11, -15], [69, -52], [72, -60], [62, -56], [11, -36]]);
+    // A lowered leading edge on the nacelle. This pale cowling sweeps
+    // back over a graphite inner duct and steps down ahead of the bell.
+    const x = side * 78;
+    parts.hullDark.push(strake(x, [-13, 2, -4, -6], [-25, 7.6, -.4, -12],
+      [-54, 8.6, 1, -14.4], [-74.5, 6.8, -.4, -12.4]));
+    parts.hull.push(strake(x, [-8, 1.5, -3.1, -4.6], [-20, 6.8, 2.9, -6],
+      [-44, 9, 4.1, -4.4], [-67, 7.7, 1.7, -3]));
+    panel('hull', -.2, -3.3, [[9, 38], [18, 19], [41, -12], [26, -2], [10, 7]]);
+    stripe(8.49, [[10, 5], [12, 1], [12, -28], [10, -23]]);
+    // Flush panes free up the triangle budget for the wing spars.
+    for (let i = 0; i < 9; ++i) {
+      const z = 4 - i * 4;
+      const x = 15 + (6 - z) * 1.3 / 37;
+      parts.windows.push(new THREE.PlaneGeometry(.021, .005)
+        .rotateY(side * 1.536).translate(side * (x + .06) * .01, .027, z * .01));
+    }
   }
-  // Swept dorsal fin and the keel gun out to the muzzle.
-  const fin = wedge(L * 0.02, L * 0.11, L * 0.26, 0.3);
-  parts.hullDark.push(at(fin, 0, L * 0.09, -L * 0.33));
-  parts.hullDark.push(at(zCylinder(0.03, 0.035, 0.62, 8), 0, -0.02, L * 0.5 - 0.33));
-  // Main thrusters.
-  parts.hullDark.push(at(new THREE.BoxGeometry(0.3, 0.16, 0.3), 0, 0.0, -L * 0.42));
-  parts.engine.push(at(zCylinder(0.05, 0.04, 0.05, 10), 0.09, 0.0, -L * 0.5 + 0.02));
-  parts.engine.push(at(zCylinder(0.05, 0.04, 0.05, 10), -0.09, 0.0, -L * 0.5 + 0.02));
-  const engineNodes = [new THREE.Vector3(0.78, -0.06, -0.8), new THREE.Vector3(-0.78, -0.06, -0.8), new THREE.Vector3(0.09, 0, -L * 0.5), new THREE.Vector3(-0.09, 0, -L * 0.5)];
-  return assemble(parts, 'alliance', engineNodes, L, new THREE.Vector3(0, -0.02, L * 0.5));
+  // Low swept fin with a raked shoulder and a cut-back trailing edge.
+  parts.hull.push(plate([[-4, -13], [-9, -28], [-20, -53], [-20, -62],
+    [-9, -57], [-6, -75]], 1.2, 2.4, .01).rotateZ(-Math.PI / 2));
+  for (const n of drives) {
+    const outer = Math.abs(n.x) > .2;
+    const r = outer ? .064 : .056;
+    parts.hullDark.push(at(zCylinder(r * 1.18, r, .117, 8, true), n.x, n.y, n.z + .0585));
+    parts.engine.push(at(new THREE.CircleGeometry(r * .78, 8).rotateY(Math.PI), n.x, n.y, n.z + .004));
+  }
+  return assemble(parts, 'alliance', drives, 1.7, new THREE.Vector3(0, -.02, .85));
 }
 
 /** F-61 Trident fighter (rendered ×2 for visibility; see KNOWN_ISSUES): needle fuselage, cranked wings carrying

@@ -1,3 +1,4 @@
+import { GRADES, LENSES, lensOf, gradeOf, type Grade, type Lens } from '@/rendering/optics';
 import { OCULUS_DEFAULT, OCULUS_LABELS, type OculusSetting } from '@/scenarios/oculus';
 import { BENCHMARK_SCENES, type BenchmarkScene } from '../benchmark';
 import type { App } from '../app';
@@ -60,6 +61,14 @@ export function renderSettings(app: App): HTMLElement {
           p.graphics.showEngineGlow = (e.target as HTMLSelectElement).value === 'on';
           void app.savePrefs();
         } }, [el('option', { value: 'on', selected: p.graphics.showEngineGlow }, 'On'), el('option', { value: 'off', selected: !p.graphics.showEngineGlow }, 'Off')])]),
+        el('label', {class:'field'}, ['Exterior lens (.)',el('select',{'data-action':'lens',onchange:(e:Event)=>{
+          p.graphics.lens=lensOf((e.target as HTMLSelectElement).value as Lens);void app.savePrefs();
+        }},Object.entries(LENSES).map(([key,fov])=>el('option',{value:key,selected:key===lensOf(p.graphics.lens)},key.toUpperCase()+' · '+fov+'°')))]),
+        el('label', {class:'field'}, ['Image treatment (,)',el('select',{'data-action':'grade',onchange:(e:Event)=>{
+          p.graphics.grade=gradeOf((e.target as HTMLSelectElement).value as Grade);void app.savePrefs();
+        }},Object.entries(GRADES).map(([key,label])=>el('option',{value:key,selected:key===gradeOf(p.graphics.grade)},label)))]),
+        slider('Treatment strength',()=>p.graphics.gradeStrength??.68,v=>{p.graphics.gradeStrength=v;}),
+        el('p',{class:'dim'},'Auto, Follow and Free use your exterior lens. Chase limits magnification. Cockpit, tactical and mounted optics keep their own field of view.'),
         el('label', { class: 'field' }, ['Bloom', el('select', { 'data-action': 'bloom', onchange: (e: Event) => {
           const value = (e.target as HTMLSelectElement).value;
           p.graphics.bloom = value === 'auto' ? undefined : value === 'on';
@@ -106,7 +115,7 @@ export function renderSettings(app: App): HTMLElement {
         el('p', { class: 'dim', style: { fontSize: '12px' } }, 'Automatic detail uses fleet names and live ship counts from 80 ships, keeping inspected ships readable. It returns to individual labels below 64 ships.'),
         el('p', { class: 'dim', style: { fontSize: '12px' } }, 'Changes apply to the next battle. Low quality disables antialiasing and caps the render resolution.'),
         el('div', { class: 'panel-title', style: { marginTop: '14px' } }, 'BENCHMARK'),
-        el('p', { class: 'dim', style: { fontSize: '12px' } }, 'Measures frame rate and slow frames at your current settings. Armada also tracks simulation speed over 60 seconds at 1×. Keep this tab active.'),
+        el('p', { class: 'dim', style: { fontSize: '12px' } }, 'Measures frame rate and slow frames at your current settings. Armada and Four fleets also track simulation speed over 60 seconds at 1×. Keep this tab active.'),
         el('div', { style: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '6px' } }, (Object.keys(BENCHMARK_SCENES) as BenchmarkScene[]).map((scene) =>
           el('button', { class: 'btn small', style: { textAlign: 'left', whiteSpace: 'normal', minWidth: '0' }, 'data-action': `benchmark-${scene}`, title: BENCHMARK_SCENES[scene].description, onclick: () => app.runBenchmark(scene) }, BENCHMARK_SCENES[scene].label))),
       ]),

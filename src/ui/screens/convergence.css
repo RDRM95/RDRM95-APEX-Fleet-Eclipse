@@ -146,7 +146,6 @@
   #ui .hud.cv-viewing .mission .hud-clock { font-size:1.25em; white-space:nowrap; }
   #ui .hud.cv-viewing .mission .hud-clock small { font-size:.7em; }
   #ui .hud.cv-viewing .force-strength { gap:.7em; white-space:nowrap; font-size:.82em; }
-  #ui .hud.cv-viewing .hud-speed { grid-template-columns:repeat(7,minmax(0,1fr)); }
-  #ui .hud.cv-viewing .hud-speed [data-action=pause] { grid-row:auto; }
+  #ui .hud.cv-viewing .hud-speed { grid-template-columns: repeat(8, minmax(0, 1fr)); }
   #ui .hud.cv-viewing .hud-top .display-tools { grid-template-columns:1.8fr 1fr .68fr; }
 }

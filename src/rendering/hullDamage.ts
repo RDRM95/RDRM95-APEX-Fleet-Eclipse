@@ -25,6 +25,9 @@ export interface HullDamageUniforms {
    * drawn out along its path. A zero length is a plain round hole.
    */
   uWoundWay: { value: THREE.Vector4[] };
+  /** xyz points out of the impacted face. w marks a confirmed entry (-1)
+   * or exit (+1). Unpaired gouges have zero w. */
+  uWoundFace: { value: THREE.Vector4[] };
   /** Two cuts, each a plane in the hull frame (normal, distance): what is on the negative side is left out. A zero normal is no cut. */
   uCutA: { value: THREE.Vector4 };
   uCutB: { value: THREE.Vector4 };
@@ -65,6 +68,7 @@ export function createHullDamage(lengthUnits: number, organic = false): HullDama
       uWounds: { value: Array.from({ length: MAX_WOUNDS }, () => new THREE.Vector4(0, 0, 0, 0)) },
       uWoundHeat: { value: new Array<number>(MAX_WOUNDS).fill(0) },
       uWoundWay: { value: Array.from({ length: MAX_WOUNDS }, () => new THREE.Vector4(0, 0, 1, 0)) },
+      uWoundFace: { value: Array.from({ length: MAX_WOUNDS }, () => new THREE.Vector4(0, 0, 0, 0)) },
       uCutA: { value: new THREE.Vector4(0, 0, 0, 0) },
       uCutB: { value: new THREE.Vector4(0, 0, 0, 0) },
       uCutRough: { value: lengthUnits * 0.01 },
@@ -89,6 +93,7 @@ export function copyHullDamage(from: HullDamage, to: HullDamage): void {
   a.uWounds.value.forEach((w, i) => b.uWounds.value[i].copy(w));
   b.uWoundHeat.value = [...a.uWoundHeat.value];
   a.uWoundWay.value.forEach((w, i) => b.uWoundWay.value[i].copy(w));
+  a.uWoundFace.value.forEach((w, i) => b.uWoundFace.value[i].copy(w));
   b.uBurn.value.copy(a.uBurn.value); b.uBurnHeat.value = a.uBurnHeat.value;
   b.uChar.value = a.uChar.value; b.uInner.value = a.uInner.value; b.uCrumble.value = a.uCrumble.value;
   b.uDead.value = a.uDead.value; b.uOrganic.value = a.uOrganic.value;
@@ -104,6 +109,7 @@ const DECLARE = /* glsl */`
 uniform vec4 uWounds[${MAX_WOUNDS}];
 uniform float uWoundHeat[${MAX_WOUNDS}];
 uniform vec4 uWoundWay[${MAX_WOUNDS}];
+uniform vec4 uWoundFace[${MAX_WOUNDS}];
 uniform vec4 uCutA;
 uniform vec4 uCutB;
 uniform float uCutRough;
@@ -146,6 +152,10 @@ float hdChar = 0.0;
 float hdRelief = 0.0;
 float hdMetal = 0.0;
 {
+  // Geometric orientation also protects narrow vanes whose entire
+  // thickness can fit inside an ordinary surface mark.
+  vec3 facet = cross(dFdx(vHullPos),dFdy(vHullPos));
+  float grazing = -.22 * length(facet);
   vec3 p = vHullPos * uGrain;
   float n = hdNoise(p) * 0.7 + hdNoise(p * 3.7) * 0.3;
   float soot = hdNoise(p * vec3(0.9, 0.9, 0.33) + 5.1) * 0.6 + n * 0.4;
@@ -154,6 +164,7 @@ float hdMetal = 0.0;
   float exposed = edge;
   float heat = edge * uCutHeat;
   float lip = 0.0;
+  float breach = 0.0;
   if (uBurn.w > 0.0) {
     float d = length(vHullPos - uBurn.xyz) / max(uBurn.w, 0.00001) + (n - 0.5) * 0.46;
     float front = 1.0 - smoothstep(0.0, 0.28, abs(d - 0.89));
@@ -167,18 +178,25 @@ float hdMetal = 0.0;
     if (w.w <= 0.0) continue;
     vec3 rel = vHullPos - w.xyz;
     vec4 way = uWoundWay[i];
-    // A shallow, tapered gouge, confined to the struck face. Its trailing
-    // end must not hollow out the opposite face of a slender ship.
+    // Keep the furrow tangent to the plating. A long, head-on shot must
+    // not paint the opposite side of a thin hull from the inside.
+    vec4 face = uWoundFace[i];
+    float depth = dot(rel, face.xyz);
+    if (abs(depth) > .42*w.w || dot(facet,face.xyz) < grazing) continue;
+    vec3 tangent = way.xyz - face.xyz * dot(way.xyz, face.xyz);
     float extent = min(way.w, 1.28 * w.w);
-    float along = clamp(dot(rel, way.xyz), -0.16 * extent, extent);
-    rel -= way.xyz * along;
+    float along = clamp(dot(rel, tangent), -0.16 * extent, extent);
+    rel += 4.0 * depth * face.xyz - tangent * along;
     float taper = 1.0 + 0.54 * max(0.0, along) / w.w;
     float d = length(rel) * taper / w.w;
     if (d > 2.1) continue;
     d *= 1.20 + (n - 0.5) * 1.12;
     float bed = 1.0 - smoothstep(0.21, 0.78, d);
     float rim = 1.0 - smoothstep(0.015, 0.25, abs(d - 0.59));
-    lip = max(lip, rim);
+    // Exits peel outward, entries compress inward. The two scars have
+    // their own coordinates on real triangles. Both retain solid depth.
+    breach = max(breach, abs(face.w) * bed);
+    lip = max(lip, rim * (1.0 + 0.36 * face.w));
     heat = max(heat, (bed * 0.79 + rim * 0.43) * uWoundHeat[i]);
     exposed = max(exposed, bed);
     hdChar = max(hdChar, 1.0 - smoothstep(0.52, 1.86, d));
@@ -191,18 +209,23 @@ float hdMetal = 0.0;
     float fissure = 1.0 - smoothstep(0.008, 0.066, abs(veins - 0.51));
     float molten = smoothstep(0.29, 0.74, fleck) * smoothstep(0.32, 0.69, n);
     float ridges = 0.5 + 0.5 * sin(16.0 * p.y + 10.0 * p.z + 4.0 * veins);
-    hdMetal = lip * (0.18 + 0.65 * fleck);
+    // A scar exposes plate layers or mantle fibres behind the blackened
+    // edge. Their structure stays visible even after the heat dies away.
+    float lattice = mix(ridges, 1.0 - abs(veins - .5)*2.0, uOrganic);
+    hdMetal = lip * (0.18 + 0.65 * fleck)
+            + exposed * (.13 + .29 * lattice + .17 * fissure) * (1.0 - .66 * breach);
     hdRelief = (0.34 * lip - exposed * (0.61 + 0.47 * fleck - 0.11 * ridges)) / uGrain;
     float ember = min(1.0, uInner * 0.42) * exposed;
     hdGlow = (heat * (0.07 + 1.05 * molten + 0.73 * fissure)
       + ember * (0.09 + 0.8 * fissure + 0.33 * ridges * fleck)) * (1.0 - uCrumble);
-    hdGlow = clamp(hdGlow, 0.0, 1.12);
+    hdGlow = clamp(hdGlow * (1.0 + .68 * breach), 0.0, 1.12);
   }
 }
 `;
 
 const PAINT = /* glsl */`
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.009, 0.010) + hdMetal * vec3(0.21, 0.16, 0.12), hdChar);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.029, .024, .027)
+  + hdMetal * mix(vec3(.26, .22, .18), vec3(.23, .16, .19), uOrganic), .87 * hdChar);
 if (!gl_FrontFacing) diffuseColor.rgb *= 0.36;
 `;
 
@@ -214,7 +237,8 @@ const RELIEF = /* glsl */`
   vec3 tx = cross(dy, normal), ty = cross(normal, dx);
   float det = dot(dx, tx);
   vec3 slope = (tx * dFdx(hdRelief) + ty * dFdy(hdRelief)) * sign(det) / max(1.0e-10, abs(det));
-  normal = normalize(normal - slope * min(0.40, 0.62 / max(0.001, length(slope))));
+  vec3 adjusted = normal - slope * min(0.40, 0.62 / max(0.001, length(slope)));
+  normal = adjusted / max(.0001, length(adjusted));
   roughnessFactor = mix(roughnessFactor, 0.91 - hdMetal * 0.45, hdChar);
   metalnessFactor *= 1.0 - 0.68 * hdChar;
 }
@@ -291,6 +315,21 @@ export function followHull(damage: HullDamage, hull: THREE.Object3D): void {
   damage.uniforms.uHullInverse.value.copy(hull.matrixWorld).invert();
 }
 
+// A dramatic exit needs both a severe loss of actual hull and a chord
+// through the central mass. Ignore rays that only clip a wing, a single
+// skin, or two points on the same side of the model.
+export const CORE_STRIKE_FRACTION = .28;
+
+export function crossesCore(entry: THREE.Vector3, exit: THREE.Vector3, length: number): boolean {
+  if (length <= 0 || entry.distanceToSquared(exit) < .035 * .035 * length * length) return false;
+  // Scale the longitudinal coordinate down for the elongated citadel.
+  const dx = exit.x-entry.x, dy = exit.y-entry.y, dz = .28*(exit.z-entry.z);
+  const t = -(entry.x*dx + entry.y*dy + .28*entry.z*dz) / (dx*dx + dy*dy + dz*dz);
+  if (t < .1 || t > .9) return false;
+  const x = entry.x + dx*t, y = entry.y + dy*t, z = .28*entry.z + dz*t;
+  return x*x + y*y + z*z < .072 * .072 * length * length;
+}
+
 const WOUND = new THREE.Vector3();
 /**
  * Open a wound at `at` (hull frame) of the given width. A wound close to one already there widens that one (two
@@ -298,17 +337,27 @@ const WOUND = new THREE.Vector3();
  * one is larger. `way` (hull frame) is the way the blow was going and `reach` how far it ploughed on: the hole is
  * drawn out along it. Returns which wound it is, or −1 when it was not kept.
  */
-export function addWound(damage: HullDamage, at: THREE.Vector3, width: number, heat = 1, way?: THREE.Vector3, reach = 0): number {
+export function addWound(damage: HullDamage, at: THREE.Vector3, width: number, heat = 1, way?: THREE.Vector3,
+                         reach = 0, face?: THREE.Vector3, side: -1 | 0 | 1 = 0, protect = -1): number {
+  const faces = damage.uniforms.uWoundFace.value;
   const wounds = damage.uniforms.uWounds.value, heats = damage.uniforms.uWoundHeat.value, ways = damage.uniforms.uWoundWay.value;
   const furrow = way && way.lengthSq() > 1e-10 ? Math.min(Math.max(0, reach), Math.max(damage.maxWound, 0) * 1.5) : 0;
   let free = -1, smallest = -1;
   for (let i = 0; i < MAX_WOUNDS; i++) {
+    if (i === protect) continue; // retain the entry while placing its exit
     const w = wounds[i];
     if (w.w <= 0) { if (free < 0) free = i; continue; }
-    if (WOUND.set(w.x, w.y, w.z).distanceTo(at) < (w.w + width) * 0.7) {
+    const f = faces[i];
+    // Close points on opposite sides of a narrow spar are separate scars.
+    const opposite = face && f.x * face.x + f.y * face.y + f.z * face.z < -.1;
+    if (!opposite && WOUND.set(w.x, w.y, w.z).distanceTo(at) < (w.w + width) * 0.7) {
       // The same hole, larger: its area grows by the new round's, and it is hot again. It keeps the longer furrow.
       w.w = Math.min(Math.max(damage.maxWound, w.w), Math.sqrt(w.w * w.w + width * width));
       heats[i] = Math.max(heats[i], heat);
+      if (face && (side || f.lengthSq() < 1e-8)) {
+        f.set(face.x,face.y,face.z,side);
+        if (side) w.set(at.x,at.y,at.z,w.w);
+      }
       if (furrow > ways[i].w) { WOUND.copy(way!).normalize(); ways[i].set(WOUND.x, WOUND.y, WOUND.z, furrow); }
       return i;
     }
@@ -318,6 +367,8 @@ export function addWound(damage: HullDamage, at: THREE.Vector3, width: number, h
   if (slot < 0) return -1;
   wounds[slot].set(at.x, at.y, at.z, Math.min(width, Math.max(damage.maxWound, 0)));
   heats[slot] = heat;
+  if (face) faces[slot].set(face.x,face.y,face.z,side);
+  else faces[slot].set(0,0,0,0);
   if (furrow > 0) { WOUND.copy(way!).normalize(); ways[slot].set(WOUND.x, WOUND.y, WOUND.z, furrow); } else ways[slot].set(0, 0, 1, 0);
   return slot;
 }

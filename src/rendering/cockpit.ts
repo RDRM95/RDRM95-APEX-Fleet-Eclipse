@@ -18,7 +18,10 @@ export function cockpitStyle(role: string, faction: string): CockpitStyle {
  * the front of its eye; a Reaper from the brow of its hood; a warship from a bridge on its back, a fifth of its
  * length ahead of centre, with its bow reaching out below. */
 export function seatFor(role: string, faction: string): Seat {
-  if (role === 'fighter') return faction === 'reaper' ? { forward: 0.52, up: 0 } : { forward: 0.1, up: 0.1 };
+  // The Seraph carries its pilot at the forward edge of the dorsal shell.
+  // The twin bow lobes and the shoulders then clear a banked side glance.
+  if (role === 'fighter' && faction === 'covenant') return { forward: .28, up: .139 };
+  if (role === 'fighter') return faction === 'reaper' ? { forward: 0.52, up: 0 } : { forward: .16, up: .122 };
   if (faction === 'reaper') return { forward: 0.3, up: 0.12 };
   return { forward: 0.2, up: 0.085 };
 }

@@ -298,8 +298,11 @@ describe('the director', () => {
       return !!t && t.alive && t.side !== s.side && s.weapons.some(w => w.cooldown > w.def.cooldown * 0.85 || w.beamRemaining > 0);
     });
     expect(fighting.length).toBeGreaterThan(3);
-    const before = sequence(sim, 13, 300).filter(p => p.kind === 'kill').length;
+    // The first capital may already be dying by 40 s. Change exactly one
+    // variable between the control and the near-death sample.
     const killer = fighting[0], victim = byId.get(killer.targetId!)!;
+    victim.hull = victim.maxHull;
+    const before = sequence(sim, 13, 300).filter(p => p.kind === 'kill').length;
     victim.hull = victim.maxHull * 0.1;
     const plans = sequence(sim, 13, 300);
     const kills = plans.filter(p => p.kind === 'kill');
@@ -318,5 +321,22 @@ describe('the director', () => {
     // Measured 0.20 (18 of 90) since the fleets open from long range; it was a little over.
     expect(wide / plans.length).toBeGreaterThan(0.15);
     expect(wide / plans.length).toBeLessThan(0.5);
+  });
+});
+
+describe('steep orbital coverage', () => {
+  it('keeps the foreground ship in every frame at different aspect ratios', () => {
+    for (const aspect of [4/3,16/9,21/9]) for (const y of [164,176,177,-164]) {
+      const rig = new CameraRig(aspect);
+      rig.setMode('cinematic');
+      const from = hull(4,V(0,y,0)), to = hull(5,V(Math.sqrt(177**2-y*y),0,0));
+      let worst = 0;
+      for (let i=0;i<=240;i++) {
+        rig.update(.05,{cinematic:{from,to,age:i/20,move:{kind:'rise',side:1,hold:12},shot:1},fleetCentre:centre});
+        const p=onScreen(rig,from.position);
+        worst=Math.max(worst,Math.abs(p.x),Math.abs(p.y));
+      }
+      expect(worst).toBeLessThan(.94);
+    }
   });
 });

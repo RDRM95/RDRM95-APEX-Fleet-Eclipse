@@ -27,12 +27,17 @@ describe('fleet formations', () => {
       // It stands in altitude bands and is not a sheet: 13.1 units tall (15.1 dispersed), where a flat deployment
       // measured under 8, and still several times wider than it is tall. The bands are a share of the frontage, so
       // a column, which has almost none, stays 6.0 tall.
-      if (formation === 'capital_column') expect(extent('y')).toBeLessThan(8);
+      // A globe deliberately fills the space above and below the datum.
+      if (formation === 'globe') {
+        expect(extent('y') / extent('x')).toBeGreaterThan(.5);
+        expect(extent('y') / extent('x')).toBeLessThan(.72);
+        expect(extent('z') / extent('x')).toBeCloseTo(1, 1);
+      } else if (formation === 'capital_column') expect(extent('y')).toBeLessThan(8);
       else {
         expect(extent('y')).toBeGreaterThan(10);
         expect(extent('y')).toBeLessThan(16);
       }
-      expect(Math.max(extent('x'), extent('z'))).toBeGreaterThan(extent('y') * 4);
+      if (formation !== 'globe') expect(Math.max(extent('x'), extent('z'))).toBeGreaterThan(extent('y') * 4);
       expect(extent('x')).toBeLessThan(formation === 'dispersed' ? 170 : 120);
       expect(extent('z')).toBeLessThan(formation === 'capital_column' ? 150 : formation === 'dispersed' ? 100 : 60);
       let minimumDistance = Infinity;

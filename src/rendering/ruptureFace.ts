@@ -120,6 +120,8 @@ function clip(ring: Loop, cut: Cut, length: number): Loop {
 }
 
 const vertexShader = /* glsl */`
+  #include <common>
+  #include <logdepthbuf_pars_vertex>
   attribute float fringe;
   attribute float depth;
   varying vec2 deck;
@@ -130,9 +132,13 @@ const vertexShader = /* glsl */`
     edge = fringe;
     relief = depth;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+    // The hull uses logarithmic depth. Ordinary device depth puts this
+    // bulkhead behind its own back wall and even behind distant stars.
+    #include <logdepthbuf_vertex>
   }
 `;
 const fragmentShader = /* glsl */`
+  #include <logdepthbuf_pars_fragment>
   uniform float heat, innerFire, spent, reaper;
   varying vec2 deck;
   varying float edge;
@@ -153,6 +159,7 @@ const fragmentShader = /* glsl */`
     return (1.-smoothstep(width, width+blur, abs(fract(f)-.5))) * (1.-smoothstep(.22,.72,blur));
   }
   void main() {
+    #include <logdepthbuf_fragment>
     // Multi-scale soot, splintered metal and a few active fault lines. Keep
     // large dark regions between the hot layers even at the instant of rupture.
     float charred = soot(deck*35.3 + 2.1);
@@ -172,8 +179,9 @@ const fragmentShader = /* glsl */`
       float rib = ribs(r*7.1+sin(p.y*4.3+p.x*.8)*.42+scale*.5,.085);
       float filament = ribs(p.y*7.+1.9*sin(p.x*1.8-p.y*.65)+ash*.36,.083);
       float nerve = 1.-smoothstep(.008,.048,crack);
-      steel = (rib*.65 + filament*.32)*scale + flecks*.38;
-      light = nerve*(.14+fuel*.85) + filament*charred*flecks + rib*.21*grit;
+      float bundle = ribs(r*1.22 + .21*sin(p.x*2.3+p.y*1.1),.094);
+      steel = (rib*.65 + filament*.32)*scale + flecks*.38 + bundle*.29;
+      light = nerve*(.14+fuel*.76) + filament*charred*flecks + (rib*.21+bundle*.38)*grit;
     } else {
       // Staggered pressure cells, deck edges and occasional diagonal braces.
       // Adjacent compartments can be completely cold or incandescent.
@@ -182,14 +190,15 @@ const fragmentShader = /* glsl */`
       float cell = hash(floor(q+.5));
       float girder = max(ribs(q.y,.06),ribs(q.x,.045));
       float brace = ribs(q.y*.5+q.x,.045)*step(.7,cell);
-      steel = (girder + .6*brace)*flecks + cell*.18;
-      light = .14*brace + .12*girder*scale + smoothstep(.46,.89,cell)*(1.-girder)*flecks;
+      float truss = max(ribs(q.y*.125,.05),ribs(q.x*.2,.033));
+      steel = (girder + .6*brace)*flecks + cell*.14 + truss*.52;
+      light = (.14*brace + .12*girder*scale + smoothstep(.46,.89,cell)*(1.-girder)*flecks) * (1.-.84*truss);
     }
     float hot = max(heat, innerFire*.48);
     float melt = (1.-smoothstep(0.,.125,crack)) * (.36+1.32*grit);
     vec3 metal = mix(vec3(.009,.012,.016),vec3(.12,.15,.19),steel) * (.39+.85*grit);
     vec3 ember = mix(vec3(1.,.175,.026),vec3(1.,.049,.012),reaper);
-    float fire = hot * (.044 + .23*charred*flecks + light*(.17+1.36*fuel) + melt*fuel + edge*(.16+.77*scale));
+    float fire = hot * (.034 + .19*charred*flecks + light*(.17+1.17*fuel) + .85*melt*fuel + edge*(.16+.77*scale));
     vec3 colour = metal*(1.-.42*edge) + ember*fire*fire*1.7 + vec3(1.,.75,.45)*pow(max(fire-.81,0.),2.);
     gl_FragColor = vec4(colour * (1.-.94*spent) * (.68+.32*relief),1.);
     #include <tonemapping_fragment>

@@ -7,6 +7,19 @@ import { eclipseEnabled } from './eclipse';
  * 1,100 calls a frame at every fleet size). These draw each kind in one instanced call.
  */
 
+// Never resend inactive storage. Several bursts may share a render
+// frame, so replace the pending range rather than appending one per hit.
+function uploadActive(attribute: THREE.InstancedBufferAttribute, count: number): void {
+  if (!count) return;
+  const length = count * attribute.itemSize;
+  if (attribute.updateRanges.length === 1) attribute.updateRanges[0].count = length;
+  else {
+    attribute.clearUpdateRanges();
+    attribute.addUpdateRange(0, length);
+  }
+  attribute.needsUpdate = true;
+}
+
 const SPARK_VERTEX = /* glsl */`
 attribute vec4 centre;
 attribute vec4 tint;
@@ -41,6 +54,13 @@ void main() {
       vShape.xy = fract(motion.xy * .157 + motion.z * vec2(.123, .589)) * 53.;
       mvPosition.xy += position.xy * centre.w;
     }
+  #elif defined(RUPTURE)
+    // A different orientation and expansion for each hot pocket. The
+    // red channel carries its stable seed, green its cooling curve.
+    float a = tint.r*37. + tint.g*.49;
+    float s = sin(a), c = cos(a);
+    mvPosition.xy += mat2(c,-s,s,c) * position.xy * centre.w;
+    vTint.rgb = vec3(1.1, tint.g, tint.b);
   #else
     mvPosition.xy += position.xy * centre.w;
   #endif
@@ -137,7 +157,7 @@ export class SparkBatch {
   private readonly motion?: THREE.InstancedBufferAttribute;
   private used = 0;
 
-  constructor(map: THREE.Texture, depthTest = true, readonly capacity = 1024, enhanced = eclipseEnabled()) {
+  constructor(map: THREE.Texture, depthTest = true, readonly capacity = 1024, enhanced = eclipseEnabled(), rupture = false) {
     this.centres = new Float32Array(capacity * STRIDE);
     this.tints = new Float32Array(capacity * STRIDE);
     const geometry = new THREE.InstancedBufferGeometry();
@@ -154,7 +174,7 @@ export class SparkBatch {
     }
     geometry.instanceCount = 0;
     const material = new THREE.ShaderMaterial({
-      defines: this.motion ? { ECLIPSE_SPARKS: '' } : {},
+      defines: this.motion ? { ECLIPSE_SPARKS: '' } : rupture ? { RUPTURE: 1 } : {},
       uniforms: { map: { value: map } }, vertexShader: SPARK_VERTEX, fragmentShader: SPARK_FRAGMENT,
       transparent: true, depthWrite: false, depthTest, blending: THREE.AdditiveBlending,
     });
@@ -191,16 +211,9 @@ export class SparkBatch {
 
   commit(): void {
     this.mesh.geometry.instanceCount = this.used;
-    if (!this.used) return;
-    this.upload(this.centreAttribute);
-    this.upload(this.tintAttribute);
-    if (this.motion) this.upload(this.motion);
-  }
-
-  private upload(attribute: THREE.InstancedBufferAttribute): void {
-    attribute.clearUpdateRanges();
-    attribute.addUpdateRange(0, this.used * STRIDE);
-    attribute.needsUpdate = true;
+    uploadActive(this.centreAttribute, this.used);
+    uploadActive(this.tintAttribute, this.used);
+    if (this.motion) uploadActive(this.motion, this.used);
   }
 
   /** Geometry and material only: the texture belongs to whoever made it. */
@@ -255,8 +268,8 @@ export class FragmentBatch {
 
   commit(): void {
     this.mesh.count = this.used;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    uploadActive(this.mesh.instanceMatrix, this.used);
+    if (this.mesh.instanceColor) uploadActive(this.mesh.instanceColor, this.used);
   }
 
   /** The instance buffers only: geometry and material are shared and belong to the owner. */

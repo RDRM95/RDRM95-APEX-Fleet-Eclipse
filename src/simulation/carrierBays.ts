@@ -23,6 +23,9 @@ const BAYS: Record<string, Bay[]> = {
   // The UNSC's carriers (18 Dec 2026): at the lit hangar mouths their models draw.
   unsc_epoch: pair(0.065, -0.055, 0.08, 0.6, -0.2, 0.75),
   unsc_orion: pair(0.09, -0.027, 0.082, 0.6, -0.2, 0.75),
+  // The Covenant's carriers (18 Dec 2026).
+  covenant_ruma: pair(0.16, 0.005, -0.2, 1, 0, 0.35),
+  covenant_cso: pair(0.08, -0.019, -0.2, 0.6, -0.3, 0.75),
 };
 /** Any other ship that carries fighters: a bay low on either flank, a little forward of amidships, thrown out and ahead. */
 const FLANK = pair(0.06, -0.04, 0.08, 0.5, -0.25, 0.85);

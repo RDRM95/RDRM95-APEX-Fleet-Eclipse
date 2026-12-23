@@ -223,19 +223,70 @@ export function buildBridge(spec: BridgeSpec, materials: BridgeMaterials): Built
   holograms.add(screen('plate', plateW, plateW / 6), { y: headY - 0.01, z: -F + 0.25 });
   instruments.plate = V(0, headY - 0.01, -F + 0.25);
 
-  // Twin ventilation banks frame the registration plate. All hardware stays
-  // above the header's lower edge, including on the compact bridge.
+  // Each navy builds its forward gantry and the small console guards from the
+  // same fittings. All pieces are baked into the existing room batches.
+  const { style, modules } = spec.frame;
+  const gantry = (at: Place, span: number, sign: number): void => {
+    const width = span - 0.09, step = width / modules;
+    const edge = style === 'crescent' || style === 'lens' ? 0.123 : 0.052;
+    structure.add(casting(span, 0.307, 0.108, edge), at(0, 0, 0.028), dark);
+    structure.add(casting(width, 0.212, 0.03, edge * 0.65), at(0, 0, 0.086), seam);
+    if (style === 'crescent') {
+      // Swept, interleaved light guides curving out from the centreline.
+      for (let i = 0; i < modules; i++) {
+        const curve = new THREE.CatmullRomCurve3(Array.from({ length: 5 }, (_, n) => {
+          const a = n * Math.PI / 4;
+          return V(sign * (n - 2) * (width - 0.16) / 4, -0.073 * Math.cos(a) + 0.025 * Math.sin(a) * (i - 1), 0.134 + 0.03 * i);
+        }));
+        trims.add(new THREE.TubeGeometry(curve, 12, 0.016, 5), at(0, 0, 0), i ? haptic : lamp);
+      }
+      return;
+    }
+    if (style === 'duct') {
+      for (let j = 0; j < modules; j++) {
+        const y = (j - (modules - 1) / 2) * 0.068;
+        structure.add(new THREE.CylinderGeometry(0.032, 0.032, width - 0.06, 8), at(0, y, 0.142, { rz: Math.PI / 2 }), j % 2 ? metal : stripe);
+        trims.add(box(width - 0.17, 0.009, 0.008), at(0, y + 0.01, 0.174), j ? scale(plotInk, 0.6) : haptic);
+      }
+      for (const side of [-1, 1]) for (const offset of [0.06, 0.21]) {
+        structure.add(casting(0.064, 0.238, 0.09, 0.024), at(side * (width / 2 - offset), 0, 0.145), metal);
+      }
+      return;
+    }
+    for (let i = 0; i < modules; i++) {
+      const x = sign * step * (i + 0.5 - modules / 2);
+      if (style === 'spar') {
+        structure.add(casting(step * 0.93, 0.164, 0.04, 0.03), at(x, 0, 0.106), metal);
+        structure.add(box(step * 0.82, 0.088, 0.026), at(x, 0.008, 0.131), seam);
+        for (let n = -1; n <= 1; n++) {
+          trims.add(new THREE.PlaneGeometry(step * 0.17, 0.03), at(x + n * step * 0.237, 0.012, 0.146), n ? plotInk : lamp);
+        }
+      } else if (style === 'blade' || style === 'split') {
+        const blade = style === 'blade', angle = sign * (blade ? -0.67 : (i % 2 ? -0.22 : 0.22));
+        structure.add(casting(step * (blade ? 0.45 : 0.82), 0.26, 0.086, 0.042),
+          at(x, 0.002, 0.135, { rz: angle }), blade ? stripe : metal);
+        trims.add(box(blade ? 0.027 : step * 0.43, blade ? 0.234 : 0.041, 0.012),
+          at(x, 0, 0.18, { rz: angle }), blade ? plotInk : haptic);
+      } else if (style === 'lens') {
+        const radius = Math.min(step * 0.4, i % 2 ? 0.119 : 0.084);
+        structure.add(new THREE.RingGeometry(radius * 0.74, radius, 12), at(x, 0, 0.13), metal);
+        trims.add(new THREE.RingGeometry(radius * 0.54, radius * 0.63, 12), at(x, 0, 0.14), plotInk);
+        lights.add(new THREE.CircleGeometry(radius * 0.33, 10), at(x, 0, 0.15), lamp);
+      } else if (style === 'lattice') {
+        const rz = Math.atan2(step, 0.215) * (i % 2 ? -1 : 1);
+        structure.add(box(0.045, Math.hypot(step, 0.215), 0.032), at(x, 0, 0.125, { rz }), metal);
+        trims.add(box(0.017, Math.hypot(step, 0.215) * 0.8, 0.012), at(x, 0, 0.147, { rz }), haptic);
+      } else {
+        structure.add(casting(step * 0.72, 0.234, 0.09, 0.073), at(x, 0, 0.128), stripe);
+        trims.add(box(0.079, 0.102, 0.012), at(x, -0.009, 0.179, { rz: Math.PI / 4 }), haptic);
+      }
+    }
+  };
+
   for (const sign of [-1, 1]) {
     const length = N - plateW / 2 - 0.12;
     const at = placeAt(sign * (plateW / 2 + 0.035 + length / 2), headY, -F + 0.245, 0);
-    structure.add(casting(length, 0.268, 0.102, 0.058), at(0, 0, 0.028), dark);
-    structure.add(casting(length - 0.105, 0.164, 0.03, 0.033), at(0, 0.004, 0.085), seam);
-    for (let i = 0; i < 12; i++) {
-      const x = (i - 5.5) * (length - 0.24) / 12;
-      structure.add(box(0.034, 0.107, 0.027), at(x, 0.018, 0.112, { rz: -sign * 0.34 }), metal);
-    }
-    trims.add(box(length - 0.26, 0.011, 0.012), at(0, -0.061, 0.107), scale(plotInk, 0.78));
-    for (const j of [-1, 0, 1]) trims.add(new THREE.PlaneGeometry(0.044, 0.014), at(j * 0.058, -0.108, 0.083), haptic);
+    gantry(at, length, sign);
     // Stepped longitudinal ceiling with recessed lighting and inlaid conduits.
     const rail = sign * Math.min(0.62 * k, N * 0.4);
     for (const side of [-1, 1]) {
@@ -264,12 +315,98 @@ export function buildBridge(spec: BridgeSpec, materials: BridgeMaterials): Built
     for (const j of [-1, 1]) {
       trims.add(new THREE.PlaneGeometry(0.115, 0.025), fascia(j * bowRun * 0.358, 0.022, 0.094), haptic);
     }
+    // The deep arch is out over the side glass. Its layered cheek and
+    // strip lighting stay entirely outside the forward tactical pane.
+    const atEdge = (u: number, v: number, depth: number): P3 =>
+      [s * u * F, v * F, -F * (1 - depth)];
+    const rib = (a: P3, b: P3, width: number, thickness: number, ink: typeof wall, bright = false) =>
+      (bright ? trims : structure).add(beam(a, b, F*width, F*thickness), {}, ink);
+    const lean = style === 'split' ? .12 : style === 'blade' ? .145 : style === 'crescent' ? .04 : .075;
+    const path = [[.64,.43],[.672 + lean*.48,.335],[.65+lean,.196],[.68+lean,.018],[.681+lean,-.16],[.556,-.345]];
+    for (let i=1; i<path.length; i++) {
+      const [u,v] = path[i-1], [q,t] = path[i];
+      const lightOn = style === 'split' ? i%2 : i !== 3;
+      rib(atEdge(u,v,.192), atEdge(q,t,.192), .041,.04, dark);
+      rib(atEdge(u,v,.218), atEdge(q,t,.218), .029,.016, i===2 || i===5 ? stripe : metal);
+      rib(atEdge(u-.012,v,.227), atEdge(q-.012,t,.227), .009,.006, seam);
+      if (lightOn) rib(atEdge(u-.012,v,.232), atEdge(q-.012,t,.232), .0023,.002, i===4 ? haptic : plotInk,true);
+      if (style==='split' || style==='duct') {
+        rib(atEdge(u+.035,v,.19),atEdge(q+.035,t,.19),.011,.014, fit);
+      }
+    }
     // The post at the shoulder, where the glass ends and the wall begins.
     structure.add(box(0.26, top + 0.06 - deck, 0.3), { x: s * W, y: (top + 0.06 + deck) / 2, z: -S }, frame);
     glass.add(new THREE.PlaneGeometry(bowRun, pane), { x, y: paneY, z, ry });
     panes.push([V(s * N, sill, -F), V(s * W, sill, -S), V(s * W, brow, -S), V(s * N, brow, -F)]);
-    // A readout hung under the beam, over this bow's window.
-    holograms.add(screen(s < 0 ? 'power' : 'comms', 0.62 * k, 0.62 * k), { x: x + nx * 0.5, y: brow - 0.42 * k, z: z + nz * 0.5, ry: Math.atan2(nx, nz), rx: 0.1 });
+    // Suspended flank projectors sit just inside a 4:3 field of view. Their
+    // support hardware rises to the overhead on the *outside* of the readout
+    // and leaves the horizon and the corners of the forward glass clear.
+    const pad = 0.116 * F;
+    const hanger = placeAt(s * F * 0.558, F * 0.313, -F * 0.755, -s * 0.636);
+    const pod = (u: number, v: number, n: number, turn: Pose = {}): Pose => hanger(s * u * pad, v * pad, n * pad, turn);
+    holograms.add(screen(s < 0 ? 'power' : 'comms', pad, pad), pod(0, 0, 0, { rx: 0.316 }));
+    // Coordinates on this end of the bridge follow the mounting rails, not
+    // the tilted touch surface. The plate springs from the upper edge.
+    const mounting = (u: number, v: number, n: number): P3 => {
+      const p = pod(u, v, n);
+      return [p.x!, p.y!, p.z!];
+    };
+    const strut = (a: P3, b: P3, w: number, h: number, colour: Rgb, part = structure): void =>
+      part.add(beam(mounting(...a), mounting(...b), w * pad, h * pad), {}, colour);
+    const curve = (points: P3[], radius: number, colour: Rgb, part = structure): void => {
+      const path = new THREE.CatmullRomCurve3(points.map((p) => V(...mounting(...p))));
+      part.add(new THREE.TubeGeometry(path, 12, radius * pad, 5), {}, colour);
+    };
+    const cap = (u: number, v: number, w: number, h: number, colour: Rgb, n = 0.14): void => {
+      structure.add(casting(w * pad, h * pad, pad * 0.17, Math.min(0.06, h * 0.28) * pad), pod(u, v, n), colour);
+    };
+    // Eight mounting systems: exposed cabling, cantilevered blades,
+    // optical gimbals, plated gantries and continuous curved fairings.
+    if (style === 'crescent' || style === 'duct') {
+      const pipes = style === 'duct';
+      const path: P3[] = pipes
+        ? [[0.61, -0.18, 0], [0.69, 0.42, 0.1], [0.44, 0.74, 0.14], [-0.13, 0.91, 0.15], [-0.19, 1.7, 0.04]]
+        : [[0.67, -0.36, -0.08], [0.65, 0.37, 0.11], [0.33, 0.72, 0.15], [-0.52, 1.23, 0.2], [-0.83, 1.7, 0.1]];
+      curve(path, pipes ? 0.072 : 0.118, metal);
+      curve(path.map(([u, v, n]) => [u + (pipes ? 0.023 : 0), v, n + (pipes ? 0.063 : 0.111)]), 0.02, plotInk, trims);
+      if (pipes) {
+        curve(path.map(([u, v, n]) => [u + 0.127, v + 0.055, n]), 0.049, stripe);
+        for (const j of [0.01, 0.35]) cap(0.712, j, 0.317, 0.086, metal);
+      }
+      strut([-0.41, 0.526, 0.165], [0.622, 0.526, 0.165], 0.115, 0.072, dark);
+    } else if (style === 'blade' || style === 'vault') {
+      const blades = style === 'blade';
+      for (let i = 0; i < 3; i++) {
+        const x = i * 0.39 - 0.38, offset = blades ? 0.44 : 0.09;
+        const y = 0.635 + (blades ? 0.11 * (2 - i) : 0.21 * (i % 2));
+        strut([x + offset, 1.71, 0.02], [x, y, 0.136], 0.201, 0.182, i === 1 ? stripe : metal);
+        strut([x + offset * 0.75, 1.53, 0.158], [x, y + 0.049, 0.247], 0.028, 0.032, i === 1 ? haptic : plotInk, trims);
+      }
+      cap(0.07, 0.617, 1.15, 0.215, dark);
+      strut([0.447, 0.594, 0.13], [0.81, -0.31, -0.094], 0.133, 0.123, stripe);
+    } else if (style === 'lens') {
+      strut([0, 1.77, 0], [0, 0.74, 0.12], 0.35, 0.25, dark);
+      cap(0, 0.595, 1.04, 0.15, dark);
+      structure.add(new THREE.CylinderGeometry(0.338 * pad, 0.387 * pad, 0.28 * pad, 14), pod(0, 0.916, 0.13, { rx: Math.PI / 2 }), metal);
+      for (let i = 0; i < 3; i++) {
+        const r = (0.101 + i * 0.089) * pad;
+        trims.add(new THREE.RingGeometry(r, r + 0.027 * pad, 18), pod(0, 0.916, 0.272), i === 1 ? lamp : plotInk);
+      }
+    } else {
+      const split = style === 'split', triangular = style === 'lattice';
+      const half = split ? 0.4 : 0.33, spread = triangular ? -0.414 : split ? 0.36 : 0;
+      for (const side of [-1, 1]) {
+        const topX = side * (half + spread), x = side * half;
+        strut([topX, 1.71, 0.036], [x, 0.623, 0.15], split ? 0.25 : 0.15, 0.166, split ? wall : dark);
+        strut([topX, 1.67, 0.124], [x, 0.684, 0.232], 0.034, 0.039, split ? haptic : plotInk, trims);
+      }
+      cap(0, 0.645, 1.18, 0.258, split ? metal : frame);
+      cap(0, 0.681, 0.984, 0.129, stripe, 0.146);
+      for (let i = 0; i < modules; i++) {
+        trims.add(new THREE.PlaneGeometry(0.6 * pad / modules, 0.038 * pad),
+          pod((i - (modules - 1) / 2) * 0.787 / modules, 0.68, 0.24), split ? haptic : lamp);
+      }
+    }
   }
 
   // --- Frames aft of the shoulders: a post up each wall, a haunch along its lean, a beam across the ceiling with
@@ -317,7 +454,7 @@ export function buildBridge(spec: BridgeSpec, materials: BridgeMaterials): Built
 
   // --- The tactical plot: a projector standing in the pit before the commanding officer, the plot in the air
   // over it, a band of figures running round the plot's edge, and the light the projector throws up under it.
-  const R = spec.plotRadius, plotZ = front - 0.45 - R, plotY = sill + 0.3, lens = deck + 0.62, lean = 0.32, tilt = -Math.PI / 2 + lean;
+  const R = spec.plotRadius, plotZ = front - 0.45 - R, plotY = plotZ * 0.389, lens = deck + 0.62, lean = 0.215, tilt = -Math.PI / 2 + lean;
   structure.add(new THREE.CylinderGeometry(R * 0.72, R * 0.84, 0.5, 24), { y: deck + 0.25, z: plotZ }, fit);
   structure.add(new THREE.CylinderGeometry(R * 0.92, R * 0.92, 0.1, 24), { y: deck + 0.55, z: plotZ }, frame);
   structure.add(new THREE.CylinderGeometry(R * 0.56, R * 0.66, 0.05, 24), { y: lens - 0.01, z: plotZ }, scale(fit, 0.5));
@@ -333,15 +470,33 @@ export function buildBridge(spec: BridgeSpec, materials: BridgeMaterials): Built
   for (const half of [0, 1]) holograms.add(onAtlas(new THREE.CylinderGeometry(R * 1.05, R * 1.05, 0.15 * k, 24, 1, true, half * Math.PI, Math.PI), 'band'), { y: plotY - 0.02, z: plotZ, rx: lean });
   trims.add(new THREE.TorusGeometry(R * 1.0, 0.006, 4, 48), { y: plotY, z: plotZ, rx: tilt }, scale(plotInk, 0.7));
   instruments.plot = V(0, plotY, plotZ);
+  // Paired collimators and segmented emitter tracks surround the volumetric plot.
+  for (const sign of [-1,1]) {
+    const x = sign*R*1.035;
+    structure.add(casting(R*.082, R*.225, R*.09, .018), {x, y:plotY-.03,z:plotZ},dark);
+    trims.add(box(R*.034,R*.162,R*.014),{x,y:plotY-.03,z:plotZ+R*.049},haptic);
+    for(let i=0;i<3;i++) {
+      const a = Math.PI*(sign>0 ? .03 : 1.03)+i*.28;
+      trims.add(new THREE.RingGeometry(R*1.023,R*1.053,6,1,a,.21),
+        { y:plotY+.015,z:plotZ,rx:tilt },i===2?haptic:plotInk);
+    }
+  }
 
   // --- The helm under the windows: a shelf along the sill, a console and a seat for each of the helm, and their
   // displays in the air between them and the glass.
-  structure.add(box(2 * N - 0.1, 0.09, 0.8), { y: sill - 0.05, z: -F + 0.4 }, fit);
-  structure.add(box(2 * N - 0.3, 0.5, 0.1), { y: sill - 0.3, z: -F + 0.86, rx: 0.5 }, dark);
-  trims.add(box(2 * N - 0.4, 0.015, 0.02), { y: sill, z: -F + 0.79 }, haptic);
-  const helmX = Math.max(1.5 * k, R + 0.55), seats = spec.helms === 2 ? [-helmX, helmX] : [0];
+  // Break the shelf at the projector rather than shining a horizontal
+  // strip through the tactical contacts in the middle of the table.
+  const shelfWidth = N - R - 0.45;
+  for (const side of [-1, 1]) {
+    const x = side * (N - shelfWidth / 2 - 0.05);
+    structure.add(box(shelfWidth, 0.5, 0.1), { x, y: sill - 0.3, z: -F + 0.86, rx: 0.5 }, dark);
+    structure.add(box(shelfWidth, 0.09, 0.8), { x, y: sill - 0.05, z: -F + 0.4 }, fit);
+    trims.add(box(shelfWidth * 0.92, 0.015, 0.02), { x, y: sill, z: -F + 0.79 }, scale(haptic, 0.52));
+  }
+  structure.add(box(2 * (N - shelfWidth), sill - deck, 0.035), { y: (sill + deck) / 2, z: -F + 0.017 }, seam);
+  const helmX = Math.max(0.315 * F, R + 0.55), seats = spec.helms === 2 ? [-helmX, helmX] : [0];
   seats.forEach((x, i) => {
-    const name: ScreenName = i === 0 ? 'helm' : 'guns', w = name === 'helm' ? 1.2 : 0.66, h = name === 'helm' ? 0.6 : 0.66;
+    const name: ScreenName = i === 0 ? 'helm' : 'guns', w = name === 'helm' ? 0.192 * F : 0.122 * F, h = name === 'helm' ? 0.096 * F : 0.122 * F;
     structure.add(box(1.15, 0.72, 0.5), { x, y: deck + 0.36, z: -F + 1.1 }, fit);
     structure.add(box(1.2, 0.05, 0.56), { x, y: deck + 0.76, z: -F + 1.1, rx: -0.22 }, dark);
     holograms.add(screen('keys', 0.8, 0.3), { x, y: deck + 0.84, z: -F + 1.1, rx: -1.2 });
@@ -391,7 +546,11 @@ export function buildBridge(spec: BridgeSpec, materials: BridgeMaterials): Built
 
   // --- The commanding officer's place: a console ahead, a rail and a pane of glass either side of it with a
   // display at either hand, then the steps down into the pit, then a solid rail to the wall.
-  const D = 1.6 * k, C = 0.7 * k, railZ = front + 0.12, railY = dais + 0.98;
+  const C = 0.7 * k, railZ = front + 0.015, railY = dais + 0.84;
+  // Set the monitors by their angular size from the eye. A bigger deck shouldn't
+  // move a panel out of view. Both screens must fit inside even a 4:3 frame.
+  const distance = -railZ - 0.21, panelX = 0.641 * distance, size = 0.258 * distance;
+  const D = Math.max(1.6 * k, panelX + 0.38);
   structure.add(box(2 * C - 0.1, 0.58, 0.34), { y: dais + 0.29, z: front + 0.2 }, fit);
   structure.add(box(2 * C, 0.05, 0.46), { y: dais + 0.62, z: front + 0.2, rx: 0.22 }, dark);
   structure.add(box(2 * C - 0.1, 0.04, 0.02), { y: dais + 0.46, z: front + 0.375 }, stripe);
@@ -399,7 +558,7 @@ export function buildBridge(spec: BridgeSpec, materials: BridgeMaterials): Built
     holograms.add(screen('keys', 0.5 * k, 0.26), { x: s * 0.33 * k, y: dais + 0.7, z: front + 0.22, rx: -1.3 });
     structure.add(box(D - C, 0.06, 0.08), { x: s * (D + C) / 2, y: railY, z: railZ }, frame);
     trims.add(box(D - C - 0.1, 0.012, 0.012), { x: s * (D + C) / 2, y: railY - 0.045, z: railZ + 0.045 }, scale(lamp, 0.3));
-    for (const x of [C + 0.03, D]) structure.add(box(0.06, 0.98, 0.07), { x: s * x, y: dais + 0.49, z: railZ }, frame);
+    for (const x of [C + 0.03, D]) structure.add(box(0.06, railY - dais, 0.07), { x: s * x, y: (dais + railY) / 2, z: railZ }, frame);
     for (const y of [0.34, 0.66]) structure.add(box(D - C - 0.06, 0.03, 0.03), { x: s * (D + C) / 2, y: dais + y, z: railZ }, frame);
     // The steps.
     const stepW = Math.min(1.0, W - D - 0.5);
@@ -416,12 +575,16 @@ export function buildBridge(spec: BridgeSpec, materials: BridgeMaterials): Built
   }
   const hand: [ScreenName, number][] = [['status', -1], ['target', 1]];
   for (const [name, s] of hand) {
-    const x = s * 1.3 * k, y = railY + 0.036, z = railZ + 0.03, size = 0.385 + 0.1 * k;
+    const x = s * panelX, y = -0.415 * distance, z = -distance;
     // Place the layers in the panel's own tilted frame. A world-space offset
     // would let its screen and the bezel intersect when viewed from the side.
-    const rx = -0.4, ry = -s * 0.57, at = placeAt(x, y, z, ry);
+    const rx = -0.354, ry = -s * 0.545, at = placeAt(x, y, z, ry);
     const layer = (u: number, v: number, normal: number): Pose =>
       at(u, v * Math.cos(rx) - normal * Math.sin(rx), v * Math.sin(rx) + normal * Math.cos(rx), { rx });
+    // The rail sits entirely behind the bevel. A short articulating mount
+    // terminates in the *back* of the display, away from its active face.
+    const socket = layer(0, 0, -0.07);
+    structure.add(beam([s * (panelX + 0.11), railY, railZ], [socket.x!, socket.y!, socket.z!], 0.088, 0.075), {}, dark);
     structure.add(casting(size + 0.123, size + 0.091, 0.1, 0.056), layer(0, 0, -0.038), metal);
     structure.add(casting(size + 0.074, size + 0.041, 0.03, 0.02), layer(0, 0, 0.018), seam);
     screens.add(screen(name, size, size), layer(0, 0, 0.035));
@@ -431,6 +594,57 @@ export function buildBridge(spec: BridgeSpec, materials: BridgeMaterials): Built
         trims.add(new THREE.PlaneGeometry(0.01, 0.02), layer(u, j * 0.035, 0.035), j === 5 ? haptic : scale(plotInk, j < 0 ? 0.25 : 0.78));
       }
       structure.add(box(0.072, 0.038, 0.046), layer(side * size * 0.3, -(size / 2 + 0.029), 0.006), fit);
+    }
+    // Outer edge of each console is a service access. Keep every fitting
+    // outside the display's active square, even at the compact helm.
+    const access = (u: number, v: number, n: number): Pose => layer(s * u * size, v * size, n * size);
+    const lug = (u: number, v: number, n: number): P3 => {
+      const p = access(u, v, n);
+      return [p.x!, p.y!, p.z!];
+    };
+    const rib = (a: P3, b: P3, width: number, colour: Rgb, part = structure): void =>
+      part.add(beam(lug(...a), lug(...b), size * width, size * width * 0.76), {}, colour);
+    if (style === 'crescent' || style === 'duct') {
+      const smooth = style === 'crescent';
+      const points: P3[] = smooth ? [[0.53, 0.52, -0.02], [0.692, 0.22, 0], [0.716, -0.13, 0], [0.52, -0.5, -0.02]]
+        : [[0.55, 0.37, 0], [0.716, 0.315, 0], [0.727, -0.31, 0], [0.55, -0.364, 0]];
+      const rail = new THREE.CatmullRomCurve3(points.map((p) => V(...lug(...p))));
+      structure.add(new THREE.TubeGeometry(rail, 12, size * 0.068, 6), {}, metal);
+      const groove = new THREE.CatmullRomCurve3(points.map(([u, v, n]) => V(...lug(u, v, n + 0.061))));
+      trims.add(new THREE.TubeGeometry(groove, 12, size * 0.012, 4), {}, smooth ? plotInk : haptic);
+      if (!smooth) for (const v of [-0.19, 0.19]) {
+        structure.add(casting(size * 0.24, 0.037, 0.09, 0.014), access(0.693, v, 0), stripe);
+      }
+    } else if (style === 'blade' || style === 'vault') {
+      for (const j of [-1, 0, 1]) {
+        const v = j * 0.27;
+        rib([0.59, v - 0.08, -0.06], [0.805, v + 0.081, -0.08], 0.148, j ? metal : stripe);
+        rib([0.65, v - 0.043, 0.021], [0.782, v + 0.064, 0.008], 0.016, j ? plotInk : haptic, trims);
+      }
+    } else if (style === 'lens') {
+      // An instrument pod with nested annular emitters.
+      const radius = 0.177 * size;
+      structure.add(casting(size * 0.38, size * 0.375, 0.08, radius * 0.65), access(0.696, -0.198, -0.037), dark);
+      for (const r of [0.42, 0.79]) {
+        trims.add(new THREE.RingGeometry(r * radius, (r + 0.08) * radius, 20), access(0.696, -0.198, 0.069), plotInk);
+      }
+    } else if (style === 'lattice') {
+      for (let i = 0; i < 4; i++) {
+        const u = i % 2 ? 0.755 : 0.593, v = -0.46 + i * 0.23;
+        rib([u, v, 0], [1.348 - u, v + 0.23, 0], 0.067, wall);
+        rib([u, v, 0.031], [1.348 - u, v + 0.23, 0.031], 0.018, haptic, trims);
+      }
+    } else {
+      const split = style === 'split';
+      const banks = split ? 2 : 1;
+      for (let i = 0; i < banks; i++) {
+        const v = split ? i * 0.463 - 0.231 : -0.012;
+        structure.add(casting(0.185 * size, 0.838 * size / banks, 0.079, 0.036), access(0.663, v, -0.03), split ? metal : dark);
+        trims.add(new THREE.PlaneGeometry(size * 0.019, 0.53 * size / banks), access(0.645, v, 0.072), split ? haptic : plotInk);
+        for (const offset of [-0.087, 0, 0.087]) {
+          trims.add(new THREE.PlaneGeometry(0.012, 0.014), access(0.687, v + offset, 0.074), offset ? scale(haptic, 0.27) : lamp);
+        }
+      }
     }
     instruments[name] = V(x, y, z);
   }

@@ -59,31 +59,46 @@
   filter: drop-shadow(0 0 3px #070c15);
 }
 
-/* The ellipse is centred below the viewport. Only its inside is the sill.
-   The exterior, including the entire forward aperture, must be transparent. */
+/* Side posts and the lower coaming are drawn for the specific fighter.
+   The HUD stays on the glass and clears the centre sight on a glance. */
 #ui .cockpit[data-style='canopy'] .cockpit-frame {
-  background:
-    linear-gradient(180deg,#050c15cf,transparent 12%),
-    radial-gradient(105% 42% at 50% 121%, #050c15 0 78%, #263549 78.5% 79%, #0b1622 79.5% 84%, #36495c 84.4% 85.3%, #69d8ff7a 85.5% 85.8%, transparent 86%),
-    radial-gradient(ellipse at center, transparent 54%, #050c1566 91%);
+  color: var(--cockpit);
+  background: linear-gradient(180deg,#020813ad,transparent 13%),
+    radial-gradient(ellipse at center,transparent 62%,#0413223d 89%,#06101cbf);
 }
-#ui .cockpit[data-style='canopy'] .cockpit-frame::before,
-#ui .cockpit[data-style='canopy'] .cockpit-frame::after {
+#ui .cockpit[data-style='canopy'] .cockpit-frame::after { content: none; }
+#ui .cockpit[data-style='canopy'] .cockpit-frame svg { display: block; }
+#ui .cockpit[data-style='canopy'] .cockpit-read { bottom: 3.8%; }
+#ui .cockpit[data-style='canopy'] .cockpit-read.left { left: 7.5%; }
+#ui .cockpit[data-style='canopy'] .cockpit-read.right { right: 7.5%; }
+#ui .cockpit[data-style='canopy'] .cockpit-read.target {
+  max-width: 39vw;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  bottom: 2.4%;
+}
+#ui .flight-vector {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: -.42em;
+  width: .84em;
+  height: .84em;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  color: #9effdd;
+  filter: drop-shadow(0 1px 2px #010810);
+}
+#ui .flight-vector::before, #ui .flight-vector::after {
   content: '';
   position: absolute;
-  inset: 0 auto 0 2.5%;
-  width: 19%;
-  height: auto;
-  opacity: 1;
-  clip-path: polygon(68% 0, 96% 0, 80% 9%, 63% 45%, 60% 66%, 47% 81%, 62% 88%, 100% 100%, 0 100%, 0 91%, 20% 75%, 43% 43%, 59% 8%);
-  background:
-    repeating-linear-gradient(0deg,transparent 0 14.8%, #040811 15%, #40596e 15.2%,transparent 15.45%),
-    linear-gradient(103deg,#070e16 0 45%, #3e4e5f 45.5%,#151c28 47% 51%,#ffbe66 51.25% 51.7%,#0b1420 52% 55%,#377395 56%,#192c40 57% 62%,#72caee 62.5%,#253849 63.5% 69%,#142231 69% 72%,#475d72 72.5%,#0a121d 73%);
+  top: 43%;
+  width: .82em;
+  height: 1px;
+  background: currentColor;
 }
-#ui .cockpit[data-style='canopy'] .cockpit-frame::after {
-  inset: 0 2.5% 0 auto;
-  transform: scaleX(-1);
-}
+#ui .flight-vector::before { right: 100%; }
+#ui .flight-vector::after { left: 100%; }
 #ui .cockpit[data-style='canopy'] .cockpit-reticle {
   width: 3.2em;
   height: 3.2em;
@@ -151,4 +166,78 @@
 }
 @media (prefers-reduced-motion: reduce) {
   #ui .cockpit[data-style='optic'] .cockpit-reticle { animation: none; }
+}
+
+@media (max-width: 620px) {
+  #ui .cockpit[data-style='canopy'] .cockpit-read.target {
+    min-width: 0;
+    width: 52vw;
+    max-width: none;
+    bottom: calc(5% + 7.4em);
+  }
+  #ui .cockpit[data-style='canopy'] .cockpit-read:is(.left,.right) {
+    max-width: 45vw;
+    bottom: 3%;
+  }
+}
+@media (max-height: 470px) {
+  #ui .cockpit[data-style='canopy'] .cockpit-read {
+    font-size: clamp(9px,2.25vh,11px);
+    line-height: 1.3;
+    padding-top: .44em;
+  }
+  #ui .cockpit[data-style='canopy'] .cockpit-read.target {
+    font-size: clamp(9px,2.25vh,11px);
+    min-width: 0;
+    max-width: 36vw;
+    bottom: 2.4%;
+  }
+}
+
+/* The canopy replaces command stacks. The top row stays available to leave the seat. */
+#ui .hud.fighter-seat :is(.hud-left, .hud-right, .hud-bottom) { display: none; }
+#ui .cockpit.flight-contacts .cockpit-bracket { display: none; }
+#ui .cockpit[data-style='canopy'] .cockpit-title {
+  padding: .55em 1.65em;
+  max-width: 80vw;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #bef6ff;
+  opacity: 1;
+  border-bottom: 1px solid #7bcfff6b;
+  background: linear-gradient(90deg,transparent,#071626d1 15% 85%,transparent);
+}
+#ui .cockpit[data-style='canopy'] .cockpit-read.right.rack::after {
+  height: .36em;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--stores) - 3px), var(--instrument-base) calc(100% / var(--stores) - 3px) calc(100% / var(--stores))),
+    linear-gradient(90deg, #ffd58b 0 var(--rounds), #b7def446 var(--rounds) 100%);
+}
+#ui .cockpit[data-style='canopy'].flight-contacts .cockpit-read.target { --instrument-amber: #ff9882; }
+body:has(.theatre.bars:not([hidden])) #ui .cockpit[data-style='canopy'] {
+  --bar: max(0px, (100vh - 100vw / 2.39) / 2);
+  --cockpit-top: calc(var(--bar) + 2vh);
+}
+body:has(.theatre.bars:not([hidden])) #ui .cockpit[data-style='canopy'] .cockpit-read { bottom: calc(var(--bar) + 1.2vh); }
+@media (max-width: 1160px) {
+  #ui .theatre-strip { width: max-content; max-width: 96vw; flex-wrap: wrap; justify-content: center; gap: 3px; }
+  #ui .theatre-strip .btn { padding: 6px 8px; }
+}
+#ui .flight-bar, #ui .hud.fighter-seat .hud-top { display: none; }
+#ui .hud.fighter-seat:not(.hidden) .flight-bar {
+  position: absolute; top: 1vh; left: 50%; transform: translateX(-50%);
+  display: flex; gap: .3em; white-space: nowrap; pointer-events: auto;
+  background: linear-gradient(90deg,transparent,#061325cf 20% 80%,transparent);
+}
+#ui .flight-bar .btn { padding: .4em .84em; font-size: 1em; border: 0; border-bottom: 1px solid #6eabb961; }
+#ui .flight-bar [aria-pressed=true] { border-color: #5cf4d7; color: #84ffdc; }
+#ui .hud.fighter-seat .radio-caption:not([hidden]) {
+  bottom: auto; top: 15.2vh; left: 50%; max-width: min(65vw,40em);
+  background: linear-gradient(110deg,#031120e6,#071327a8); font-size: clamp(13px,1.04cqw,20px);
+  border: 0; border-left: 2px solid var(--radio-ink); padding: .45em .9em;
+}
+@media (max-height: 550px), (max-width: 640px) {
+  #ui .flight-bar .btn { padding: 4px; font-size: 10px; }
+  #ui .hud.fighter-seat .radio-caption:not([hidden]) { top: 19vh; }
 }

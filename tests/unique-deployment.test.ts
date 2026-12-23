@@ -6,7 +6,7 @@ import { BattleSimulation, SIM_DT } from '@/simulation/battle';
 import { resolveQuickBattle } from '@/simulation/quickBattle';
 import { RemoteBattle } from '@/simulation/remoteBattle';
 import type { ToWorker } from '@/simulation/simWorkerCore';
-import { isUniqueHull, uniqueBattleConfig, uniqueDeployments } from '@/simulation/uniqueHulls';
+import { isUniqueHull } from '@/simulation/uniqueHulls';
 import { isShipAllowedInRules } from '@/timelines/lore';
 import { getPreset } from '@/timelines/presets';
 
@@ -22,7 +22,6 @@ describe('Named hull deployment across the battle', () => {
       hull: capital.hull, barriers: capital.barriers, hardpoints: capital.hardpoints, pointValue: capital.pointValue });
     const config = encounter(), fleet = config.fleets[1];
     fleet.ships.push({ classId: 'harbinger', count: 1 }, { classId: 'reaper_capital', count: 5 });
-    expect(uniqueBattleConfig(config)).toBe(config);
     const sim = new BattleSimulation(config);
     expect(sim.ships.filter(s => s.classId === 'reaper_capital')).toHaveLength(5);
     expect(sim.ships.filter(s => s.classId === 'harbinger')).toHaveLength(1);
@@ -36,31 +35,47 @@ describe('Named hull deployment across the battle', () => {
       { classId: 'sovereign', count: 1 }];
     config.fleets = [
       { ...sovereign, id: 'reserve', arrivalTime: 0.25, ships: [...sovereign.ships, { classId: 'reaper_capital', count: 3 }] },
-      project, sovereign, { ...project, id: 'other-side', side: 'B' },
+      project, sovereign, { ...project, id: 'other-side', side: 'B', ships: [{ classId: 'cerberus_klendagon', count: 55 }] },
       { ...sovereign, id: 'late', arrivalTime: 0.5 },
     ];
     const original = structuredClone(config);
     const sim = new BattleSimulation(config);
-    expect(sim.config.fleets.map(f => f.id)).toEqual(['reserve', project.id, sovereign.id]);
-    expect(sim.ships.map(s => s.name)).toEqual(['Project Klendagon', 'Sovereign']);
+    expect(sim.config.fleets).toHaveLength(5);
+    expect(sim.ships).toHaveLength(118);
+    expect(sim.ships[0].name).toBe('Renamed');
+    expect(sim.ships.filter(s => s.classId === 'sovereign').map(s => s.name)).toContain('Sovereign · 08');
     const sent: ToWorker[] = [];
     const remote = new RemoteBattle(config, message => sent.push(message), SIM_DT);
     expect(sent).toEqual([{ type: 'start', config: sim.config }]);
     expect(remote.ships.map(s => s.name)).toEqual(sim.ships.map(s => s.name));
     for (let i = 0; i < 20; ++i) sim.step();
-    expect(sim.ships).toHaveLength(5);
+    expect(sim.ships).toHaveLength(137);
+    expect(new Set(sim.ships.map(s => s.id)).size).toBe(137);
+    expect(new Set(sim.ships.map(s => s.name)).size).toBe(137);
+    expect(sim.ships.filter(s => s.classId === 'sovereign')).toHaveLength(24);
     expect(sim.ships.filter(s => s.classId === 'reaper_capital')).toHaveLength(3);
-    expect(resolveQuickBattle(config).shipsAnalysed).toBe(5);
+    expect(resolveQuickBattle(config).shipsAnalysed).toBe(137);
     expect(config).toEqual(original);
     expect(() => resolveQuickBattle({ ...config, rules: getPreset('strict_lore') })).toThrow(/Project Klendagon/);
   });
 
-  it('honours the first scheduled arrival when only reinforcements request an identity', () => {
-    const [project] = encounter().fleets;
-    const reserve = [12, 8, 8].map((arrivalTime, i) => ({ ...project, id: 'wave-' + i, arrivalTime }));
-    expect(uniqueDeployments(reserve)).toEqual([reserve[1]]);
-    const ordinary = [{ ...project, ships: [{ classId: 'cerberus_cruiser', count: 8 }] }];
-    expect(uniqueDeployments(ordinary)).toBe(ordinary);
+  it('numbers simultaneous and delayed reserves by deployment, regardless of roster order', () => {
+    const config = encounter();
+    const [project, enemy] = config.fleets;
+    const reserve = [0.75, 0.25, 0.25].map((arrivalTime, i) => ({ ...project, id: 'wave-' + i, arrivalTime }));
+    config.fleets = [...reserve, enemy, { ...project, ships: [{ classId: 'cerberus_cruiser', count: 8 }] }];
+    const sim = new BattleSimulation(config);
+    for (let i = 0; i < 20; ++i) sim.step();
+    expect(sim.ships.filter(s => s.classId === 'cerberus_klendagon').map(s => [s.fleetId, s.name])).toEqual([
+      ['wave-1', 'Project Klendagon'], ['wave-2', 'Project Klendagon · 02'], ['wave-0', 'Project Klendagon · 03'],
+    ]);
+  });
+
+  it.each([Infinity, NaN, -1, 1.5])('rejects a corrupt saved group count of %s before deployment', count => {
+    const config = encounter();
+    config.fleets[0].ships[0].count = count;
+    expect(() => new BattleSimulation(config)).toThrow(/Invalid ship count/);
+    expect(() => resolveQuickBattle(config)).toThrow(/Invalid ship count/);
   });
 
   it('keeps the prototype charge cycle and single-target impact independent of AU refits', () => {

@@ -50,7 +50,7 @@ describe('Every Earth Answers', () => {
   });
 
   it.each([['vanguard', 1], ['armada', 4], ['galaxy', 14]] as const)(
-    '%s scales each wave, keeps flagships unique and strengthens only the Reapers in Last Stand', (size, factor) => {
+    '%s scales each wave including its flagships and strengthens only the Reapers in Last Stand', (size, factor) => {
       const standard = operationFleets(size);
       const lastStand = operationFleets(size, true);
       standard.forEach((fleet, i) => {
@@ -65,11 +65,11 @@ describe('Every Earth Answers', () => {
         const { fleets } = launch({ operation_size: size, operation_threat: hard ? 'last_stand' : 'standard' });
         expect(fleets.map(f => f.ships)).toEqual(preview.map(f => f.ships));
         const groups = fleets.flatMap(f => f.ships);
-        for (const id of unique) expect(groups.filter(g => g.classId === id).map(g => g.count)).toEqual([1]);
+        for (const id of unique) expect(groups.filter(g => g.classId === id).map(g => g.count)).toEqual([factor]);
         const base = operationFleets('vanguard', hard);
         fleets.forEach((f, i) => {
           expect(f.ships).toEqual(base[i].ships.map(({ classId, count }) => ({
-            classId, count: unique.includes(classId) ? 1 : count * factor,
+            classId, count: count * factor,
           })));
         });
       }

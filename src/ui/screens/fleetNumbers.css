@@ -1,0 +1,174 @@
+.fleet-numbers {
+  --unit-color: var(--cyan);
+  container: numbers / inline-size;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.red .fleet-numbers { --unit-color: #ff9c91; }
+.fleet-numbers .number-tools {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 8px;
+}
+.number-resize, .number-filter {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) repeat(3,auto);
+  gap: 5px;
+  align-items: stretch;
+}
+.number-filter { grid-template-columns: minmax(0,1fr) auto auto; }
+.number-resize label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font: 500 clamp(12px,4cqw,17px)/1 var(--head);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--unit-color);
+}
+.screen .number-tools :is(input,select,.btn) {
+  border-radius: 3px;
+  font-size: clamp(12px,3.65cqw,17px);
+  min-width: 0;
+  min-height: clamp(30px,8.8cqw,42px);
+  padding: .28em .56em;
+}
+.screen .number-tools input {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: #050f1c;
+  color: var(--text);
+}
+.screen .number-tools [data-size-target] {
+  color: var(--unit-color);
+  font: 600 clamp(13px,4cqw,19px)/1 var(--mono);
+  text-align: right;
+  padding-inline: .35em;
+}
+.number-tools .btn:is([aria-pressed=true],[data-size-apply]) {
+  border-color: color-mix(in srgb,var(--unit-color) 65%,transparent);
+  color: var(--unit-color);
+  background: color-mix(in srgb,var(--unit-color) 10%,transparent);
+}
+.number-notice:empty, .fleet-numbers [hidden] { display: none; }
+.number-notice { color: #ffd399; }
+.number-empty { color: var(--text-dim); }
+.fleet-numbers ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.fleet-numbers li {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  column-gap: .48em;
+  align-items: center;
+  padding: .45em 0;
+  border-block-start: 1px solid var(--line);
+}
+.fleet-numbers .in-fleet {
+  background: linear-gradient(90deg,transparent 8%,color-mix(in srgb,var(--unit-color) 6%, transparent));
+}
+.number-id {
+  display: flex;
+  align-items: center;
+  gap: .52em;
+  overflow-wrap: anywhere;
+  font: 500 clamp(13px,4cqw,19px)/1.12 var(--sans);
+}
+.number-id strong { font-weight: 500; }
+.number-id small {
+  display: block;
+  margin-block-start: 3px;
+  font-size: .77em;
+  color: var(--text-dim);
+}
+.number-id .unique-note { color: #ffd399; }
+.number-id .hull-portrait {
+  width: clamp(43px,16cqw,110px);
+  flex: none;
+}
+.number-step {
+  display: grid;
+  grid-template-columns: 2.1em 4.5em 2.1em;
+  min-height: 2.36em;
+  font-size: clamp(13px,3.92cqw,21px);
+}
+.number-step button {
+  font: 500 1.24em/1 var(--mono);
+  border: 1px solid var(--line);
+  background: #112235;
+  padding: 0;
+  color: var(--unit-color);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.number-step button:first-child { border-radius: 4px 0 0 4px; }
+.number-step button:last-child { border-radius: 0 4px 4px 0; }
+.number-step button:disabled { color: var(--text-dim); opacity: .5; cursor: default; }
+.number-step button:hover:enabled { background: #274562; color: white; }
+.screen .number-step input[data-count] {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  font-size: inherit;
+  text-align: center;
+  border-radius: 0;
+  color: var(--text-dim);
+  appearance: textfield;
+}
+.screen .number-step input::-webkit-inner-spin-button,
+.screen .number-step input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.screen .in-fleet .number-step input[data-count] { color: var(--unit-color); font-weight: 600; }
+.fleet-numbers :is(input,select,button):focus-visible {
+  outline: 2px solid var(--unit-color);
+  outline-offset: 1px;
+  z-index: 1;
+}
+@container numbers (max-width: 288px) {
+  .number-id .hull-portrait { display: none; }
+}
+@container numbers (max-width: 315px) {
+  .screen .number-tools :is(input,select,.btn) { padding-inline: .35em; }
+}
+@container numbers (max-width: 248px) {
+  .number-resize { grid-template-columns: 1fr 1fr; }
+  .number-filter { grid-template-columns: 1fr auto; }
+  .number-filter input { grid-column: 1/-1; }
+  .fleet-numbers li { grid-template-columns: minmax(0,1fr); row-gap: .44em; }
+  .number-step { grid-template-columns: 3em 1fr 3em; }
+}
+@container (max-width: 540px) {
+  .screen .fleet-scale .deployment-buttons small { display: none; }
+  .screen .fleet-scale .deployment-buttons .btn { padding-block: .3em; }
+}
+
+.screen .number-tools [data-size-target].pending {
+  color: #ffd399;
+  border-color: #cc935b;
+}
+@media (min-height: 680px) {
+  /* Keep the selected increment and total in reach on long class lists. */
+  .number-tools {
+    position: sticky;
+    /* The scrollport is the padded .screen-body on small layouts. */
+    top: clamp(-36px,-2.25cqh,-12px);
+    z-index: 2;
+    background: #0a1727;
+    padding-top: 6px;
+  }
+  .number-step :is(button,input) { scroll-margin-top: 116px; }
+  @container (min-width: 1060px) and (min-height: 530px) {
+    /* Desktop columns scroll inside a padded fleet panel instead. */
+    [data-fleet-card] .number-tools { top: -14px; }
+    [data-numbers='reinforcements'] .number-tools { top: 0; }
+  }
+}
+@media (pointer: coarse) {
+  .number-step {
+    grid-template-columns: 36px 4.4em 36px;
+    min-height: 40px;
+  }
+  .screen .number-tools :is(input,select,.btn) { min-height: 36px; }
+}

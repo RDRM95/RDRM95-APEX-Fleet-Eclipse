@@ -1,4 +1,4 @@
-import { add, cross, lengthSq, normalize, scale, sub, v3, type Vec3 } from '@/core/vec3';
+import { v3, type Vec3 } from '@/core/vec3';
 import type { ShipRole } from '@/data/types';
 
 /**
@@ -56,7 +56,8 @@ export function assignAttackBearings(role: ShipRole, members: readonly BearingMe
   const out = new Map<string, AttackBearing>();
   const limits = ATTACK_SWING[role];
   if (!limits || !members.length) return out;
-  const halfWidth = Math.max(1e-6, ...members.map(m => Math.abs(m.lateral)));
+  let halfWidth = 1e-6;
+  for (const member of members) halfWidth = Math.max(halfWidth, Math.abs(member.lateral));
   const ordered = [...members].sort((a, b) => Math.abs(a.lateral) - Math.abs(b.lateral) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const rank = { left: 0, right: 0 };
   for (const [index, member] of ordered.entries()) {
@@ -88,17 +89,31 @@ export function swingAmount(distanceToTarget: number, range: number): number {
  * distance from the target, so range bands and leashes computed before the swing still hold.
  */
 export function swingStation(station: Vec3, target: Vec3, bearing: AttackBearing, amount: number): Vec3 {
-  const fromTarget = sub(station, target);
-  const radiusSq = lengthSq(fromTarget);
   const angle = bearing.swing * amount;
-  if (radiusSq < 1e-12 || angle <= 0) return station;
-  const radius = Math.sqrt(radiusSq);
-  const out = scale(fromTarget, 1 / radius);
-  // The attacker's own right and up, looking at the target.
-  const forward = scale(out, -1);
-  let right = cross(v3(0, 1, 0), forward);
-  right = lengthSq(right) > 1e-8 ? normalize(right) : v3(1, 0, 0);
-  const up = cross(forward, right);
-  const direction = add(scale(right, bearing.right), scale(up, bearing.up));
-  return add(target, add(scale(out, radius * Math.cos(angle)), scale(direction, radius * Math.sin(angle))));
+  if (angle <= 0) return station;
+  const dx = station.x - target.x, dy = station.y - target.y, dz = station.z - target.z;
+  const radiusSq = dx * dx + dy * dy + dz * dz;
+  if (radiusSq < 1e-12) return station;
+  const radius = Math.sqrt(radiusSq), radialScale = 1 / radius;
+  const x = dx * radialScale, y = dy * radialScale, z = dz * radialScale;
+
+  // Build the local frame in registers. Keep both cross products in order,
+  // including zero terms, so the vertical fallback and signed zeros agree.
+  const fx = -x, fy = -y, fz = -z;
+  let rx = fz - 0 * fy, ry = 0 * fx - 0 * fz, rz = 0 * fy - fx;
+  const lateralSq = rx * rx + ry * ry + rz * rz;
+  if (lateralSq > 1e-8) {
+    const inverse = 1 / Math.sqrt(lateralSq);
+    rx *= inverse; ry *= inverse; rz *= inverse;
+  } else {
+    rx = 1; ry = 0; rz = 0;
+  }
+  const ux = fy * rz - fz * ry, uy = fz * rx - fx * rz, uz = fx * ry - fy * rx;
+
+  const radial = radius * Math.cos(angle), lateral = radius * Math.sin(angle);
+  return v3(
+    target.x + (x * radial + (rx * bearing.right + ux * bearing.up) * lateral),
+    target.y + (y * radial + (ry * bearing.right + uy * bearing.up) * lateral),
+    target.z + (z * radial + (rz * bearing.right + uz * bearing.up) * lateral),
+  );
 }

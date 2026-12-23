@@ -104,7 +104,7 @@ export function attitudeOffset(ship: Pick<ShipState, 'id' | 'role' | 'faction'>,
   return OFFSET.setFromEuler(EULER.set(trim.pitch, trim.yaw, roll, 'YXZ'));
 }
 
-type Flight = Pick<ShipState, 'role' | 'prevHeading' | 'heading' | 'vel'> & Partial<Pick<ShipState, 'maxSpeed' | 'turnRate'>>;
+type Flight = Pick<ShipState, 'role' | 'prevHeading' | 'heading' | 'vel'> & Partial<Pick<ShipState, 'maxSpeed' | 'turnRate' | 'isNormandy'>>;
 
 // Maximum lean about the hull axis and response rate (rad, 1/s). These are
 // animating the model only. A frigate can heel into a turn, while the same
@@ -157,6 +157,9 @@ function bankDemand(s: Flight, hx: number, hz: number): number {
   const authority = Math.max(1e-5, (s.turnRate ?? 1) * SIM_DT);
   const yaw = THREE.MathUtils.clamp(turn / authority, -1, 1);
   const slip = (vx * hz - vz * hx) / top;
+  // Only Joker leans the frigate deep into a slip. The rate filter
+  // below still drives every camera and detail level from one angle.
+  if (s.isNormandy) return .62 * underway * THREE.MathUtils.clamp(yaw + slip * .85, -1, 1);
   return RESPONSE[s.role].limit * underway * THREE.MathUtils.clamp(yaw * 1.08 + slip * .48, -1, 1);
 }
 

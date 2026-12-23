@@ -120,6 +120,20 @@ export interface Orbit {
   radius: number
   position: T.Vector3
   moon?: boolean
+  satellite?: { position: T.Vector3; radius: number }
+}
+
+/**
+ * Attenuate the solar glare when the source is behind a body. The radius
+ * uniform is the sine of the angular radius. A small residual glow remains
+ * until the source is clear of the limb on the far side. This is a camera
+ * effect only and does not dim ships in other parts of the battle.
+ */
+function sunGlare(sun: T.Vector3, centre: T.Vector3, radius: number) {
+  if (radius <= 0) return 1
+  const separation = Math.acos(T.MathUtils.clamp(sun.dot(centre), -1, 1))
+  const angle = Math.asin(radius)
+  return T.MathUtils.smoothstep(separation - angle, -Math.min(.052, angle), .001)
 }
 
 /**
@@ -135,11 +149,12 @@ export function orbitalVista(profile: Orbit, hdr: boolean, quality: OrbitQuality
   if (lite) defines.ORBIT_LITE = ''
   const eclipse = quality === 'ultra' && eclipseEnabled()
   if (eclipse) defines.ECLIPSE_ORBIT = ''
+  if (region >= 16) defines.SOL_SYSTEM = ''
 
   const toWorld = new T.Quaternion()
   const centre = profile.position.clone()
-  const sun = unit(.55, .35, -.75)
-  const moonCentre = moonPosition(region)
+  const sun = region === 18 || region === 19 ? unit(-.87,.42,.34) : unit(.55, .35, -.75)
+  const moonCentre = profile.satellite?.position ?? moonPosition(region)
   const moon = moonCentre.clone().normalize()
   const companionCentre = secondaryMoonPosition()
   let globeRadius = profile.radius
@@ -170,12 +185,12 @@ export function orbitalVista(profile: Orbit, hdr: boolean, quality: OrbitQuality
     : region === 2 ? new T.Vector3(.102,.557,.713)
     : new T.Vector3(air.r, air.g, air.b).multiplyScalar(.72)
   const uniforms = {
-    ...chartUniforms(region === 0),
+    ...chartUniforms(region === 0 || region === 16),
     cityMap: { value: eclipse && region === 0 ? cityLights() : null },
     terrestrial: { value: earthFrame(!!portrait) },
-    lunar: { value: lunarFrame(centre,moonCentre) },
+    lunar: { value: region === 16 ? lunarFrame(moonCentre,centre) : lunarFrame(centre,moonCentre) },
     noiseMap: { value: makeField() }, screen: { value: 1 }, spin: { value: 0 },
-    sun: { value: sun }, planet: { value: planetDirection }, radius: { value: 0 },
+    sun: { value: sun }, sunVisibility: { value: 1 }, planet: { value: planetDirection }, radius: { value: 0 },
     moon: { value: moonDirection }, companion: { value: companionCentre.clone().normalize() }, companionRadius: { value: .033 },
     moonRadius: { value: drawMoon ? .062 : 0 }, region: { value: region }, toSky: { value: toSky },
     axisOfGlobe: { value: new T.Vector3() }, air: { value: tint },
@@ -196,7 +211,7 @@ export function orbitalVista(profile: Orbit, hdr: boolean, quality: OrbitQuality
     }
     if (drawMoon && !portrait) {
       moonDirection.copy(moonCentre).sub(eye)
-      uniforms.moonRadius.value = Math.min(.99, moonRadius / Math.max(1, moonDirection.length()))
+      uniforms.moonRadius.value = Math.min(.99, (profile.satellite?.radius ?? moonRadius) / Math.max(1, moonDirection.length()))
       moonDirection.normalize()
       if (region === 1) {
         const other = uniforms.companion.value.copy(companionCentre).sub(eye)
@@ -204,6 +219,12 @@ export function orbitalVista(profile: Orbit, hdr: boolean, quality: OrbitQuality
         other.normalize()
       }
     }
+    // One visibility for both the finite globe and the infinite backdrop.
+    uniforms.sunVisibility.value = Math.min(
+      sunGlare(sun,planetDirection,uniforms.radius.value),
+      sunGlare(sun,moonDirection,uniforms.moonRadius.value),
+      region === 1 ? sunGlare(sun,uniforms.companion.value,uniforms.companionRadius.value) : 1,
+    )
   }
   if (portrait) portrait.getWorldPosition(eye)
   uniforms.axisOfGlobe.value.copy(centre).sub(eye).applyMatrix3(toSky).normalize()

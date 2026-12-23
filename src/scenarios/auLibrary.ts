@@ -464,6 +464,29 @@ export const AU_CHAPTERS:readonly AUChapter[]=[
     b:f('covenant','Covenant assault group','strike_wedge','covenant_cas=1,covenant_ccs=2')
   },
   {
+    id:'halo_fleet_action',
+    name:'HALO — Fleet Action',
+    subtitle:'A Covenant fleet with its supercarrier against the UNSC and a line of orbital guns',
+    era:'Crossover sandbox',category:'crossover',rules:'multiverse_crossover',
+    environment:'deep_space',distance:150,maxDuration:1100,mathRecommended:true,
+    description:'Three Infinity-class supercarriers arrive in support of six Moncton platforms. A CSO leads the opposing fleet with battlecruisers, corvettes and two carrier groups. Their Seraphs launch from bays on the Ruma and CSO.',
+    objective:'Bring the Covenant fleet to the platforms\' guns and break it there.',
+    a:f('unsc','Orbital platforms','line_abreast','unsc_moncton=6'),
+    extraA:[f('unsc','Home Fleet','line_abreast','unsc_infinity=3,unsc_vindication=4,unsc_autumn=6,unsc_epoch=2,unsc_orion=2,unsc_halcyon=4,unsc_halberd=8,unsc_paris=8,unsc_charon=6,unsc_stalwart=4,unsc_sahara=2')],
+    b:f('covenant','Fleet of Particular Justice','strike_wedge','covenant_cso=1,covenant_cas=1,covenant_ors=2,covenant_rcs=2,covenant_ccs=4,covenant_ruma=1,covenant_cpv=4,covenant_sdv=6,covenant_crs=6')
+  },
+  {
+    id:'halo_covenant_reapers',
+    name:'CROSSOVER — The Covenant Meets the Reapers',
+    subtitle:'Energy shields and plasma against Harbinger\'s wing',
+    era:'Crossover sandbox',category:'crossover',rules:'multiverse_crossover',
+    environment:'deep_space',distance:120,maxDuration:700,
+    description:'A Covenant carrier group encounters Harbinger, nine other capital Reapers, twenty-four destroyers and two Collector cruisers. The fleets share the same simulated battlespace and damage model.',
+    objective:'Break the Reaper wing before its capital ships close.',
+    a:f('covenant','Covenant battle fleet','strike_wedge','covenant_cas=1,covenant_ors=2,covenant_rcs=2,covenant_ccs=3,covenant_ruma=1,covenant_cpv=3,covenant_sdv=4,covenant_crs=4'),
+    b:{...f('reaper','Harbinger\'s wing','strike_wedge','harbinger=1,reaper_capital=9,reaper_destroyer=24,collector_cruiser=2'),oculus:8}
+  },
+  {
     id:'reaper_harvest_convoy',
     name:'REAPERS — The Harvest Convoy',
     subtitle:'Raiders against the ships a harvest is for',

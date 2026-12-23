@@ -3,12 +3,15 @@ import { isFixedDefence } from '@/simulation/defence';
 import type { BattleEvent, ShipState } from '@/simulation/types';
 import { cinematicWing } from './director';
 import { KM } from './geometry';
+import { departureTrails } from './systemDeparture';
 import { SCENE_COLOUR_GLSL, sceneDefines } from './sceneColour';
 
 export const ARRIVAL_SECONDS = 3.8;
+/** A local drive leaves a short streak. Only the Convergence rift stays open. */
+export const DRIVE_WAKE_SECONDS = .86;
 const MAX_WAVES = 12;
 const CAPACITY = { low: 40, medium: 84, high: 168, ultra: 256 };
-type Arrival = Extract<BattleEvent, { type: 'reinforcement_arrival' | 'ftl_arrival' }>;
+type Arrival = Extract<BattleEvent, { type: 'reinforcement_arrival' | 'ftl_arrival' | 'normandy_jump' | 'ftl_leave' }>;
 
 // Display-referred ice and diffraction colours. The Mass Effect coalition shares the blue transit signature.
 const COLOURS: Record<string, [number, number]> = {
@@ -31,6 +34,7 @@ interface Mark {
 }
 interface Wave {
   id: string;
+  drive: boolean;
   front: Mark;
   trails: Mark[];
   colours: [number, number];
@@ -56,7 +60,8 @@ export function coalitionWing(ships: readonly ShipState[]) {
 
 /** Snapshot the wake, not a reference to the ship. A ship turning after emergence leaves the wake behind. */
 function mark(ship: ShipState, t: number, phase: number, travel?: THREE.Vector3): Mark {
-  const origin = new THREE.Vector3().copy(ship.prevPos).multiplyScalar(KM);
+  // The penultimate transit tick can be several ship lengths behind the exit.
+  const origin = new THREE.Vector3().copy(travel ? ship.pos : ship.prevPos).multiplyScalar(KM);
   const axis = travel ?? new THREE.Vector3().copy(ship.prevHeading).normalize();
   if (!axis.lengthSq()) axis.z = 1;
   const size = Math.max(0.6, ship.lengthKm * KM);
@@ -94,14 +99,17 @@ const VERTEX = /* glsl */ `
   uniform float uClock;
   attribute vec4 aOrigin, aAxis, aCore, aEdge;
   varying vec3 vCore, vEdge, vShape;
-  varying float vAge, vSeed;
+  varying float vAge, vSeed, vDrive;
   void main() {
     vCore = aCore.rgb; vEdge = aEdge.rgb;
     vAge = uClock - aOrigin.w; vSeed = aCore.w;
     vShape = position;
+    // Sign selects a local drive while keeping the same two GPU buffers.
+    vDrive = aAxis.w < 0. ? 1. : 0.;
+    vAge *= mix(1., 3.8, vDrive);
     float age = max(0., vAge);
     vec3 axis = aAxis.xyz;
-    float size = aAxis.w;
+    float size = abs(aAxis.w);
     float t = position.x;
     vec4 eye = modelViewMatrix * vec4(aOrigin.xyz, 1.);
     // A faint, narrow line must survive at map zoom. Cap the projected width near the camera.
@@ -112,12 +120,28 @@ const VERTEX = /* glsl */ `
       across = dot(across,across) > 1.e-8 ? normalize(across) : vec3(1.,0.,0.);
       float retreat = smoothstep(.35, 2.9, age);
       float along = mix(.16 * retreat, 1., t);
+      // At the end of a local jump the distant end collapses inwards.
+      if (vDrive > .5 && aEdge.w > 0.) along = t * (1. - .82*smoothstep(.04,2.82,age));
       float width = clamp(size*.44, scale*.021, scale*.11);
+      // A negative reach is an outgoing wake. Grow it along the bow
+      // while the luminous knot runs from the ship to infinity.
+      if (aEdge.w < 0.) along *= smoothstep(-.03, .38, age);
       eye.xyz -= direction * (aEdge.w * along);
       eye.xyz += across * position.y * width * (1. - .80*t);
     } else if (position.z < 1.5) {
       float spread = (.72 + .42 * smoothstep(.0, .45, age)) * clamp(size*.94, scale*.037, scale*.125);
       eye.xy += vec2((t*2.-1.) * 1.8, position.y * .67) * spread;
+    } else if (vDrive > .5) {
+      // The leader sheds one curling filament along its actual course.
+      // No fleet-sized aperture or circular gate on a shipboard drive.
+      vec3 right = normalize(cross(abs(axis.y)<.95 ? vec3(0,1,0) : vec3(1,0,0), axis));
+      vec3 up = cross(axis, right);
+      float a = 5.7*t - 2.1*age;
+      vec3 radial = right*cos(a) + up*sin(a);
+      float extent = min(abs(aEdge.w), size * 4.5);
+      float radius = size * (.13 + .11*t + .032*age + .07*position.y);
+      vec3 offset = radial*radius - axis*extent*t*sign(aEdge.w);
+      eye.xyz += mat3(modelViewMatrix) * offset;
     } else {
       // A corrugated, freely oriented sheet in world space, expanding and receding along the jump axis.
       vec3 up = abs(axis.y) < .95 ? vec3(0.,1.,0.) : vec3(1.,0.,0.);
@@ -140,7 +164,7 @@ const FRAGMENT = /* glsl */ `
   #include <logdepthbuf_pars_fragment>
   uniform float uFlash;
   varying vec3 vCore, vEdge, vShape;
-  varying float vAge, vSeed;
+  varying float vAge, vSeed, vDrive;
   float gauss(float d, float k) { return exp(-k*d*d); }
   void main() {
     #include <logdepthbuf_fragment>
@@ -151,7 +175,7 @@ const FRAGMENT = /* glsl */ `
     if (vShape.z < .5) {
       // A luminous core outruns a pair of chromatic caustics, leaving a long contracting afterimage.
       float d = y + .033*sin(17.*x + vSeed - 3.*age);
-      float crest = gauss(x + age*1.4 - 1.06, 52.);
+      float crest = gauss(vSeed < 0. ? x - age*2.1 : x + age*1.4 - 1.06, 52.);
       float filament = gauss(d, 125.);
       float side = gauss(abs(d) - .25 - .10*x, 210.);
       vec3 edge = mix(vEdge, vCore, smoothstep(-.23, .23, d));
@@ -163,9 +187,15 @@ const FRAGMENT = /* glsl */ `
       float radius = length(uv);
       float pin = exp(-radius * 10.);
       float burst = gauss(y, 380.) * exp(-abs(uv.x)*1.25);
-      float corona = gauss(radius - .13 - .47*age, 170.);
+      float corona = gauss(radius - .13 - .47*age, 170.) * (1.-vDrive);
       rgb = (mix(vCore, vec3(1.), .74)*pin*2. + vCore*(.39*gauss(radius, 5.) + burst)
              + vEdge * .24*corona) * (1.-smoothstep(.14, 1.72, age));
+      rgb += vDrive * vec3(.48,.73,1.) * (gauss(radius,14.) + .32*burst) * exp(-age*3.);
+    } else if (vDrive > .5) {
+      float ribbon = gauss(y, 9.) + .34*gauss(y, 1.6);
+      float crest = gauss(x - .95 + age*.77, 27.);
+      rgb = mix(vEdge, vec3(.65,.85,1.), .25+.5*crest) * ribbon *
+            (.39+.35*crest) * (1.-x) * (1.-smoothstep(.38,2.35,age));
     } else {
       float a = x * 6.2831853;
       float drift = 3.*a + age*1.6;
@@ -191,6 +221,7 @@ export class ConvergenceArrival {
   private readonly material: THREE.ShaderMaterial;
   private readonly capacity: number;
   private dirty = false;
+  private afterBattle = 0;
 
   constructor(quality: keyof typeof CAPACITY, hdr: boolean) {
     this.capacity = CAPACITY[quality];
@@ -211,14 +242,43 @@ export class ConvergenceArrival {
     }
   }
 
-  arrive(event: Arrival, ships: readonly ShipState[], now: number, direct = true) {
+  arrive(event: Arrival, ships: readonly ShipState[], now: number, direct = true, convergence = false) {
+    if (event.type === 'ftl_leave') {
+      const id = 'departure:' + event.fleetId;
+      if (now - event.t >= DRIVE_WAKE_SECONDS || this.waves.some(w => w.id === id)) return;
+      const trails = departureTrails(event, this.capacity);
+      if (!trails.length) return;
+      const front = trails.reduce((a, b) => b.size > a.size ? b : a);
+      if (this.waves.length >= MAX_WAVES) this.waves.shift();
+      this.waves.push({ id, drive: true, front, trails, colours: COLOURS[event.faction] ?? COLOURS.alliance });
+      this.dirty = true;
+      return;
+    }
+    if (event.type === 'normandy_jump') {
+      const id = 'departure:' + event.shipId;
+      if (now - event.t >= DRIVE_WAKE_SECONDS || this.waves.some(w => w.id === id)) return;
+      const axis = new THREE.Vector3().copy(event.direction).normalize();
+      if (!axis.lengthSq()) return;
+      const size = Math.max(.6, event.lengthKm * KM);
+      const front: Mark = {
+        axis, origin: new THREE.Vector3().copy(event.origin).multiplyScalar(KM),
+        size, start: event.t, phase: -1, reach: -size * 32,
+      };
+      if (this.waves.length >= MAX_WAVES) this.waves.shift();
+      this.waves.push({ id, drive: true, front, trails: [front], colours: COLOURS.alliance });
+      this.dirty = true;
+      return;
+    }
     const jump = event.type === 'ftl_arrival' ? event : undefined;
     const id = jump ? `transit:${jump.t}:${jump.fleetId}` : `reserve:${event.fleetId}`;
-    if (now - event.t >= ARRIVAL_SECONDS || this.waves.some(w => w.id === id)) return;
+    const drive = !!jump || !convergence;
+    if (now - event.t >= (drive ? DRIVE_WAKE_SECONDS : ARRIVAL_SECONDS) || this.waves.some(w => w.id === id)) return;
     // A reserve is a new fleet. A tactical jump can leave ships behind, carry a launched wing
     // and exit in a different direction from the hulls' current facing.
     const roster = jump && new Set(jump.shipIds);
-    const travel = jump && new THREE.Vector3().copy(jump.delta).normalize();
+    const travel = jump && new THREE.Vector3().copy(jump.delta);
+    const crossing = travel ? travel.length() * KM : Infinity;
+    travel?.normalize();
     if (travel && !travel.lengthSq()) return;
     const arrivals = ships.filter(s => s.fleetId === event.fleetId && s.side === event.side &&
       s.alive && !s.escaped && !isFixedDefence(s.classId) && (roster ? roster.has(s.id) : !s.carrierId));
@@ -226,18 +286,23 @@ export class ConvergenceArrival {
     const leader = arrivals.reduce((a, b) => b.pointValue > a.pointValue ||
       (b.pointValue === a.pointValue && b.lengthKm > a.lengthKm) ? b : a);
     const front = mark(leader, event.t, 0, travel);
-    const centre = new THREE.Vector3();
-    for (const s of arrivals) centre.add(s.prevPos);
-    centre.multiplyScalar(KM / arrivals.length);
-    let radius = front.size * 1.2;
-    const offset = new THREE.Vector3();
-    for (const s of arrivals) {
-      offset.copy(s.prevPos).multiplyScalar(KM).sub(centre);
-      offset.addScaledVector(front.axis, -offset.dot(front.axis));
-      radius = Math.max(radius, offset.length() + s.lengthKm * KM * .6);
+    if (drive) {
+      front.reach = Math.min(front.size * 4.5, crossing);
+    } else {
+      // A shared front belongs to the scripted multiverse arrival only.
+      const centre = new THREE.Vector3();
+      for (const s of arrivals) centre.add(s.prevPos);
+      centre.multiplyScalar(KM / arrivals.length);
+      let radius = front.size * 1.2;
+      const offset = new THREE.Vector3();
+      for (const s of arrivals) {
+        offset.copy(s.prevPos).multiplyScalar(KM).sub(centre);
+        offset.addScaledVector(front.axis, -offset.dot(front.axis));
+        radius = Math.max(radius, offset.length() + s.lengthKm * KM * .6);
+      }
+      front.origin.copy(centre).addScaledVector(front.axis, -front.size*.7);
+      front.size = radius;
     }
-    front.origin.copy(centre).addScaledVector(front.axis, -front.size*.7);
-    front.size = radius;
     const count = Math.min(this.capacity, arrivals.length);
     const trails: Mark[] = [];
     for (let i = 0; i < count; i++) {
@@ -245,12 +310,13 @@ export class ConvergenceArrival {
       const ship = i === 0 ? leader : arrivals[Math.floor((i-1) * (arrivals.length-1) / (count-1))];
       const chosen = i && ship === leader ? arrivals[arrivals.length - 1] : ship;
       const phase = (i * .61803398875) % 1;
-      const lane = mark(chosen, event.t + phase*.58, phase * Math.PI * 2, travel);
-      lane.reach = Math.max(lane.size * 4, Math.min(radius * 1.6, lane.size * 15)) * (.84 + phase*.36);
+      const lane = mark(chosen, event.t + phase * (drive ? .045 : .58), phase * Math.PI * 2, travel);
+      lane.reach = drive ? Math.min(crossing, lane.size * (10 + 6 * phase)) :
+        Math.max(lane.size * 4, Math.min(front.size * 1.6, lane.size * 15)) * (.84 + phase*.36);
       trails.push(lane);
     }
     if (this.waves.length >= MAX_WAVES) this.waves.shift();
-    this.waves.push({ id, front, trails, colours: COLOURS[leader.faction] ?? COLOURS.alliance });
+    this.waves.push({ id, drive, front, trails, colours: jump ? COLOURS.alliance : COLOURS[leader.faction] ?? COLOURS.alliance });
     this.dirty = true;
     if (!direct) return;
     const wing = cinematicWing(arrivals, leader.id);
@@ -258,12 +324,17 @@ export class ConvergenceArrival {
     return { fromId: leader.id, members };
   }
 
-  update(clock: number, flashScale: number): void {
+  update(clock: number, flashScale: number, endFrameSeconds = 0): void {
     if (!this.waves.length) return;
+    // A last-ship jump ends the simulation on this tick. Let the wake
+    // disperse behind the debrief while the battle clock is stopped.
+    this.afterBattle += endFrameSeconds;
+    clock += this.afterBattle;
     this.material.uniforms.uClock.value = clock;
     this.material.uniforms.uFlash.value = flashScale;
     for (let i = this.waves.length - 1; i >= 0; i--) {
-      if (clock - this.waves[i].front.start >= ARRIVAL_SECONDS) {
+      const wave = this.waves[i];
+      if (clock - wave.front.start >= (wave.drive ? DRIVE_WAKE_SECONDS : ARRIVAL_SECONDS)) {
         this.waves.splice(i, 1);
         this.dirty = true;
       }
@@ -275,9 +346,9 @@ export class ConvergenceArrival {
     for (const wave of this.waves) {
       const core = new THREE.Color(wave.colours[0]).convertLinearToSRGB();
       const edge = new THREE.Color(wave.colours[1]).convertLinearToSRGB();
-      write(this.fronts, wave.front, core, edge);
+      write(this.fronts, wave.front, core, edge, wave.drive);
       for (let i = 0; i < Math.min(wave.trails.length, perWave); i++) {
-        write(this.trails, wave.trails[Math.floor(i * Math.max(1, wave.trails.length / perWave))], core, edge);
+        write(this.trails, wave.trails[Math.floor(i * Math.max(1, wave.trails.length / perWave))], core, edge, wave.drive);
       }
     }
     for (const g of [this.fronts, this.trails]) for (const key of ['aOrigin', 'aAxis', 'aCore', 'aEdge'])
@@ -294,11 +365,11 @@ export class ConvergenceArrival {
   }
 }
 
-function write(g: THREE.InstancedBufferGeometry, mark: Mark, core: THREE.Color, edge: THREE.Color): void {
+function write(g: THREE.InstancedBufferGeometry, mark: Mark, core: THREE.Color, edge: THREE.Color, drive: boolean): void {
   const i = g.instanceCount++;
   const p = mark.origin, d = mark.axis;
   g.getAttribute('aOrigin').setXYZW(i, p.x, p.y, p.z, mark.start);
-  g.getAttribute('aAxis').setXYZW(i, d.x, d.y, d.z, mark.size);
+  g.getAttribute('aAxis').setXYZW(i, d.x, d.y, d.z, drive ? -mark.size : mark.size);
   g.getAttribute('aCore').setXYZW(i, core.r, core.g, core.b, mark.phase);
   g.getAttribute('aEdge').setXYZW(i, edge.r, edge.g, edge.b, mark.reach);
 }

@@ -10,7 +10,13 @@ export type FormationType =
   | 'strike_wedge'
   | 'capital_column'
   | 'fighter_screen'
-  | 'dispersed';
+  | 'dispersed'
+  | 'pincer'
+  | 'carrier_shell'
+  | 'wall' | 'globe' | 'crescent' | 'echelon';
+
+export type FormationSpacing = 'close' | 'standard' | 'wide';
+export const FORMATION_SPACING: Record<FormationSpacing, number> = { close: 0.75, standard: 1, wide: 1.4 };
 
 export const FORMATION_LABELS: Record<FormationType, string> = {
   defensive_screen: 'Defensive screen',
@@ -19,6 +25,10 @@ export const FORMATION_LABELS: Record<FormationType, string> = {
   capital_column: 'Capital ship formation',
   fighter_screen: 'Fighter interception screen',
   dispersed: 'Dispersed formation',
+  pincer: 'Pincer wings',
+  carrier_shell: 'Carrier shell',
+  wall: 'Battle wall', globe: 'Escort globe', crescent: 'Crescent',
+  echelon: 'Stepped echelon',
 };
 
 export type OrderType =
@@ -37,12 +47,16 @@ export type TargetPriority = 'default' | 'reaper_destroyers' | 'reaper_capitals'
 export interface FleetOrders {
   /** Arm or cancel the opening FTL approach. */
   ftl?: boolean;
+  /** Hold the anchor while the ships move into their assigned slots. */
+  ftlWait?: boolean;
   order: OrderType;
   /** Target ship id for attack_target / escort / intercept. */
   targetId?: string;
   /** Position for defend_position. */
   position?: Vec3;
   formation: FormationType;
+  /** Distance between stations, subject to hull clearance. */
+  spacing?: FormationSpacing;
   focusFire: boolean;
   /** Hold organic dreadnought spinal guns; PD, escorts and Reapers stay active. */
   primaryFire?: 'free' | 'hold';
@@ -58,6 +72,15 @@ export interface ShipSpec {
   count: number;
   /** Optional named vessels (e.g. "SSV Kilimanjaro") assigned in order. */
   names?: string[];
+}
+
+/** A malformed save must never start an unbounded deployment loop. */
+export function assertShipCounts(config: BattleConfig): void {
+  for (const fleet of config.fleets) for (const group of fleet.ships) {
+    if (!Number.isSafeInteger(group.count) || group.count < 0) {
+      throw new RangeError('Invalid ship count for ' + group.classId);
+    }
+  }
 }
 
 export interface FleetSpec {
@@ -97,10 +120,32 @@ export type Environment =
   | 'deep_space'
   | 'relay';
 
+export interface CarriedShip {
+  classId: string;
+  name?: string;
+  /** Unset for fresh deployments. Preserves the first SR-2's identity across sites. */
+  isNormandy?: boolean;
+  hull: number;
+  armour?: number;
+  barriers: number;
+  ammo: (number | undefined)[];
+  cooldowns?: number[];
+  travelSeconds?: number;
+  stats?: ShipState['stats'];
+  subsystems?: ShipState['subsystems'];
+  hangar?: number;
+}
+
 export interface BattleConfig {
+  /** A local engagement in a wider system. The system decides victory. */
+  openEnded?: boolean;
+  /** The first SR-2 always carries Shepard. False removes both protection and Joker’s emergency escape. */
+  normandyPlotArmour?: boolean;
   engagementRange?: 'standard' | 'extended' | 'deep';
   /** Absent for authored encounters, shorter approaches and legacy replays. */
-  ftlApproach?: 'auto' | 'manual' | 'off';
+  ftlApproach?: 'auto' | 'manual' | 'off' | 'command';
+  /** New custom engagements travel through the corridor. Older saves retain their instant exit. */
+  ftlTransit?: boolean;
   id: string;
   name: string;
   scenarioId: string;
@@ -164,6 +209,14 @@ export interface ShipStats {
 }
 
 export interface ShipState {
+  /** Only the first deployed SR-2 carries Shepard and Joker. Immutable even after loss. */
+  readonly isNormandy?: boolean;
+  /** Diverting barrier power to the drive during a sublight approach. */
+  travel?: boolean;
+  /** Residual drive deceleration following an interrupted run. */
+  braking?: boolean;
+  /** Keep the opening sprint off after a powered arrival until the first volley. */
+  travelApproach?: boolean;
   id: string;
   name: string;
   classId: string;
@@ -233,6 +286,8 @@ export interface ShipState {
   hangar?: { classId: string; remaining: number; launchTimer: number };
   /** Fighter: id of carrier (returns there when recalled). */
   carrierId?: string;
+  /** Assigned on deployment, independent of targeting or camera state. */
+  squadron?: import('./squadrons').Squadron;
   pointValue: number;
   /** Ship-level overrides from player orders. */
   forcedTargetId?: string;
@@ -306,7 +361,12 @@ export interface BeamVisual {
 export interface FleetState {
   guarding?: boolean;
   ftl?: {
-    phase: 'ready' | 'charging' | 'used' | 'locked';
+    phase: 'ready' | 'charging' | 'transit' | 'used' | 'locked';
+    started?: number;
+    delta?: Vec3;
+    aligned?: number;
+    total?: number;
+    gapKm?: number;
     until?: number;
     reason?: string;
     distanceKm?: number;
@@ -341,6 +401,8 @@ export interface FleetState {
   underFire?: boolean;
   /** While the fleet comes on as one formation beyond its guns: the sprint its anchor and every hull in formation share (1: none). */
   approachSprint?: number;
+  /** Shared sublight approach speed, independent of the tactical sprint. */
+  travelSpeed?: number;
   /** How fast the fleet's anchor moved along its heading in the last decision (units a second): a hull in formation aims that far ahead of its place. */
   advanceSpeed?: number;
 }
@@ -358,6 +420,8 @@ export type BattleEvent =
   | { t: number; type: 'primary_volley_issued'; fleetId: string; side: Side }
   | { t: number; type: 'weapon_fired'; shipId: string; weaponId: string; targetId: string; weaponIndex: number; kind: string }
   | { t: number; type: 'projectile_impact'; shipId: string; targetId: string; damage: number; damageType: DamageType; barrierDamage: number; hullDamage: number; pos: Vec3; glancing?: boolean; weaponId?: string;
+      /** Fixed launch point of a spent main round. Its shooter can have moved since firing. */
+      trailOrigin?: Vec3;
       /** Immediate post-impact state. A worker frame may contain later hits on the same ship. */
       barriersAfter?: number; barriersCollapsed?: boolean;
       /** Reserved HADES yield. Internal damage is present only for a confirmed detonation and is included in hullDamage. */
@@ -375,7 +439,10 @@ export type BattleEvent =
   | { t: number; type: 'fighter_rearmed'; shipId: string; carrierId: string }
   | { t: number; type: 'fleet_withdraw'; fleetId: string; side: Side }
   | { t: number; type: 'ship_withdrawing'; shipId: string }
+  | { t: number; type: 'ftl_leave'; fleetId: string; side: Side; faction: FactionId; shipIds: string[];
+      direction: Vec3; wakes: { pos: Vec3; lengthKm: number }[] }
   | { t: number; type: 'reinforcement_arrival'; fleetId: string; side: Side }
+  | { t: number; type: 'normandy_jump'; shipId: string; side: Side; origin: Vec3; direction: Vec3; lengthKm: number }
   | { t: number; type: 'ftl_arrival'; fleetId: string; side: Side; shipIds: string[]; origin: Vec3; delta: Vec3 }
   | { t: number; type: 'order_issued'; fleetId: string; order: string }
   | { t: number; type: 'comms'; faction: FactionId; side: Side; text: string }
@@ -405,6 +472,7 @@ export interface SideSummary {
 }
 
 export interface BattleResult {
+  solDefence?: import('./apexObjectives').SolDefence;
   configId: string;
   scenarioId: string;
   rulesId: string;

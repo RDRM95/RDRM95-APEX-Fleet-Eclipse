@@ -1,4 +1,5 @@
-import { isUniqueHull, uniqueBattleConfig } from './uniqueHulls';
+import { assertShipCounts } from './types';
+import { isUniqueHull } from './uniqueHulls';
 import { assertLoreCompatible } from '@/timelines/lore';
 import { SHIP_CLASSES } from '@/data/ships';
 import { WEAPONS } from '@/data/weapons';
@@ -37,26 +38,33 @@ const empty = (side: Side): SideSummary => ({
   tacticalEffectiveness: 0, lossesByClass: {}
 });
 
-function weight(group: ClassGroup): number {
+function weight(group: ClassGroup, count: number): number {
   // Small escorts are exposed before the battle line; strong shields resist.
   const vulnerability = group.role === 'fighter' ? 1.9 :
     group.role === 'frigate' ? 1.45 : group.role === 'cruiser' ? 1.15 :
     group.role === 'reaper_destroyer' ? 1.25 : group.role === 'carrier' ? 0.8 : 0.7;
-  return group.count * vulnerability / Math.sqrt(Math.max(1, group.endurance));
+  return count * vulnerability / Math.sqrt(Math.max(1, group.endurance));
 }
 
 /** Allocate an expected casualty total over classes, preserving integer rosters. */
-function classLosses(groups: ClassGroup[], total: number): Map<ClassGroup, number> {
+function classLosses(groups: ClassGroup[], total: number, normandy?: ClassGroup): Map<ClassGroup, number> {
+  const totalShips = groups.reduce((n,g)=>n+g.count,0);
+  let remaining = clamp(Math.round(total), 0, totalShips);
+  if (remaining === totalShips) return new Map(groups.map(g => [g, g.count]));
   const result = new Map(groups.map(g => [g, 0]));
-  let remaining = clamp(Math.round(total), 0, groups.reduce((n,g)=>n+g.count,0));
-  let active = groups.filter(g => g.count > 0);
+  // If anyone survives, reserve a single place for Shepard's ship. The
+  // rest of its group is exposed to attrition like any other frigate.
+  let active = groups.map(g => {
+    const count = g.count - (g === normandy ? 1 : 0);
+    return { g, count, weight: weight(g, count) };
+  }).filter(row => row.count > 0);
   while (remaining > 0 && active.length) {
-    const sum = active.reduce((n,g)=>n+weight(g),0);
+    const sum = active.reduce((n,row)=>n+row.weight,0);
     if(sum<=0)break;
-    const fragments = active.map(g => {
-      const capacity=g.count-(result.get(g)??0);
-      const exact=remaining*weight(g)/sum;
-      return {g,capacity,floor:Math.min(capacity,Math.floor(exact)),fraction:exact%1};
+    const fragments = active.map(({g,count,weight}) => {
+      const capacity=count-(result.get(g)??0);
+      const exact=remaining*weight/sum;
+      return {g,count,floor:Math.min(capacity,Math.floor(exact)),fraction:exact%1};
     });
     let awarded=0;
     for (const row of fragments) { result.set(row.g,(result.get(row.g)??0)+row.floor);awarded+=row.floor; }
@@ -64,24 +72,26 @@ function classLosses(groups: ClassGroup[], total: number): Map<ClassGroup, numbe
     fragments.sort((a,b)=>b.fraction-a.fraction||a.g.classId.localeCompare(b.g.classId));
     for(const row of fragments) {
       if(leftover<=0)break;
-      if(row.g.count>(result.get(row.g)??0)){result.set(row.g,(result.get(row.g)??0)+1);leftover--;}
+      if(row.count>(result.get(row.g)??0)){result.set(row.g,(result.get(row.g)??0)+1);leftover--;}
     }
     const used=remaining-leftover;
     if(used===0)break;
     remaining=leftover;
-    active=active.filter(g=>g.count>(result.get(g)??0));
+    active=active.filter(({g,count})=>count>(result.get(g)??0));
   }
   return result;
 }
 
 export function resolveQuickBattle(config: BattleConfig): QuickBattleReport {
-  config = uniqueBattleConfig(config);
+  assertShipCounts(config);
   // Hand-edited rosters must obey the same availability rules for named
   // vessels as the builder and the full simulation.
   if (config.rules.strictLore && config.fleets.some(f => f.ships.some(s => isUniqueHull(s.classId)))) {
     assertLoreCompatible(config);
   }
   const groups: ClassGroup[]=[];
+  let normandy: ClassGroup | undefined;
+  let firstArrival = Infinity;
   const warnings: string[]=[
     'Aggregate estimate, not a simulated combat result; individual targeting, missile interception and battlefield manoeuvres are omitted.',
     'Losses, hit counts and duration are approximate and should not be compared directly with the 20 Hz battle replay.'
@@ -94,7 +104,7 @@ export function resolveQuickBattle(config: BattleConfig): QuickBattleReport {
       ...(rules.factionOverrides[fleet.faction]??{}),...fleet.techOverride
     };
     for (const spec of fleet.ships) {
-      const count=Math.max(0,Math.floor(spec.count));
+      const count=spec.count;
       if (!count)continue;
       const cls=SHIP_CLASSES[spec.classId];
       if (!cls)throw new Error('Unknown ship class in quick resolver: '+spec.classId);
@@ -121,9 +131,17 @@ export function resolveQuickBattle(config: BattleConfig): QuickBattleReport {
       // Barriers are vulnerable to different energy types, but cannot be
       // assigned a unique opposing weapon during a fast analytical estimate.
       const endurance=Math.max(1,stats.hull+stats.armour*5+stats.barriers*0.82);
-      groups.push({classId:cls.id,name:cls.name,count,side:fleet.side,
+      const group = {classId:cls.id,name:cls.name,count,side:fleet.side,
         power:damagePerSecond*count,
-        endurance:Math.max(1,endurance),pointValue:cls.pointValue,role:cls.role});
+        endurance:Math.max(1,endurance),pointValue:cls.pointValue,role:cls.role};
+      groups.push(group);
+      // The estimator has no live reinforcement callbacks. Use the earliest
+      // scheduled deployment across both teams, preserving roster order on ties.
+      const arrival = Math.max(0, fleet.arrivalTime ?? 0);
+      if (config.normandyPlotArmour !== false && cls.id === 'normandy_sr2' && arrival < firstArrival) {
+        normandy = group;
+        firstArrival = arrival;
+      }
     }
   }
   const bySide=(side:Side)=>groups.filter(g=>g.side===side);
@@ -152,7 +170,7 @@ export function resolveQuickBattle(config: BattleConfig): QuickBattleReport {
   const remainingLoser=clamp(1-engagement);
   const lossesA=ta.ships*(1-(stronger==='A'?remainingWinner:remainingLoser));
   const lossesB=tb.ships*(1-(stronger==='B'?remainingWinner:remainingLoser));
-  const casualtyCounts={A:classLosses(A,lossesA),B:classLosses(B,lossesB)};
+  const casualtyCounts={A:classLosses(A,lossesA,normandy),B:classLosses(B,lossesB,normandy)};
   const elapsed=Math.min(config.maxDuration,decisive);
   const summaries={A:empty('A'),B:empty('B')};
   for(const side of ['A','B'] as Side[]){

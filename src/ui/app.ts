@@ -1,8 +1,16 @@
 import { configureEclipse, eclipseEnabled } from '@/rendering/eclipse';
+import { cycle, GRADES, LENSES, gradeOf, lensOf } from '@/rendering/optics';
+import { renderApexWar } from './screens/apexWar';
+import { renderArrival } from './screens/arrival';
+import { APEX_CAMPAIGN } from '@/scenarios/apexCampaign';
+import { SystemBattle, type SystemConfig } from '@/system/systemBattle';
+import { SystemMap } from './systemMap';
+import { SOL_SCENARIOS } from '@/system/solScenario';
+import { SensorPlot } from './sensorPlot';
 import { isReaperStream } from '@/data/weapons';
 import { CONVERGENCE } from '@/scenarios/convergence';
 import { isFixedDefence } from '@/simulation/defence';
-import { OCULUS_DEFAULT, withOculus } from '@/scenarios/oculus';
+import { OCULUS_PER_SHIP, OCULUS_DEFAULT, withOculus } from '@/scenarios/oculus';
 import { audio, panOf, type SoundId } from '@/audio/engine';
 import { BattleAcoustics } from '@/audio/battle';
 import { KM } from '@/rendering/geometry';
@@ -15,7 +23,7 @@ import type { CameraMode } from '@/rendering/cameras';
 import { BattleSimulation, SIM_DT } from '@/simulation/battle';
 import type { BattleLike } from '@/simulation/battleLike';
 import type { StreamMessage } from '../simulation/tickStream';
-import { cycleSubject } from './battleControls';
+import { cycleSubject, SPEEDS } from './battleControls';
 import { WorkerPacer } from './workerPacer';
 import { RemoteBattle } from '@/simulation/remoteBattle';
 import type { FromWorker } from '@/simulation/simWorkerCore';
@@ -27,7 +35,7 @@ import type { ComparisonReport } from '@/scenarios/comparison';
 import { buildScenario } from '@/scenarios';
 import { assignAreaTargets, isArea, meanLevel, rectBetween, type ScreenRect } from './areaOrders';
 import { clear, el } from './dom';
-import { armadaBenchmarkConfig } from './screens/fleetSize';
+import { armadaBenchmarkConfig, fourFleetBenchmarkConfig } from './screens/fleetSize';
 import { GpuTimer } from './gpuTimer';
 import { ARMADA_MEASURE_SECONDS, BENCHMARK_SCENES, BenchmarkRun, benchmarkJson, formatBenchmark, isSoftwareRenderer, summariseBenchmark, type BenchmarkReport, type BenchmarkScene, type FrameSample } from './benchmark';
 import { applyUiScale, normaliseUiScale } from './tvDisplay';
@@ -61,10 +69,11 @@ import { CockpitOverlay } from './screens/cockpitOverlay';
 import { gunCamStep, type GunCamState } from './gunCam';
 import { CHASE_VIEWS } from '@/rendering/cockpit';
 import { detonationTier } from '@/rendering/nuclear';
+import { DirectorStudio } from './director/studio';
 import { Theatre } from './screens/theatre';
 import { primaryGunneryMount,isMainGunShot } from '@/rendering/gunnery';
 
-export type ScreenName = 'convergence' | 'menu' | 'briefing' | 'battle' | 'results' | 'comparison' | 'codex' | 'database' | 'custom' | 'timelines' | 'settings' | 'campaign' | 'campaign_setup' | 'postwar' | 'saves' | 'au_hub' | 'civilization';
+export type ScreenName = 'apex_war' | 'arrival' | 'convergence' | 'menu' | 'briefing' | 'battle' | 'results' | 'comparison' | 'codex' | 'database' | 'custom' | 'timelines' | 'settings' | 'campaign' | 'campaign_setup' | 'postwar' | 'saves' | 'au_hub' | 'civilization';
 
 export interface CivilizationBattleLink { civilizationId: string; }
 
@@ -83,8 +92,7 @@ export interface LastBattle {
   civilization?: CivilizationBattleLink;
 }
 
-/** Speed steps available to the player. */
-export const SPEEDS = [0.25, 0.5, 1, 2, 4, 8];
+export { SPEEDS };
 
 /**
  * Drives a live battle: fixed-step simulation at the chosen speed, the 3D
@@ -108,10 +116,11 @@ export class BattleController {
   private gunCam: GunCamState = {};
   private gunCamFired = false;
   readonly theatre: Theatre;
+  readonly studio: DirectorStudio;
   private lastGunTarget?:string;
   private lastGunReady=false;
   private lastCritical=false;
-  speedIndex = 2;
+  speedIndex = SPEEDS.indexOf(1);
   paused = false;
   hudHidden = false;
   private accumulator = 0;
@@ -153,6 +162,9 @@ export class BattleController {
   benchmark?: BenchmarkRun;
   private benchmarkGpu?: GpuTimer;
   private benchmarkRenderer = '';
+  private readonly input = new AbortController();
+  private endShown = false;
+  readonly sensors: SensorPlot;
   readonly isReplay: boolean;
   /** Set when this battle resolves a campaign engagement. */
   campaignLink?: CampaignBattleLink;
@@ -164,74 +176,98 @@ export class BattleController {
     private canvas: HTMLCanvasElement,
     overlayCanvas: HTMLCanvasElement,
     isReplay: boolean,
+    readonly system?: { battle: SystemBattle; site: string },
   ) {
-    this.isReplay = isReplay;
-    if (app.prefs.simulationThread === 'worker' && typeof Worker !== 'undefined') {
-      // The simulation steps in a worker; this thread draws a mirror of it. See docs/apex/SIM_WORKER_DESIGN_2026-11-11.md.
-      const worker = new Worker(new URL('../simulation/simWorker.ts', import.meta.url), { type: 'module' });
-      const remote = new RemoteBattle(config, (message, transfer = []) => worker.postMessage(message, transfer), SIM_DT);
-      this.streamAtDeployment = remote.ships.length >= 256;
-      worker.onmessage = (event: MessageEvent<FromWorker>) => {
-        if (!this.pacer) remote.receive(event.data);
-        else if (event.data.advanced && (this.paused || document.hidden)) {
-          this.heldFrame = event.data;
-          this.resetWorkerClock();
-        }
-        else this.presentStream(event.data);
+    try {
+      this.isReplay = isReplay;
+      if (system) {
+        this.sim = system.battle.simAt(system.site)!;
+      } else if (app.prefs.simulationThread === 'worker' && typeof Worker !== 'undefined') {
+        // The simulation steps in a worker; this thread draws a mirror of it. See docs/apex/SIM_WORKER_DESIGN_2026-11-11.md.
+        const worker = new Worker(new URL('../simulation/simWorker.ts', import.meta.url), { type: 'module' });
+        this.worker = worker;
+        const remote = new RemoteBattle(config, (message, transfer = []) => worker.postMessage(message, transfer), SIM_DT);
+        this.streamAtDeployment = remote.ships.length >= 256;
+        worker.onmessage = (event: MessageEvent<FromWorker>) => {
+          if (!this.pacer) remote.receive(event.data);
+          else if (event.data.advanced && (this.paused || document.hidden)) {
+            this.heldFrame = event.data;
+            this.resetWorkerClock();
+          }
+          else this.presentStream(event.data);
+        };
+        this.remote = remote;
+        this.sim = remote;
+      } else {
+        this.sim = new BattleSimulation(config);
+      }
+      this.view = new BattleView(canvas, this.sim, app.prefs.graphics);
+      this.acoustics = new BattleAcoustics(audio, this.view.rig.camera);
+      this.view.onSignatureCharge = (ship, w) => {
+        if (this.view.rig.mode !== 'gunnery' || ship.id === (this.view.gunneryLockedShipId ?? this.view.followId)) this.acoustics.charge(ship, w);
       };
-      this.worker = worker;
-      this.remote = remote;
-      this.sim = remote;
-    } else {
-      this.sim = new BattleSimulation(config);
+      this.view.onBeamContact = (id, position, shielded, damage) => {
+        const aboard = this.listeningAboard(id);
+        if (!aboard && this.view.rig.mode === 'gunnery') return;
+        this.acoustics.impact(position, shielded ? damage : 0, shielded ? 0 : damage, aboard, true, this.sim.getShip(id)?.faction);
+      };
+      this.view.onDetonation = (moment, distance) => {
+        // Heard when it goes off, which for a penetrator is a beat after its strike. Distances as for every other sound.
+        const { plan } = moment;
+        if (plan.kind === 'external') audio.play('nuclear_external', distance / 10, Math.min(1, 0.6 + 0.12 * plan.tier));
+        else if (plan.tier >= 2) audio.play('nuclear_internal', distance / 10, Math.min(1, 0.35 + 0.2 * plan.tier));
+      };
+      this.view.onBreakup = (role, position) => {
+        const cue = deathSounds(role);
+        if (!cue.atBreakup) return;
+        const camera = this.view.rig.camera, eye = camera.position, right = camera.matrixWorld.elements;
+        const range = position.distanceTo(eye);
+        const across = (position.x - eye.x) * right[0] + (position.y - eye.y) * right[1] + (position.z - eye.z) * right[2];
+        audio.play(cue.atBreakup, range / KM, cue.intensity, panOf(across, range));
+      };
+      this.overlay = new TacticalOverlay(overlayCanvas);
+      this.overlay.visible = app.prefs.showOverlay;
+      this.overlay.detail = app.prefs.overlayDetail;
+      const prevOnEvent = this.sim.onEvent;
+      this.sim.onEvent = (e) => {
+        prevOnEvent?.(e);
+        this.pendingEvents.push(e);
+        this.onSimEvent(e);
+      };
+      this.sensors = new SensorPlot(this, overlayCanvas);
+      this.hud = createHud(app, this);
+      this.gunneryOverlay = new TargetTelemetry(app.ui);
+      this.cockpitOverlay = new CockpitOverlay(app.ui);
+      this.sensorWash = el('div', { class: 'sensor-interference', 'aria-hidden': 'true' });
+      app.ui.appendChild(this.sensorWash);
+      this.studio = new DirectorStudio(this, canvas);
+      this.theatre = new Theatre(app.ui, this);
+      this.areaBox.className = 'select-box';
+      this.areaBox.style.display = 'none';
+      app.ui.appendChild(this.areaBox);
+      this.helmBox.className = 'helm-readout';
+      this.helmBox.style.display = 'none';
+      app.ui.appendChild(this.helmBox);
+      this.resize();
+      this.bindInput();
+      this.loop = this.loop.bind(this);
+      this.raf = requestAnimationFrame(this.loop);
+      audio.startAmbience(config.scenarioId);
+    } catch (error) {
+      // No worker, event subscriptions or RAF should outlive a failed deployment.
+      this.worker?.terminate();
+      this.input.abort();
+      cancelAnimationFrame(this.raf);
+      this.releasePartial();
+      throw error;
     }
-    this.view = new BattleView(canvas, this.sim, app.prefs.graphics);
-    this.acoustics = new BattleAcoustics(audio, this.view.rig.camera);
-    this.view.onBeamContact = (id, position, shielded, damage) => {
-      const aboard = this.listeningAboard(id);
-      if (!aboard && this.view.rig.mode === 'gunnery') return;
-      this.acoustics.impact(position, shielded ? damage : 0, shielded ? 0 : damage, aboard, true);
-    };
-    this.view.onDetonation = (moment, distance) => {
-      // Heard when it goes off, which for a penetrator is a beat after its strike. Distances as for every other sound.
-      const { plan } = moment;
-      if (plan.kind === 'external') audio.play('nuclear_external', distance / 10, Math.min(1, 0.6 + 0.12 * plan.tier));
-      else if (plan.tier >= 2) audio.play('nuclear_internal', distance / 10, Math.min(1, 0.35 + 0.2 * plan.tier));
-    };
-    this.view.onBreakup = (role, position) => {
-      const cue = deathSounds(role);
-      if (!cue.atBreakup) return;
-      const camera = this.view.rig.camera, eye = camera.position, right = camera.matrixWorld.elements;
-      const range = position.distanceTo(eye);
-      const across = (position.x - eye.x) * right[0] + (position.y - eye.y) * right[1] + (position.z - eye.z) * right[2];
-      audio.play(cue.atBreakup, range / KM, cue.intensity, panOf(across, range));
-    };
-    this.overlay = new TacticalOverlay(overlayCanvas);
-    this.overlay.visible = app.prefs.showOverlay;
-    this.overlay.detail = app.prefs.overlayDetail;
-    const prevOnEvent = this.sim.onEvent;
-    this.sim.onEvent = (e) => {
-      prevOnEvent?.(e);
-      this.pendingEvents.push(e);
-      this.onSimEvent(e);
-    };
-    this.hud = createHud(app, this);
-    this.gunneryOverlay = new TargetTelemetry(app.ui);
-    this.cockpitOverlay = new CockpitOverlay(app.ui);
-    this.sensorWash = el('div', { class: 'sensor-interference', 'aria-hidden': 'true' });
-    app.ui.appendChild(this.sensorWash);
-    this.theatre = new Theatre(app.ui, this);
-    this.areaBox.className = 'select-box';
-    this.areaBox.style.display = 'none';
-    app.ui.appendChild(this.areaBox);
-    this.helmBox.className = 'helm-readout';
-    this.helmBox.style.display = 'none';
-    app.ui.appendChild(this.helmBox);
-    this.resize();
-    this.bindInput();
-    this.loop = this.loop.bind(this);
-    this.raf = requestAnimationFrame(this.loop);
-    audio.startAmbience(config.scenarioId);
+  }
+
+  private releasePartial(): void {
+    if (this.sim) this.sim.onEvent = undefined;
+    this.studio?.dispose();
+    this.theatre?.dispose();
+    this.view?.dispose();
   }
 
   get speed(): number {
@@ -239,6 +275,12 @@ export class BattleController {
   }
 
   get playerFleetIds(): string[] {
+    if (this.system) {
+      const ids: string[] = [];
+      for (const fleet of this.system.battle.fleetsAt(this.system.site))
+        if (fleet.spec.playerControlled && fleet.where.state === 'present') ids.push(fleet.where.simFleetId);
+      return ids;
+    }
     return this.config.fleets.filter((f) => f.playerControlled).map((f) => f.id);
   }
 
@@ -320,7 +362,8 @@ export class BattleController {
     rig.distance = 365;
   }
 
-  setCamera(mode: CameraMode): void {
+  setCamera(mode: CameraMode, scripted=false): void {
+    if (!scripted) this.studio?.stop(false);
     if (mode === 'tactical' && this.mapBeforeFlagship) {
       const { followed, yaw, pitch, distance, x, y, z } = this.mapBeforeFlagship;
       if (this.view.followId === this.view.rig.flagshipId) this.view.followId = followed;
@@ -329,7 +372,7 @@ export class BattleController {
       rig.focus.set(x, y, z);
       this.mapBeforeFlagship = undefined;
     }
-    if (mode === 'cockpit') {
+    if (!scripted && mode === 'cockpit') {
       // The seat is the followed ship's. With no ship followed it is a fighter's, if one is flying; asking for the
       // cockpit again while in it moves to the next fighter.
       const current = this.view.followId ? this.sim.getShip(this.view.followId) : undefined;
@@ -339,8 +382,8 @@ export class BattleController {
         this.view.followId = fighters[(i + 1) % fighters.length].id;
       } else if (!current?.alive && fighters.length) this.view.followId = fighters[0].id;
     }
-    if (mode === 'chase' && this.view.rig.mode === 'chase') this.hud.toast(`CHASE: ${this.view.rig.nextChaseView().toUpperCase()}`);
-    else if (mode === 'chase') this.hud.toast(`CHASE: ${CHASE_VIEWS[this.view.rig.chaseIndex % CHASE_VIEWS.length].name.toUpperCase()} · AGAIN FOR THE NEXT`);
+    if (!scripted && mode === 'chase' && this.view.rig.mode === 'chase') this.hud.toast(`CHASE: ${this.view.rig.nextChaseView().toUpperCase()}`);
+    else if (!scripted && mode === 'chase') this.hud.toast(`CHASE: ${CHASE_VIEWS[this.view.rig.chaseIndex % CHASE_VIEWS.length].name.toUpperCase()} · AGAIN FOR THE NEXT`);
     if(mode==='gunnery'){
       const current=this.view.followId?this.sim.getShip(this.view.followId):undefined;
       if(!current?.alive||!primaryGunneryMount(current)){
@@ -358,6 +401,8 @@ export class BattleController {
     this.gunneryOverlay.show(mode==='gunnery');
     this.cockpitOverlay.show(mode === 'cockpit');
     this.hud.root.classList.toggle('gunnery-mode',mode==='gunnery');
+    this.syncSeat();
+    this.theatre.refresh();
     this.hud.refresh();
   }
   /** The automatic gun camera's step for this frame: cut to the followed ship's gun sight for its shot, and back. */
@@ -394,6 +439,22 @@ export class BattleController {
     this.hud.refresh();
   }
 
+  private fighterSeat = false;
+  private fighterContacts = true;
+  private contactsOnGlass = false;
+  private theatreContacts = false;
+  get tacticalVisible() { return this.overlay.visible; }
+
+  // A camera can automatically inherit a new subject when its pilot is lost.
+  private syncSeat(): void {
+    const fighter = this.view.rig.mode === 'cockpit' && !!this.view.followId &&
+      this.sim.getShip(this.view.followId)?.role === 'fighter';
+    if (fighter === this.fighterSeat) return;
+    this.fighterSeat = fighter;
+    this.hud.root.classList.toggle('fighter-seat', fighter);
+    this.syncOverlayVisibility();
+  }
+
   /** What theatre mode replaced, to put back on leaving it. */
   private beforeTheatre?: { hudLevel: BattleController['hudLevel']; camera: CameraMode };
   get inTheatre(): boolean { return this.theatre.active; }
@@ -405,8 +466,10 @@ export class BattleController {
    * pause or speed.
    */
   setTheatre(on: boolean): void {
+    if (!on) this.studio?.leave();
     if (on === this.theatre.active) return;
     if (on) {
+      this.theatreContacts = false;
       const camera = this.view.rig.mode;
       this.beforeTheatre = { hudLevel: this.hudLevel, camera };
       while (this.hudLevel !== 'none') this.toggleHud();
@@ -420,12 +483,16 @@ export class BattleController {
       if (this.view.rig.mode === 'cinematic' && camera !== 'cinematic') this.setCamera(camera);
     }
     this.syncOverlayVisibility();
+    this.theatre.refresh();
     this.hud.refresh();
   }
 
   /** HUD layout and tactical annotations have separate visibility policies. */
   syncOverlayVisibility(): void {
-    this.overlay.visible = !this.theatre.active && this.app.prefs.showOverlay && (!this.hudHidden || this.app.prefs.overlayIndependent);
+    this.overlay.visible = this.theatre.active ? this.theatreContacts :
+      this.fighterSeat ? this.fighterContacts && (this.contactsOnGlass || this.hudLevel !== 'none' || this.app.prefs.overlayIndependent) :
+      this.app.prefs.showOverlay && (!this.hudHidden || this.app.prefs.overlayIndependent);
+    this.cockpitOverlay.root.classList.toggle('flight-contacts', this.fighterSeat && this.overlay.visible);
     this.overlay.detail = this.app.prefs.overlayDetail;
   }
 
@@ -445,6 +512,17 @@ export class BattleController {
 
   toggleOverlay(): void {
     const visible = !this.overlay.visible;
+    if (this.theatre.active || this.fighterSeat) {
+      if (this.theatre.active) this.theatreContacts = visible;
+      else {
+        this.fighterContacts = visible;
+        this.contactsOnGlass = visible;
+      }
+      this.syncOverlayVisibility();
+      this.theatre.refresh();
+      this.hud.refresh();
+      return;
+    }
     this.app.prefs.showOverlay = visible;
     // An explicit request to show annotations while the HUD is hidden should
     // take effect immediately, and survive subsequent HUD/camera changes.
@@ -471,6 +549,7 @@ export class BattleController {
     const side = hostile ? own === 'A' ? 'B' : 'A' : own;
     const ship = cycleSubject(this.sim.ships, this.view.followId, side, fighter, step);
     if (!ship) return this.hud.toast(`NO ${hostile ? 'HOSTILE' : 'ALLIED'} ${fighter ? 'FIGHTERS IN FLIGHT' : 'WARSHIPS'}`);
+    this.studio?.stop(false);
     this.view.followId = ship.id;
     this.view.rig.flagshipId = undefined;
     // A second press of the Chase button cycles the angle. Changing the
@@ -633,6 +712,7 @@ export class BattleController {
     const ship = ships.length === 1 ? ships[0] : ships.find((s) => s.id === this.view.followId);
     if (!ship) { this.hud.toast('HELM: SELECT ONE OF YOUR SHIPS'); return; }
     const speed = Math.hypot(ship.vel.x, ship.vel.y, ship.vel.z);
+    this.studio?.stop(false);
     this.helm = takeHelm(ship.id, ship.heading, ship.maxSpeed > 0 ? speed / ship.maxSpeed : 0);
     this.view.selectedIds.clear();
     this.view.selectedIds.add(ship.id);
@@ -775,6 +855,7 @@ export class BattleController {
   }
 
   private onSimEvent(e: BattleEvent): void {
+    if (e.type === 'normandy_jump') { audio.jumpArrival('alliance'); return; }
     if (e.type === 'reinforcement_arrival' || e.type === 'ftl_arrival') {
       const spec = this.sim.fleets.get(e.fleetId)?.spec ?? this.config.fleets.find(f => f.id === e.fleetId);
       if (e.type === 'reinforcement_arrival' && this.config.scenarioId === CONVERGENCE) {
@@ -797,6 +878,7 @@ export class BattleController {
         const shooter=this.sim.getShip(e.shipId);
         if(shooter&&isMainGunShot(shooter,e.weaponIndex)){
           const kind=shooter.weapons[e.weaponIndex].def.kind;
+          if (this.acoustics.signature(shooter, e.weaponIndex, true)) return;
           if (shooter.faction === 'reaper' && isReaperStream(e.weaponId)) this.acoustics.reaperStream(shooter, e.weaponIndex, true);
           else if (e.weaponId !== 'klendagon_rift') audio.play(kind==='reaper_beam'?'gunner_beam':
             kind==='thanix'?'gunner_thanix':'gunner_spinal',0,.54);
@@ -807,66 +889,57 @@ export class BattleController {
         this.view.gunnerySignalUntilMs=performance.now()+1150;
         audio.play('gunner_signal',0,.7);
       } else if (e.type === 'projectile_impact' && e.targetId === id) {
-        this.acoustics.projectile(e, true);
+        this.acoustics.projectile(e, true, this.sim.getShip(e.targetId)?.faction);
       } else if (e.type === 'barriers_down' && e.shipId === id) {
         const own = this.sim.getShip(e.shipId);
-        if (!e.located && own) this.acoustics.overload(e.pos ?? own.pos, 1, true, e.damage);
+        if (!e.located && own) this.acoustics.overload(e.pos ?? own.pos, 1, true, e.damage, own.faction);
       }
       if(e.type==='battle_end')this.ended=true;
       return;
     }
-    // Audio hooks with camera distance attenuation.
-    const cam = this.view.rig.camera.position;
-    const dist = (p: { x: number; y: number; z: number }) => Math.hypot(p.x * 10 - cam.x, p.y * 10 - cam.y, p.z * 10 - cam.z) / 10;
-    // Where it is heard from: how far to the camera's right it is, of how far away it is.
-    const right = this.view.rig.camera.matrixWorld.elements;
-    const side = (p: { x: number; y: number; z: number }): number => {
-      const dx = p.x * 10 - cam.x, dy = p.y * 10 - cam.y, dz = p.z * 10 - cam.z;
-      return panOf(dx * right[0] + dy * right[1] + dz * right[2], Math.hypot(dx, dy, dz));
-    };
+    // The simulation can deliver a whole fleet volley between frames.
+    // Select the clearest source of each kind before rate-limiting voices.
     switch (e.type) {
       case 'weapon_fired': {
         if (e.weaponId === 'klendagon_rift') break; // The charged release has its own spatial mix.
         const s = this.sim.getShip(e.shipId);
-        if (!s) break;
-        const d = dist(s.pos), pan = side(s.pos);
+        if (!s || this.acoustics.signature(s, e.weaponIndex)) break;
         if (e.kind === 'mass_accelerator') {
           const w = s.weapons[e.weaponIndex];
-          if (w?.def.pierce) audio.play('rail_fire', d, 1, pan);
-          else if (w && w.def.damage >= 600) audio.play('ma_large', d, 1, pan);
-          else if (s.role !== 'fighter') audio.play('ma_small', d, 0.6, pan);
+          if (w?.def.pierce) this.acoustics.emit('rail_fire', s.pos, 1);
+          else if (w && w.def.damage >= 600) this.acoustics.emit('ma_large', s.pos, 1);
+          else this.acoustics.emit('ma_small', s.pos, s.role === 'fighter' ? 0.14 : 0.6);
         } else if (s.faction === 'reaper' && isReaperStream(e.weaponId)) this.acoustics.reaperStream(s, e.weaponIndex, false);
-        else if (e.weaponId === 'oculus_beam') audio.play('oculus_pulse', d, 0.42, pan);
-        else if (e.kind === 'reaper_beam') audio.play('reaper_beam', d, s.role === 'reaper_capital' ? 1 : 0.6, pan);
-        else if (e.kind === 'thanix') audio.play('thanix', d, 1, pan);
-        else if (e.kind === 'gardian') audio.play('gardian', d, 0.4, pan);
-        else if (e.kind === 'disruptor_torpedo' || e.kind === 'missile') audio.play('torpedo', d, 0.5, pan);
+        else if (e.weaponId === 'oculus_beam') this.acoustics.emit('oculus_pulse', s.pos, 0.42);
+        else if (e.kind === 'reaper_beam') this.acoustics.emit('reaper_beam', s.pos, s.role === 'reaper_capital' ? 1 : 0.6);
+        else if (e.kind === 'thanix') this.acoustics.emit('thanix', s.pos, 1);
+        else if (e.kind === 'gardian') this.acoustics.emit('gardian', s.pos, 0.4);
+        else if (e.kind === 'disruptor_torpedo' || e.kind === 'missile') this.acoustics.emit('torpedo', s.pos, 0.5);
         break;
       }
       case 'barriers_down': {
         const s = this.sim.getShip(e.shipId), aboard = this.listeningAboard(e.shipId);
-        if (!e.located && s && (aboard || s.role !== 'fighter')) this.acoustics.overload(e.pos ?? s.pos, aboard ? 1 : s.role === 'frigate' ? 0.45 : 0.8, aboard, e.damage);
+        if (!e.located && s && (aboard || s.role !== 'fighter')) this.acoustics.overload(e.pos ?? s.pos, aboard ? 1 : s.role === 'frigate' ? 0.45 : 0.8, aboard, e.damage, s.faction);
         break;
       }
       case 'fighters_launched': {
         const s = this.sim.getShip(e.carrierId);
-        if (s) audio.play('fighter_launch', dist(s.pos), 0.8, side(s.pos));
+        if (s) this.acoustics.emit('fighter_launch', s.pos, 0.8);
         break;
       }
       case 'hades_detonation':
         // An escort's round is the short knock it always was; from a dreadnought's up, the warhead is heard as one
         // when it goes off (the view tells us when: a beat after the strike). See onDetonation below.
-        if (detonationTier(e.payloadDamage) < 2) audio.play('hades_internal', dist(e.pos), Math.min(1, Math.sqrt(e.payloadDamage / 1000)), side(e.pos));
+        if (detonationTier(e.payloadDamage) < 2) this.acoustics.emit('hades_internal', e.pos, Math.min(1, Math.sqrt(e.payloadDamage / 1000)));
         break;
       case 'projectile_impact': {
-        this.acoustics.projectile(e, this.listeningAboard(e.targetId));
+        this.acoustics.projectile(e, this.listeningAboard(e.targetId), this.sim.getShip(e.targetId)?.faction);
         break;
       }
       case 'ship_destroyed': {
-        const d = dist(e.pos);
         // A staged death (a Reaper) is heard dying now; its explosion follows at the breakup (see onBreakup).
         const cue = deathSounds(e.role);
-        audio.play(cue.atKill, d, cue.intensity, side(e.pos));
+        this.acoustics.emit(cue.atKill, e.pos, cue.intensity);
         break;
       }
       case 'battle_end':
@@ -916,7 +989,7 @@ export class BattleController {
     const frameMs = now - this.lastFrame;
     const dtReal = Math.min(0.1, frameMs / 1000);
     this.lastFrame = now;
-    this.handleKeys(dtReal);
+    if (!this.studio.isOpen) this.handleKeys(dtReal);
     if (this.hoverAt && !this.dragging) {
       const at = this.hoverAt;
       const hit = this.view.pick(at.x, at.y, at.width, at.height);
@@ -929,8 +1002,8 @@ export class BattleController {
     const timer = probe?.phase === 'measure' ? this.benchmarkGpu : undefined;
     // Batch asynchronous reads outside the timed CPU sections.
     if (probe && timer && probe.samples.length % 4 === 0) timer.poll(probe.samples);
-    if (probe?.scene === 'armada') {
-      // Only the benchmark controls time during a timed Armada run.
+    if (probe?.fromDeployment) {
+      // Only the benchmark controls time during a timed deployment run.
       this.paused = probe.phase !== 'measure';
       this.speedIndex = SPEEDS.indexOf(1);
     }
@@ -951,7 +1024,7 @@ export class BattleController {
         this.remote.advance(running ? dtReal * this.speed : 0, Math.max(0.2, this.speed * 0.2));
         this.accumulator = this.remote.accumulator;
       }
-    } else if (!this.paused && !this.sim.finished) {
+    } else if (!this.paused && !this.sim.finished && !this.system?.battle.result) {
       this.accumulator += dtReal * this.speed;
       // Simulation runs on the main thread, so a 40 ms catch-up budget
       // guarantees visible stutter even on a fast CPU/GPU. Reserve most of
@@ -961,7 +1034,8 @@ export class BattleController {
       const budgetMs = Math.max(2, Math.min(8, dtReal * 1000 * 0.35));
       const budgetEnd = performance.now() + budgetMs;
       while (this.accumulator >= SIM_DT) {
-        this.sim.step();
+        if (this.system) this.system.battle.step();
+        else this.sim.step();
         this.accumulator -= SIM_DT;
         if (performance.now() >= budgetEnd) {
           // Permit bounded catch-up after a heavy volley, without creating a
@@ -971,11 +1045,18 @@ export class BattleController {
         }
       }
     }
+    if (this.system?.battle.result && !this.endShown) {
+      this.endShown = this.paused = true;
+      this.app.toggleSystemMap(true);
+    }
+    this.sensors.tick(dtReal);
     const alpha = this.paused ? 1 : Math.min(1, this.accumulator / SIM_DT);
     if (probe) { simMs = lap() + this.pulseCost; this.pulseCost = 0; }
+    if (this.studio.active) this.studio.update(this.pendingEvents);
     this.view.timeScale = this.paused ? 0 : this.speed;
     this.view.update(dtReal, alpha);
-    this.acoustics.flush(this.paused ? 0 : this.speed);
+    this.acoustics.flush(this.paused ? 0 : this.speed,
+      this.view.rig.mode === 'gunnery' ? this.view.gunneryLockedShipId ?? this.view.followId ?? null : null);
     if (!this.paused && this.speed <= 2 && this.view.rig.mode !== 'gunnery' &&
         audio.ready && !audio.settings.vacuum && !audio.settings.muted && audio.settings.sfx > 0) {
       const mode = this.view.rig.mode;
@@ -988,9 +1069,11 @@ export class BattleController {
       timer.begin(probe.samples.length);
       try { this.view.render(); } finally { timer.end(); }
     } else this.view.render();
+    this.studio.composite();
     if (probe) renderMs = lap();
+    if (this.view.rig.mode === 'cockpit') this.syncSeat();
     if (this.view.rig.mode === 'cockpit') this.cockpitOverlay.root.dataset.interior = this.view.interiorActive ? 'modelled' : 'flat';
-    if (this.view.rig.mode === 'cockpit') this.cockpitOverlay.clearOf(this.hudLevel === 'full' ? this.hud.root.style.getPropertyValue('--hud-notice-top') : '');
+    if (this.view.rig.mode === 'cockpit') this.cockpitOverlay.clearOf(this.hudLevel === 'full' && !this.fighterSeat ? this.hud.root.style.getPropertyValue('--hud-notice-top') : '');
     if (this.view.rig.mode === 'cockpit') this.cockpitOverlay.update({ getShip: (id) => this.sim.getShip(id), project: (pos, w, h) => this.view.project(pos, w, h) }, this.view.followId, performance.now());
     if (this.autoGunCam) this.stepGunCam();
     if(this.view.rig.mode==='gunnery'){
@@ -1017,7 +1100,8 @@ export class BattleController {
     }
     const w = this.canvas.clientWidth;
     const h = this.canvas.clientHeight;
-    this.overlay.draw(this.view, w, h, this.view.rig.mode);
+    if (this.sensors.active) this.sensors.draw(w, h);
+    else this.overlay.draw(this.view, w, h, this.view.rig.mode);
     // A flash that has pulled the exposure well down leaves the picture's sensors noisy while they recover.
     const wash = this.view.exposureDip > 0.16 ? Math.round(Math.min(0.5, (this.view.exposureDip - 0.16) * 0.9) * 50) / 50 : 0;
     if (wash !== this.sensorWashShown) { this.sensorWashShown = wash; this.sensorWash.style.opacity = String(wash); }
@@ -1084,6 +1168,8 @@ export class BattleController {
 
   private bindInput(): void {
     const c = this.canvas;
+    const signal = this.input.signal;
+    this.sensors.bind(c, signal);
     // Touch: track active pointers for pinch-to-zoom.
     const touches = new Map<number, { x: number; y: number }>();
     let pinchDistance = 0;
@@ -1201,17 +1287,17 @@ export class BattleController {
         }
       }
     };
-    c.addEventListener('pointerdown', onDown);
-    c.addEventListener('pointermove', onMove);
-    c.addEventListener('pointerup', onUp);
-    c.addEventListener('pointercancel', onUp);
-    c.addEventListener('contextmenu', (e) => e.preventDefault());
+    c.addEventListener('pointerdown', onDown, { signal });
+    c.addEventListener('pointermove', onMove, { signal });
+    c.addEventListener('pointerup', onUp, { signal });
+    c.addEventListener('pointercancel', onUp, { signal });
+    c.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
     c.addEventListener('wheel', (e) => {
       e.preventDefault();
       // The free camera has no distance to zoom: the wheel flies it along its view. A notch is 100 in most browsers.
       if (this.view.rig.mode === 'free') this.view.rig.freeDolly(Math.max(-4, Math.min(4, e.deltaY / 100)));
       else this.view.rig.zoom(e.deltaY);
-    }, { passive: false });
+    }, { passive: false, signal });
     c.addEventListener('dblclick', (e) => {
       const rect = c.getBoundingClientRect();
       const hit = this.view.pick(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height);
@@ -1219,7 +1305,7 @@ export class BattleController {
         this.focusOn(hit.id);
         this.select(hit.id);
       }
-    });
+    }, { signal });
     this.onKeyDown = this.onKeyDown.bind(this);
     this.onKeyUp = this.onKeyUp.bind(this);
     this.onResize = this.onResize.bind(this);
@@ -1236,9 +1322,33 @@ export class BattleController {
     this.hud.toggleShortcuts();
   }
 
+  get cameraLook() { return GRADES[gradeOf(this.view.settings.grade)]; }
+  get cameraLens() { return lensOf(this.view.settings.lens); }
+
+  cycleOptics(changeLens:boolean): void {
+    const g=this.app.prefs.graphics;
+    if(changeLens){
+      const lens=cycle(LENSES,this.cameraLens);
+      this.view.rig.lens=this.view.settings.lens=g.lens=lens;
+      this.hud.toast('EXTERIOR LENS   /   '+lens.toUpperCase()+'   ·   '+LENSES[lens]+'°');
+    } else {
+      const grade=cycle(GRADES,gradeOf(g.grade));
+      this.view.settings.grade=g.grade=grade;
+      this.hud.toast('IMAGE   /   '+GRADES[grade].toUpperCase());
+    }
+    this.theatre.refresh();
+    void this.app.savePrefs();
+  }
+
   private onKeyDown(e: KeyboardEvent): void {
+    if (this.studio?.isOpen) return;
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
+    if (this.app.systemMap?.open) {
+      if ((k === 'u' || k === 'escape') && !e.repeat) this.app.toggleSystemMap(false);
+      if (k === ' ' && !e.repeat) { e.preventDefault(); this.togglePause(); }
+      return;
+    }
     if (this.hud.shortcutsOpen) {
       if (k === '?' || k === 'escape') {
         e.preventDefault();
@@ -1246,6 +1356,7 @@ export class BattleController {
       }
       return;
     }
+    if (!this.hud.menuOpen && !this.theatre.active && this.hud.formationKey(e)) return;
     if ((e.target as HTMLElement)?.matches?.('input, textarea, select, [contenteditable=true]')) return;
     if (k === '?') {
       e.preventDefault();
@@ -1269,6 +1380,24 @@ export class BattleController {
         download.click();
         setTimeout(() => URL.revokeObjectURL(download.href), 60000);
       }, 'image/png');
+      return;
+    }
+    if (k === ',' || k === '.') {
+      if (!e.repeat) this.cycleOptics(k==='.');
+      return;
+    }
+    if (k === 'u' && !this.theatre.active) {
+      if (!e.repeat) {
+        if (e.shiftKey && this.system) this.app.toggleSystemMap();
+        else if (this.sensors.active) this.sensors.close();
+        else this.sensors.open();
+      }
+      return;
+    }
+    if (this.sensors.active && k === 'escape') { this.sensors.close(); return; }
+    if (k==='i') {
+      e.preventDefault();
+      if (!e.repeat) { this.keys.clear(); if (e.shiftKey) this.studio.toggleRecording(); else this.studio.open(); }
       return;
     }
     this.keys.add(k);
@@ -1390,18 +1519,17 @@ export class BattleController {
     this.overlay.resize(w, h, Math.min(window.devicePixelRatio, 2));
   }
 
-  /** Armada starts at deployment. The other benchmarks accelerate until contact. */
+  /** Armada and Four fleets start at deployment. The other benchmarks accelerate until contact. */
   startBenchmark(scene: BenchmarkScene): void {
-    const armada = scene === 'armada';
-    const run = new BenchmarkRun(scene, armada && !!this.worker);
+    const run = new BenchmarkRun(scene, !!this.worker);
     this.benchmark = run;
     this.benchmarkGpu?.dispose();
     const gl = this.view.renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
     this.benchmarkRenderer = String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
     this.benchmarkGpu = new GpuTimer(gl, isSoftwareRenderer(this.benchmarkRenderer));
-    if (armada) this.worker?.addEventListener('message', () => { run.workerPending = false; }, { once: true });
-    this.paused = armada;
-    this.setSpeed(armada ? SPEEDS.indexOf(1) : SPEEDS.length - 1);
+    if (run.workerPending) this.worker?.addEventListener('message', () => { run.workerPending = false; }, { once: true });
+    this.paused = run.fromDeployment;
+    this.setSpeed(run.fromDeployment ? SPEEDS.indexOf(1) : SPEEDS.length - 1);
     this.setCamera('tactical');
   }
 
@@ -1409,10 +1537,10 @@ export class BattleController {
     const step = run.frame(now, sample, this.sim);
     if (step === 'start') {
       run.ships = this.sim.ships.filter((ship) => ship.alive && !ship.escaped).length;
-      if (run.scene === 'armada') {
+      if (run.fromDeployment) {
         this.paused = false;
         this.resetWorkerClock();
-        this.app.toast(`ARMADA · ${ARMADA_MEASURE_SECONDS} SECONDS AT 1× · KEEP THIS TAB ACTIVE`);
+        this.app.toast(`${run.scene === 'armada' ? 'ARMADA' : 'FOUR FLEETS'} · ${ARMADA_MEASURE_SECONDS} SECONDS AT 1× · KEEP THIS TAB ACTIVE`);
       }
       this.setSpeed(SPEEDS.indexOf(1));
     }
@@ -1428,6 +1556,7 @@ export class BattleController {
     const gl = renderer.getContext();
     this.app.showBenchmarkReport(summariseBenchmark(run.samples, {
       scene: BENCHMARK_SCENES[run.scene].label,
+      deployment: BENCHMARK_SCENES[run.scene].deployment,
       ships: run.ships,
       ...run.measuredTime(now, this.sim),
       build: {
@@ -1458,18 +1587,22 @@ export class BattleController {
     this.disposed = true;
     this.benchmarkGpu?.dispose();
     this.benchmarkGpu = undefined;
+    this.input.abort();
+    this.sim.onEvent = undefined;
     document.removeEventListener('visibilitychange', this.resetWorkerClock);
     cancelAnimationFrame(this.raf);
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('blur', this.clearKeys);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('resize', this.onResize);
+    this.hud.closeFormation();
     this.hud.root.remove();
     document.body.classList.remove('hud-none');
     this.gunneryOverlay.root.remove();
     this.cockpitOverlay.root.remove();
     this.sensorWash.remove();
     this.app.overlayCanvas.style.clipPath = '';
+    this.studio.dispose();
     this.theatre.dispose();
     this.areaBox.remove();
     this.helmBox.remove();
@@ -1484,6 +1617,8 @@ export class BattleController {
 }
 
 export class App {
+  system?: SystemBattle;
+  systemMap?: SystemMap;
   readonly ui: HTMLElement;
   readonly canvas: HTMLCanvasElement;
   readonly overlayCanvas: HTMLCanvasElement;
@@ -1507,11 +1642,19 @@ export class App {
     this.ui = document.getElementById('ui')!;
     this.canvas = document.getElementById('battle-canvas') as HTMLCanvasElement;
     this.overlayCanvas = document.getElementById('overlay-canvas') as HTMLCanvasElement;
+    // Acquire a context only on a gesture. A device interruption, background
+    // tab or restored page can later suspend that same context while the
+    // simulation is still running. Retry on return and on the next gesture.
     const unlock = () => {
-      audio.init();
+      if (audio.ready) { audio.resumeIfInterrupted(); return; }
       audio.settings = { ...this.prefs.audio };
+      audio.init();
       audio.applySettings();
     };
+    const recover = () => { if (!document.hidden) audio.resumeIfInterrupted(); };
+    document.addEventListener('visibilitychange', recover);
+    window.addEventListener('pageshow', recover);
+    window.addEventListener('focus', recover);
     window.addEventListener('pointerdown', unlock, { passive: true });
     window.addEventListener('keydown', unlock, { passive: true });
     this.ui.addEventListener('change', (event: Event) => {
@@ -1547,12 +1690,13 @@ export class App {
     const pendingConfig = await storage.get<BattleConfig | undefined>('civilizationBattle', undefined);
     if (pendingConfig && typeof pendingConfig === 'object' && pendingConfig.id === this.civilization?.pendingBattle?.id && Array.isArray(pendingConfig.fleets)) this.civilizationBattleConfig = pendingConfig;
     audio.settings = { ...this.prefs.audio };
+    audio.applySettings();
     this.show('menu');
     installShipReferenceInspector();
-    // ?benchmark=standard, large or armada starts the corresponding benchmark immediately.
+    // ?benchmark=standard, large, armada or four-fleets starts the corresponding benchmark immediately.
     const params = new URLSearchParams(window.location.search);
     const wanted = params.get('benchmark');
-    if (wanted === 'standard' || wanted === 'large' || wanted === 'armada') this.runBenchmark(wanted);
+    if (wanted === 'standard' || wanted === 'large' || wanted === 'armada' || wanted === 'four-fleets') this.runBenchmark(wanted);
     else if (params.get('ship')) this.show('database', {
       ship: params.get('ship'), pose: params.get('pose'), expand: params.get('expand') === '1',
     });
@@ -1595,9 +1739,9 @@ export class App {
   async savePrefs(): Promise<void> {
     configureEclipse(this.prefs.graphics.quality === 'ultra');
     applyUiScale(this.ui, this.prefs.uiScale);
-    await storage.set('preferences', this.prefs);
     audio.settings = { ...this.prefs.audio };
     audio.applySettings();
+    await storage.set('preferences', this.prefs);
   }
 
   playUi(id: SoundId): void {
@@ -1608,6 +1752,7 @@ export class App {
 
   show(screen: ScreenName, params?: unknown): void {
     if (screen !== this.screen && screen !== 'battle') this.playUi('ui_open');
+    if (screen !== 'battle') this.endSystem();
     if (screen !== 'battle' && this.battle) {
       this.battle.dispose();
       this.battle = undefined;
@@ -1655,6 +1800,12 @@ export class App {
         break;
       case 'saves':
         node = renderSaves(this, params as { saveCurrent?: 'campaign' | 'postwar' } | undefined);
+        break;
+      case 'apex_war':
+        node = renderApexWar(this, typeof params === 'string' ? params : undefined);
+        break;
+      case 'arrival':
+        node = renderArrival(this);
         break;
       case 'convergence':
         node = renderConvergence(this);
@@ -1714,24 +1865,102 @@ export class App {
     this.show('postwar');
   }
 
-  startBattle(config: BattleConfig, opts: { replay?: boolean; comparison?: ComparisonReport; comparisonSide?: 'a' | 'b'; campaign?: CampaignBattleLink; civilization?: CivilizationBattleLink } = {}): void {
+  startBattle(config: BattleConfig, opts: { replay?: boolean; comparison?: ComparisonReport; comparisonSide?: 'a' | 'b'; campaign?: CampaignBattleLink; civilization?: CivilizationBattleLink; system?: { battle: SystemBattle; site: string } } = {}): void {
+    if (!opts.system) this.endSystem();
+    const previous = this.screen;
+    const oldNodes = Array.from(this.ui.childNodes);
     if (this.battle) this.battle.dispose();
-    // A replay is the battle that was fought: it keeps the Oculus that battle had.
-    if (!opts.replay) config = withOculus(config, this.prefs.reaperOculus ?? OCULUS_DEFAULT);
-    clear(this.ui);
-    this.screen = 'battle';
-    this.canvas.style.visibility = 'visible';
-    const controller = new BattleController(this, config, this.canvas, this.overlayCanvas, !!opts.replay);
-    this.battle = controller;
-    this.ui.appendChild(controller.hud.root);
-    if (config.scenarioId === CONVERGENCE && config.worldState?.operation_view === 'cinematic') controller.toggleWatch();
-    controller.hud.setComparison(opts.comparison, opts.comparisonSide);
-    controller.campaignLink = opts.campaign;
-    controller.civilizationLink = opts.civilization;
-    if (config.scenarioId !== 'campaign') {
-      this.prefs.lastScenarioId = config.scenarioId;
-      void this.savePrefs();
+    this.battle = undefined;
+    try {
+      // A replay is the battle that was fought: it keeps the Oculus that battle had.
+      if (!opts.replay && !opts.system && !config.scenarioId.startsWith('apex-')) config = withOculus(config, this.prefs.reaperOculus ?? OCULUS_DEFAULT);
+      clear(this.ui);
+      this.screen = 'battle';
+      this.canvas.style.visibility = 'visible';
+      const controller = new BattleController(this, config, this.canvas, this.overlayCanvas, !!opts.replay, opts.system);
+      this.battle = controller;
+      this.ui.appendChild(controller.hud.root);
+      if (config.scenarioId === CONVERGENCE && config.worldState?.operation_view === 'cinematic') controller.toggleWatch();
+      controller.hud.setComparison(opts.comparison, opts.comparisonSide);
+      controller.campaignLink = opts.campaign;
+      controller.civilizationLink = opts.civilization;
+      if (!opts.system && !config.scenarioId.startsWith('apex-') && config.scenarioId !== 'campaign') {
+        this.prefs.lastScenarioId = config.scenarioId;
+        void this.savePrefs();
+      }
+    } catch (error) {
+      this.battle?.dispose();
+      this.battle = undefined;
+      this.endSystem();
+      this.canvas.style.visibility = 'hidden';
+      if (previous === 'battle' || !oldNodes.length) this.show('menu');
+      else { this.ui.replaceChildren(...oldNodes); this.screen = previous; }
+      console.error('Deployment failed', error);
+      this.toast('DEPLOYMENT FAILED  /  ' + (error instanceof Error ? error.message : 'Check the fleet setup and graphics settings'));
     }
+  }
+
+  startSystem(config: SystemConfig): void {
+    this.endSystem();
+    // The Reapers fly Oculus as the player has set, as in any battle started from the game.
+    const each = OCULUS_PER_SHIP[this.prefs.reaperOculus ?? OCULUS_DEFAULT];
+    if (each !== undefined) config = { ...config, fleets: config.fleets.map((f) => (f.faction === 'reaper' && f.oculus === undefined ? { ...f, oculus: each } : f)) };
+    const system = new SystemBattle(config);
+    this.system = system;
+    this.systemMap = new SystemMap(system, {
+      viewSite: (site) => this.viewSite(site),
+      close: () => this.toggleSystemMap(false),
+      currentSite: () => this.battle?.system?.site,
+      toast: (text) => this.toast(text),
+      menu: () => this.show('menu'),
+      enterSite: (site) => this.viewSite(site, true),
+    });
+    this.viewSite(config.startSite ?? config.objectiveSite);
+    this.toast('SHIFT + U   /   SOL SYSTEM MAP');
+  }
+
+  /** The Sol battle, under the timeline the player last chose (Strict Lore fields it without the invented emplacements). */
+  startSolSystem(id?: string): void {
+    this.playUi('ui_confirm');
+    const scenario = SOL_SCENARIOS.find((s) => s.id === id) ?? SOL_SCENARIOS[0];
+    this.startSystem(scenario.build(this.getTimeline(this.prefs.lastTimelineId), Math.floor(Math.random() * 100000)));
+  }
+
+  /** Go down into the battle at a place of the system battle. */
+  viewSite(site: string, onPlot = false): void {
+    const system = this.system, sim = system?.simAt(site);
+    if (!system || !sim) { this.toast('NOTHING HAS BEEN THERE YET'); return; }
+    // The map stays up over the change of place and clears once the place is on the screen behind it.
+    if (this.battle?.system?.site !== site) {
+      const was = this.battle?.system ? { speedIndex: this.battle.speedIndex, paused: this.battle.paused } : undefined;
+      this.startBattle(sim.config, { system: { battle: system, site } });
+      if (was && this.battle) { this.battle.speedIndex = was.speedIndex; this.battle.paused = was.paused; }
+      if (this.systemMap) document.body.appendChild(this.systemMap.root);
+    }
+    // Wheeled in on from the map: the place is entered as the map left it, pulled right back on its own plot, so
+    // that the wheel goes on in from there. Asked for by name: its ordinary view.
+    if (onPlot && this.battle) { this.battle.sensors.open(); this.systemMap?.show(false); }
+    else this.systemMap?.show(false);
+  }
+
+  /** Open or close the system map over the battle. Time goes on while it is open. */
+  toggleSystemMap(on?: boolean, at?: string): void {
+    const map = this.systemMap;
+    if (!map || !this.system) return;
+    if (!map.root.isConnected) document.body.appendChild(map.root);
+    map.show(on ?? !map.open, at);
+  }
+
+  private endSystem(): void {
+    this.systemMap?.dispose();
+    this.systemMap = undefined;
+    this.system = undefined;
+  }
+
+  recordOperation(id: string, outcome: string): void {
+    if (!APEX_CAMPAIGN.some(op => op.id === id)) return;
+    this.prefs.apexRecord = { ...this.prefs.apexRecord, [id]: outcome };
+    void this.savePrefs();
   }
 
   /** Called by the HUD when a battle ends and the player views results. */
@@ -1753,6 +1982,8 @@ export class App {
       void storage.set('campaign', this.campaign);
     }
     if (!b.isReplay) {
+      if (b.config.scenarioId.startsWith('apex-'))
+        this.recordOperation(b.config.scenarioId.slice(5), b.sim.result.outcome + ' · seed ' + b.config.seed + ' · ' + Number(b.config.worldState?.campaignScale ?? 1)*100 + '%');
       this.history.push(b.sim.result);
       this.history = this.history.slice(-50);
       void storage.set('battleHistory', this.history);
@@ -1819,13 +2050,16 @@ export class App {
   runBenchmark(scene: BenchmarkScene): void {
     this.benchmarkReport = undefined;
     const config = scene === 'armada' ? armadaBenchmarkConfig()
+      : scene === 'four-fleets' ? fourFleetBenchmarkConfig()
       : scene === 'standard' ? buildScenario('final_battle_of_earth', 'prime_apex', 1)
       : buildCustomBattle({ seed: 42, rulesId: 'prime_apex', environment: 'deep_space', startingDistanceKm: 60, maxDuration: 600,
         sideA: { faction: 'alliance', name: 'Alliance line', formation: 'line_abreast', counts: { alliance_dreadnought: 144, alliance_cruiser: 432, alliance_frigate: 720 } },
         sideB: { faction: 'reaper', name: 'Reaper pressure', formation: 'strike_wedge', counts: { reaper_capital: 192, reaper_destroyer: 720 } } });
     this.startBattle(config, { replay: true });
     this.battle!.startBenchmark(scene);
-    this.toast(scene === 'armada' ? 'ARMADA · DEPLOYING 4,096 SHIPS' : 'BENCHMARK: THE FLEETS CLOSE, THEN 30 SECONDS ARE MEASURED');
+    this.toast(scene === 'armada' ? 'ARMADA · DEPLOYING 4,096 SHIPS'
+      : scene === 'four-fleets' ? 'FOUR FLEETS · DEPLOYING 12,351 SHIPS'
+      : 'THE FLEETS CLOSE, THEN 30 SECONDS ARE MEASURED');
   }
 
   /** The last benchmark report, for anything that drives the page from outside. */
@@ -1849,7 +2083,7 @@ export class App {
         el('div', { class: 'panel-title' }, 'BENCHMARK RESULT'),
         el('h2', {}, report.scene),
         el('p', { class: 'dim' }, [
-          scene === 'armada' ? 'Strict Lore · Deep space · 3D · 24 km · Seed 42 · ' : `${report.ships.toLocaleString('en-US')} active · Seed ${report.scenario?.seed} · `,
+          report.deployment ? report.deployment + ' · ' : `${report.ships.toLocaleString('en-US')} active · Seed ${report.scenario?.seed} · `,
           `${report.width} × ${report.height} · ${report.quality.toUpperCase()} · ${report.seconds.toFixed(2)} s measured`,
         ]),
         el('div', { class: 'pace-metrics' }, [

@@ -72,6 +72,23 @@ it('preserves fractional time and freezes the clock across speed changes and lon
   expect(remote.tick).toBe(2);
 });
 
+it('plays three quarters of a second at the same fixed step and returns to real time', () => {
+  const {stream, display, remote, reference} = setup();
+  stream.receive({type: 'stream', speed: .75}, 0);
+  display(stream.poll(0)!, 0);
+  for (let now = 10; now <= 1250; now += 10) {
+    const reply = stream.poll(now);
+    if (reply) display(reply, now);
+    if (now === 1000) {
+      expect(remote.tick).toBe(15);
+      stream.receive({type: 'stream', speed: 1}, now);
+    }
+  }
+  for (let i = 0; i < 20; i++) reference.step();
+  expect(remote.tick).toBe(reference.tick);
+  expect(remote.ships.map(s => s.pos)).toEqual(reference.ships.map(s => s.pos));
+});
+
 it('sends paused orders without advancing and stops waking at the end of battle', () => {
   const {stream, display, remote, reference} = setup();
   const fleetId = reference.ships[0].fleetId;

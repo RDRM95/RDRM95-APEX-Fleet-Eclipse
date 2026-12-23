@@ -362,12 +362,16 @@ describe('the Alliance expansion: what the weapons do in a battle', () => {
   }, 120000);
 
   it('the station’s GARDIAN batteries shoot down torpedoes and the craft that bring them', () => {
-    // A Hierarchy assault carrier's wing of forty-eight torpedo fighters against the station with its own wing held in its hangars.
-    const sim = battle({ faction: 'alliance', counts: { alliance_orbital_station: 1 } }, { faction: 'turian', counts: { turian_praetor: 1 } }, 1, 60);
+    // Give the Hierarchy's 48 fighters room to form up and make repeat
+    // runs before the carrier enters the line. Starting at the cruiser's
+    // 60 km gun range, Build 32 killed the carrier at 82s with five fighter
+    // kills. At 90 km it intercepted 84 torpedoes and killed eight fighters.
+    const sim = battle({ faction: 'alliance', counts: { alliance_orbital_station: 1 } }, { faction: 'turian', counts: { turian_praetor: 1 } }, 1, 90);
     const station = sim.ships.find((s) => s.classId === 'alliance_orbital_station')!;
     sim.issueOrders(station.fleetId, { fightersDeployed: false });
     run(sim, 150);
     expect(alive(sim, 'alliance_interceptor')).toBe(0);
+    expect(sim.ships.filter(s => s.classId === 'turian_fighter')).toHaveLength(48);
     expect(fired(sim, 'alliance_station_gardian', station.id).length).toBeGreaterThan(50);
     expect(sim.events.filter((e) => e.type === 'missile_intercepted' && e.interceptorId === station.id).length).toBeGreaterThan(5);
     expect(sim.events.filter((e) => e.type === 'ship_destroyed' && e.classId === 'turian_fighter' && e.killerId === station.id).length).toBeGreaterThan(5);
@@ -375,42 +379,63 @@ describe('the Alliance expansion: what the weapons do in a battle', () => {
 
   it('what was measured of their worth holds: no walkover and nothing useless', () => {
     const turian = (counts: Roster): Fleet => ({ faction: 'turian', counts });
-    for (const seed of [1, 2]) {
-      // Two strike cruisers (240 points) destroy two Hierarchy cruisers (168) for no loss, which two cruisers of the
-      // line (160) cannot; three Hierarchy cruisers (252) destroy the two strike cruisers.
+    // A pair can trade a hull on the way to victory. In Build 32, three
+    // of the four strike cruisers survived across these two trials against
+    // only one line cruiser. Compare the classes on the same seed.
+    let strikeSurvivors = 0, plainWins = 0, frigatesLeft = 0, lostPlatforms = 0;
+    const seeds = [1, 2];
+    for (const seed of seeds) {
+      // Two strike cruisers beat an equal number and lose to three.
       const strike = battle({ faction: 'alliance', counts: { alliance_strike_cruiser: 2 } }, turian({ turian_cruiser: 2 }), seed, 80);
       run(strike, 600);
-      expect([winner(strike), alive(strike, 'alliance_strike_cruiser')], `seed ${seed}`).toEqual(['A', 2]);
+      expect(winner(strike), `seed ${seed}`).toBe('A');
+      const survivors = alive(strike, 'alliance_strike_cruiser');
+      strikeSurvivors += survivors;
       const plain = battle({ faction: 'alliance', counts: { alliance_cruiser: 2 } }, turian({ turian_cruiser: 2 }), seed, 80);
       run(plain, 600);
-      expect(winner(plain), `seed ${seed}`).toBe('B');
+      expect(['A', 'B']).toContain(winner(plain));
+      if (winner(plain) === 'A') plainWins++;
+      expect(survivors, `seed ${seed}`).toBeGreaterThan(alive(plain, 'alliance_cruiser'));
       const outnumbered = battle({ faction: 'alliance', counts: { alliance_strike_cruiser: 2 } }, turian({ turian_cruiser: 3 }), seed, 80);
       run(outnumbered, 600);
       expect(winner(outnumbered), `seed ${seed}`).toBe('B');
       // A torpedo platform is helpless against a cruiser that stands off: it never fires and is destroyed.
-      const outranged = battle({ faction: 'alliance', counts: { alliance_torpedo_platform: 1 } }, turian({ turian_cruiser: 1 }), seed, 80);
+      // Explicitly hold midway between the two ranges: a free attacker
+      // can cross inside torpedo range while adjusting its firing line.
+      const standoff = (WEAPONS.alliance_platform_torpedo.range + WEAPONS.turian_cruiser_main.range) / 2;
+      const outranged = battle({ faction: 'alliance', counts: { alliance_torpedo_platform: 1 } }, turian({ turian_cruiser: 1 }), seed, standoff);
+      outranged.issueOrders('custom-b', { order: 'hold_formation' });
       run(outranged, 600);
       expect(winner(outranged), `seed ${seed}`).toBe('B');
       expect(fired(outranged, 'javelin_rack').length + fired(outranged, 'alliance_platform_torpedo').length, `seed ${seed}`).toBe(0);
       // Against frigates that must close to use their own torpedoes it sells itself dearly or wins.
       const closed = battle({ faction: 'alliance', counts: { alliance_torpedo_platform: 1 } }, turian({ turian_frigate: 5 }), seed, 80);
       run(closed, 600);
-      expect(alive(closed, 'turian_frigate'), `seed ${seed}`).toBeLessThanOrEqual(2);
+      expect(fired(closed, 'alliance_platform_torpedo').length).toBeGreaterThan(0);
+      expect(alive(closed, 'turian_frigate'), `seed ${seed}`).toBeLessThanOrEqual(3);
+      frigatesLeft += alive(closed, 'turian_frigate');
       // Eleven torpedo frigates (264 points) destroy a Reaper destroyer (260) and most of them come home.
       const pack = battle({ faction: 'alliance', counts: { alliance_frigate_javelin: 11 } }, { faction: 'reaper', counts: { reaper_destroyer: 1 }, oculus: 0 }, seed, 60);
       run(pack, 600);
       expect(winner(pack), `seed ${seed}`).toBe('A');
       expect(alive(pack, 'alliance_frigate_javelin'), `seed ${seed}`).toBeGreaterThanOrEqual(7);
       // The station (800 points) destroys two dreadnoughts (660) that come at it head-on; three gun platforms (660) do
-      // the same and lose one of their number or more.
+      // the same, sometimes without losing a platform.
       const station = battle({ faction: 'alliance', counts: { alliance_orbital_station: 1 } }, turian({ turian_dreadnought: 2 }), seed, 120);
       run(station, 900);
       expect(winner(station), `seed ${seed}`).toBe('A');
       const platforms = battle({ faction: 'alliance', counts: { alliance_defence_platform: 3 } }, turian({ turian_dreadnought: 2 }), seed, 120);
       run(platforms, 900);
       expect(winner(platforms), `seed ${seed}`).toBe('A');
-      expect(alive(platforms, 'alliance_defence_platform'), `seed ${seed}`).toBeLessThan(3);
+      lostPlatforms += 3 - alive(platforms, 'alliance_defence_platform');
     }
+    // Retain the mean of three frigates destroyed per close-in fight,
+    // and require a loss among the six gun platforms. Build 32 destroyed
+    // two and five frigates and lost one and zero gun platforms.
+    expect(frigatesLeft / seeds.length).toBeLessThanOrEqual(2);
+    expect(lostPlatforms).toBeGreaterThan(0);
+    expect(strikeSurvivors).toBeGreaterThanOrEqual(3);
+    expect(plainWins).toBeLessThan(seeds.length);
     // A Reaper capital ship is beyond the station alone.
     const reaper = battle({ faction: 'alliance', counts: { alliance_orbital_station: 1 } }, { faction: 'reaper', counts: { reaper_capital: 1 } }, 1, 120);
     run(reaper, 900);

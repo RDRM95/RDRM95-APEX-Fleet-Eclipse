@@ -1,5 +1,6 @@
 import { CONTACT_GLSL, contactUniforms, hdrSamples, updateContacts } from './eclipseDepth';
 import { eclipseEnabled } from './eclipse';
+import type { FilmFinish } from './optics';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -130,7 +131,7 @@ export interface BloomPipeline {
   dispose(): void;
 }
 
-export function createBloomPipeline(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, config: BloomConfig, reducedFlash = false): BloomPipeline {
+export function createBloomPipeline(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, config: BloomConfig, finish?: FilmFinish, reducedFlash = false): BloomPipeline {
   const composer = new EffectComposer(renderer);
   const depth = eclipseEnabled() && camera instanceof THREE.PerspectiveCamera && renderer.capabilities.logarithmicDepthBuffer;
   const taps = hdrSamples(renderer, config.samples);
@@ -185,6 +186,7 @@ export function createBloomPipeline(renderer: THREE.WebGLRenderer, scene: THREE.
        gl_FragColor.rgb += d * smoothstep(.008, .08, max(gl_FragColor.r,max(gl_FragColor.g,gl_FragColor.b))) / 255.;`,
     );
   }
+  finish?.attach(outputPass);
   // The overlay. It cannot be drawn into the scene's own target after the scene: that target is multisampled, and
   // once it has been resolved for the next pass its samples may be thrown away, so a second scene drawn into it
   // may find nothing under it. It has its own target, and one full-screen pass lays it over the resolved scene.

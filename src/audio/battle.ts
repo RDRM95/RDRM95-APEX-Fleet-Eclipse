@@ -1,7 +1,11 @@
+import { WEAPONS } from '@/data/weapons';
+import { shieldStyle } from '@/rendering/visualWeight';
+import { signatureCues } from './signatures';
 import { KM } from '@/rendering/geometry';
 import type { Vec3 } from '@/core/vec3';
 import type { MetalStream } from './stream';
 import type { BattleEvent, ShipState } from '@/simulation/types';
+import { exteriorGain, MIN_EVENT_LEVEL } from './field';
 import { panOf, type AudioEngine, type SoundId } from './engine';
 
 type Listener = { position: Vec3; matrixWorld: { elements: ArrayLike<number> } };
@@ -13,34 +17,43 @@ type Traffic = Pick<ShipState, 'id' | 'role' | 'alive' | 'escaped' | 'vel' | 'po
 class Contact {
   private priority = 0;
   private level = 0;
-  private pan = 0;
-  private range = 0;
+  private x = 0;
+  private y = 0;
+  private z = 0;
+  get score(): number { return this.priority; }
   private aboard = false;
   private accent?: SoundId;
+  private hold?: number;
 
   constructor(private readonly exterior: SoundId, private readonly interior: SoundId) {}
 
-  offer(camera: Listener, position: Vec3, worldUnits: number, strength: number, aboard: boolean, accent?: SoundId) {
-    if (!(strength > 0)) return;
-    const x = position.x / worldUnits - camera.position.x / KM;
-    const y = position.y / worldUnits - camera.position.y / KM;
-    const z = position.z / worldUnits - camera.position.z / KM;
-    const d2 = x * x + y * y + z * z;
-    const score = aboard ? 2 + strength : strength * (accent ? 1.18 : 1) / (1 + d2 / 144);
-    if (score <= this.priority || score < 0.02) return;
+  offer(camera: Listener, position: Vec3, worldUnits: number, strength: number, aboard: boolean, accent?: SoundId, hold?: number) {
+    if (!(strength > 0) || !Number.isFinite(strength)) return;
+    const x = position.x / worldUnits, y = position.y / worldUnits, z = position.z / worldUnits;
+    const dx = x - camera.position.x / KM, dy = y - camera.position.y / KM, dz = z - camera.position.z / KM;
+    const audible = aboard ? strength : strength * exteriorGain(Math.sqrt(dx * dx + dy * dy + dz * dz));
+    // Ordering is independent of audibility. The old inverse-square rank
+    // also acted as a hard mute, even for hits the mixer could still hear.
+    const score = aboard ? 2 + strength : audible * (accent ? 1.18 : 1);
+    if (score <= this.priority || audible < MIN_EVENT_LEVEL) return;
     this.priority = score;
     this.level = strength;
     this.aboard = aboard;
     this.accent = accent;
-    this.range = Math.sqrt(d2);
-    const right = camera.matrixWorld.elements;
-    this.pan = panOf(x * right[0] + y * right[1] + z * right[2], this.range);
+    this.hold = hold;
+    this.x = x; this.y = y; this.z = z;
   }
 
-  flush(audio: Pick<AudioEngine, 'play'>) {
+  flush(audio: Pick<AudioEngine, 'play'>, camera: Listener, speed = 1) {
     if (!this.priority) return;
-    if (this.aboard) audio.play(this.interior, 0, this.level, this.pan * 0.35);
-    else audio.play(this.accent ?? this.exterior, this.range, this.level, this.pan);
+    // The camera has moved since simulation/worker events were received.
+    const x = this.x - camera.position.x / KM, y = this.y - camera.position.y / KM, z = this.z - camera.position.z / KM;
+    const right = camera.matrixWorld.elements;
+    const range = Math.sqrt(x * x + y * y + z * z);
+    const pan = panOf(x * right[0] + y * right[1] + z * right[2], range);
+    if (this.aboard) audio.play(this.interior, 0, this.level, pan * .35);
+    else if (this.hold) audio.play(this.exterior, range, this.level, pan, undefined, this.hold / Math.max(.1, speed));
+    else audio.play(this.accent ?? this.exterior, range, this.level, pan);
     this.priority = 0;
   }
 }
@@ -63,18 +76,41 @@ class StreamChannel {
     const dz = ship.pos.z - camera.position.z / KM;
     const d2 = dx * dx + dy * dy + dz * dz;
     if (this.pending && (this.pending.aboard || (!aboard && this.pending.range ** 2 <= d2))) return;
-    const r = camera.matrixWorld.elements;
-    const range = Math.sqrt(d2);
-    this.pending = { ship, index, aboard, range, pan: panOf(dx * r[0] + dy * r[1] + dz * r[2], range) };
+    // Pan is resolved after the camera moves for this frame.
+    this.pending = { ship, index, aboard, range: Math.sqrt(d2), pan: 0 };
   }
 
-  update(audio: ListenerMix, speed: number) {
+  private locate(source: Emission, camera: Listener) {
+    const dx = source.ship.pos.x - camera.position.x / KM;
+    const dy = source.ship.pos.y - camera.position.y / KM;
+    const dz = source.ship.pos.z - camera.position.z / KM;
+    const r = camera.matrixWorld.elements;
+    source.range = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    source.pan = panOf(dx * r[0] + dy * r[1] + dz * r[2], source.range);
+  }
+
+  update(audio: ListenerMix, speed: number, camera: Listener, aboardId?: string | null) {
     const active = this.live;
     if (active && (!active.ship.alive || active.ship.escaped || !(active.ship.weapons[active.index]?.beamRemaining > 0))) {
       this.voice?.stop();
       this.live = this.voice = undefined;
     }
-    if (this.pending && (!this.live || this.pending.aboard && !this.live.aboard)) {
+    if (this.live) {
+      this.locate(this.live, camera);
+      if (aboardId !== undefined && this.live.aboard !== (this.live.ship.id === aboardId)) {
+        this.voice?.stop(false);
+        this.voice = undefined;
+        this.live.aboard = this.live.ship.id === aboardId;
+      }
+    }
+    if (this.pending) {
+      this.locate(this.pending, camera);
+      if (aboardId !== undefined) this.pending.aboard = this.pending.ship.id === aboardId;
+    }
+    // Keep the current sound unless a new emitter is substantially closer,
+    // or the listener has taken the controls of a different ship.
+    if (this.pending && (!this.live || (!this.live.aboard &&
+        (this.pending.aboard || exteriorGain(this.pending.range) > 2 * exteriorGain(this.live.range))))) {
       this.voice?.stop(false);
       this.voice = undefined;
       this.live = this.pending;
@@ -92,13 +128,16 @@ class StreamChannel {
     if (!w) { this.stop(); return; }
     const kind = w.def.id === 'ascendant_main_beam' ? 'ascendant' : w.def.id === 'reaper_destroyer_beam' ? 'destroyer' : 'capital';
     this.voice ??= audio.startReaperStream?.(kind, range, pan, aboard, !this.attacked);
+    if (!aboard) this.voice?.relocate?.(range, pan);
     this.attacked = true;
     // An accelerated frame can contain both the launch and the end of a burst.
     if (!ship.alive || ship.escaped || !(w.beamRemaining > 0)) {
       this.stop();
       return;
     }
-    this.voice?.sustain(w.beamRemaining / speed);
+    const seconds = w.beamRemaining / speed;
+    if (w.def.beamDuration) this.voice?.sustain(seconds, w.def.beamDuration, speed);
+    else this.voice?.sustain(seconds);
   }
 
   stop() {
@@ -118,10 +157,25 @@ export class BattleAcoustics {
   private lastPass = -Infinity;
   private lastFighter?: string;
 
+  private readonly emissions = new Map<SoundId, Contact>();
+  private readonly volley: Contact[] = [];
   private readonly largeStream = new StreamChannel();
   private readonly smallStream = new StreamChannel();
 
   constructor(private readonly audio: ListenerMix, private readonly camera: Listener) {}
+
+  signature(ship: ShipState, index: number, aboard = false): boolean {
+    const cue = signatureCues(ship.weapons[index]?.def);
+    if (!cue) return false;
+    if (aboard) this.audio.play(cue.fire, 0, cue.level * .54, 0, undefined, cue.hold, true);
+    else this.emit(cue.fire, ship.pos, cue.level, cue.hold);
+    return true;
+  }
+
+  charge(ship: ShipState, weapon: ShipState['weapons'][number]) {
+    const cue = signatureCues(weapon.def);
+    if (cue?.charge) this.emit(cue.charge, ship.pos, cue.level * .7);
+  }
 
   reaperStream(ship: ShipState, index: number, aboard: boolean) {
     const channel = ship.weapons[index]?.def.id === 'reaper_destroyer_beam' ? this.smallStream : this.largeStream;
@@ -136,20 +190,28 @@ export class BattleAcoustics {
   /** Projectile contacts use simulation coordinates. Beam contacts come from
    * the rendered field and are in scene units. A penetrating hit can sound
    * both the barrier response and the plating it reached underneath. */
-  impact(position: Vec3, field: number, hull: number, aboard: boolean, sceneUnits = false) {
+  impact(position: Vec3, field: number, hull: number, aboard: boolean, sceneUnits = false, faction = '') {
     const scale = sceneUnits ? KM : 1;
-    if (field > 0) this.field.offer(this.camera, position, scale, Math.min(1, Math.sqrt(field / 800)), aboard);
+    if (field > 0) this.field.offer(this.camera, position, scale, Math.min(1, Math.sqrt(field / 800)), aboard, shieldStyle(faction) === 'energy' ? 'shield_hit' : undefined);
     if (hull > 0) this.plate.offer(this.camera, position, scale, Math.min(1, Math.sqrt(hull / 600)), aboard);
   }
 
   /** Use the state at this hit. By the next render the target may have
    * taken an entire salvo. A reserved charge alone never implies entry. */
-  projectile(e: Extract<BattleEvent, { type: 'projectile_impact' }>, aboard: boolean) {
+  projectile(e: Extract<BattleEvent, { type: 'projectile_impact' }>, aboard: boolean, faction = '') {
+    const hit = e.weaponId && signatureCues(WEAPONS[e.weaponId])?.impact;
+    // A field that stops the shot gets a single response. Only genuine
+    // penetration produces both a shield response and a strike on plating.
+    const electrical = !aboard && hit === 'overload_impact' && shieldStyle(faction) === 'kinetic' && !e.barriersCollapsed;
     if (e.barriersCollapsed) {
       const energy = Math.max(e.damage, e.barrierDamage);
-      this.overload(e.pos, aboard ? 1 : Math.min(1, Math.sqrt(energy / 1800)), aboard, energy);
-    } else if (e.barrierDamage > 0) {
-      this.impact(e.pos, e.barrierDamage, 0, aboard);
+      this.overload(e.pos, aboard ? 1 : Math.min(1, Math.sqrt(energy / 1800)), aboard, energy, faction);
+    } else if (e.barrierDamage > 0 && !electrical) {
+      this.impact(e.pos, e.barrierDamage, 0, aboard, false, faction);
+    }
+    if (!aboard && hit && (e.hullDamage > 0 || (electrical && e.barrierDamage > 0))) {
+      this.emit(hit, e.pos, Math.min(1, Math.sqrt((e.hullDamage || e.barrierDamage) / 600)));
+      return;
     }
     // Klendagon already has a dedicated exterior impact at the strike point.
     if (!(e.hullDamage > 0) || (!aboard && e.weaponId === 'klendagon_rift')) return;
@@ -158,16 +220,32 @@ export class BattleAcoustics {
     this.plate.offer(this.camera, e.pos, 1, Math.min(1, Math.sqrt(e.hullDamage / 600)), aboard, accent);
   }
 
-  overload(position: Vec3, strength: number, aboard: boolean, damage = 0) {
-    this.collapse.offer(this.camera, position, 1, strength, aboard, damage >= 1200 ? 'field_rupture' : undefined);
+  overload(position: Vec3, strength: number, aboard: boolean, damage = 0, faction = '') {
+    this.collapse.offer(this.camera, position, 1, strength, aboard, shieldStyle(faction) === 'energy' ? 'shield_down' : damage >= 1200 ? 'field_rupture' : undefined);
   }
 
-  flush(speed = 1) {
-    this.largeStream.update(this.audio, speed);
-    this.smallStream.update(this.audio, speed);
-    this.collapse.flush(this.audio);
-    this.plate.flush(this.audio);
-    this.field.flush(this.audio);
+  /** Select before applying cooldowns. A thousand distant events of one
+   * kind must not take the near event's only voice in this frame. */
+  emit(id: SoundId, position: Vec3, intensity: number, hold?: number) {
+    let slot = this.emissions.get(id);
+    if (!slot) {
+      slot = new Contact(id, id);
+      this.emissions.set(id, slot);
+    }
+    const queued = slot.score > 0;
+    slot.offer(this.camera, position, 1, intensity, false, undefined, hold);
+    if (!queued && slot.score) this.volley.push(slot);
+  }
+
+  flush(speed = 1, aboardId?: string | null) {
+    this.largeStream.update(this.audio, speed, this.camera, aboardId);
+    this.smallStream.update(this.audio, speed, this.camera, aboardId);
+    this.collapse.flush(this.audio, this.camera);
+    this.plate.flush(this.audio, this.camera);
+    this.field.flush(this.audio, this.camera);
+    if (this.volley.length > 1) this.volley.sort((a, b) => b.score - a.score);
+    for (const slot of this.volley) slot.flush(this.audio, this.camera, speed);
+    this.volley.length = 0;
   }
 
   /** Observe at most ten times a simulated second. Predict the closest

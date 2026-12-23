@@ -111,7 +111,7 @@ function asariLine(L: number, fit: AsariFit): BuiltShip {
   if (fit.ventral) sweptSurface(parts, L, fit.ventral, -Math.PI / 2, -0.02, 0.014 * k);
   if (fit.collar) {
     const r = 0.104 * k * L;
-    parts.accent.push(new THREE.TorusGeometry(r, 0.009 * L, 6, 28).scale(1, 0.47, 1).translate(0, -0.003 * L, 0.1 * L));
+    parts.accent.push(new THREE.TorusGeometry(r, 0.009 * L, 6, 24).scale(1, 0.47, 1).translate(0, -0.003 * L, 0.1 * L));
     parts.windows.push(
       new THREE.TorusGeometry(r * 0.97, 0.003 * L, 4, 28).scale(1, 0.47, 1).translate(0, -0.003 * L, 0.11 * L),
     );
@@ -176,6 +176,28 @@ function asariLine(L: number, fit: AsariFit): BuiltShip {
           { sides: 10, power: 2.4 },
         ).scale(L, L, L),
       );
+    }
+  }
+  // Long divided petals on the courier, a deep, downturned double keel
+  // on the cruiser, and split trailing edges on the flagship's great sails.
+  // Their roots key into the original lens or the swept leading spar.
+  for (const side of [-1, 1]) {
+    const leaf = (rows:number[][]) => loft(rows.map(([z,x,y,w,top]) => ({z,x:x*side,y,w,top})),
+      { sides: 8, power: 2.15 }).scale(L,L,L);
+    if (!fit.dorsal) {
+      parts.hull.push(leaf([[.19,.087,.013,.014,.007],[.06,.128,.013,.026,.008],
+        [-.075,.182,.013,.024,.009],[-.204,.211,.021,.016,.006],[-.306,.226,.049,.002,.0015]]));
+      parts.accent.push(leaf([[.085,.128,.019,.003,.002],[-.076,.191,.02,.007,.003],
+        [-.2,.219,.025,.006,.002],[-.297,.225,.046,.002,.001]]));
+    } else if (!fit.collar) {
+      parts.hull.push(leaf([[.17,.073,.002,.015,.009],[.08,.107,-.005,.028,.012],
+        [-.02,.145,-.013,.036,.019],[-.117,.162,-.046,.024,.017],[-.228,.172,-.094,.008,.006],
+        [-.295,.161,-.131,.001,.002]]));
+      parts.accent.push(leaf([[.07,.113,-.015,.004,.003],[-.03,.154,-.028,.009,.004],
+        [-.136,.17,-.064,.006,.003],[-.227,.172,-.098,.002,.002]]));
+    } else {
+      parts.hull.push(leaf([[.048,.097,.003,.013,.007],[-.104,.179,.014,.04,.016],
+        [-.235,.237,.019,.036,.012],[-.342,.267,.042,.018,.007],[-.413,.257,.063,.002,.0017]]));
     }
   }
   // The main gun under the bow, and the drive ring at the stern.

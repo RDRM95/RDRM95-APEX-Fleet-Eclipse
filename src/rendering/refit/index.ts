@@ -1,7 +1,9 @@
+import { migrantRefit } from './migrant';
 import { Box3, Mesh, type Group, Vector3 } from 'three';
 import { getShipTemplate } from '../ships';
 import { SHIP_CLASSES } from '@/data/ships';
 import { RefitKit } from './kit';
+import { normandyLineageRefit } from './normandyLineage';
 import { allianceRefit } from './alliance';
 import { alienRefit } from './alien';
 import { reaperRefit } from './reaper';
@@ -22,10 +24,13 @@ export function createRefit(id: string): Group {
     const ship = getShipTemplate(id),
       cls = SHIP_CLASSES[id];
     const k = new RefitKit();
-    const tailored = allianceRefit(id, ship, k) || alienRefit(id, ship, k) || reaperRefit(id, ship, k);
-    const drawingSurface = navalFinish(id, ship, k);
-    if (!tailored && cls.faction !== 'reaper') serviceRuns(id, drawingSurface, k, cls.role === 'fighter');
-    driveRefit(id, ship, k);
+    if (!normandyLineageRefit(id, ship, k)) {
+      const tailored = allianceRefit(id, ship, k) || alienRefit(id, ship, k) || reaperRefit(id, ship, k);
+      const drawingSurface = navalFinish(id, ship, k);
+      if (!tailored && cls.faction !== 'reaper') serviceRuns(id, drawingSurface, k, cls.role === 'fighter');
+      migrantRefit(id, ship, k);
+      driveRefit(id, ship, k);
+    }
     entry = k.build();
     // Keep even the bevels along the outer edge of swept wings inside the
     // authored bounding box. The template's root may carry an AU scale.

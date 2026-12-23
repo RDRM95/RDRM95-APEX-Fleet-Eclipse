@@ -40,28 +40,42 @@ const one = (test, what) => {
   return found[0];
 };
 const mainName = one((f) => /^index-.*\.js$/.test(f), 'application script');
-const workerName = one((f) => /^simWorker-.*\.js$/.test(f), 'worker script');
+const workers = ['simWorker', 'formationPlanWorker'].map(name => ({
+  name, file: one(f => f.startsWith(name + '-') && f.endsWith('.js'), name),
+}));
 const cssName = one((f) => f.endsWith('.css'), 'style sheet');
-const others = files.filter((f) => ![mainName, workerName, cssName].includes(f));
+const others = files.filter((f) => ![mainName, cssName, ...workers.map(w => w.file)].includes(f));
 if (others.length) throw new Error(`the build has files this script does not carry: ${others.join(', ')}`);
 
 let main = readFileSync(path.join(assets, mainName), 'utf8');
-const worker = readFileSync(path.join(assets, workerName), 'utf8');
+
 const css = readFileSync(path.join(assets, cssName), 'utf8');
 
-// The application starts its worker as a module, by URL. From a file on disk a module worker cannot be loaded
-// even from a Blob, and a classic one can; the worker is built as a plain script, so start it as one.
-if (/^\s*(import|export)\s/m.test(worker.slice(0, 400))) throw new Error('the worker script is a module; it cannot be started from a Blob as a classic worker');
-const escaped = workerName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const start = new RegExp(`new Worker\\((?:(?!new Worker\\().){0,200}?${escaped}(?:(?!new Worker\\().){0,200}?\\{\\s*type\\s*:\\s*["']module["']\\s*\\}\\s*\\)`, 'g');
-const count = (main.match(start) ?? []).length;
-if (count !== 1) throw new Error(`expected the application script to start its worker once in the form known, found ${count}`);
-main = main.replace(start, 'new Worker(globalThis.__simWorkerUrl)');
-if (main.includes(workerName)) throw new Error('a reference to the worker file remains in the application script');
+// file:// cannot fetch module workers. Keep the simulation and the
+// real-time formation planner isolated, each with its own classic script.
+let workerSources = '';
+for (const { name, file: workerName } of workers) {
+  const worker = readFileSync(path.join(assets, workerName), 'utf8');
+  if (/^\s*(import|export)\s/m.test(worker.slice(0, 400))) throw new Error('the worker script is a module; it cannot be started from a Blob as a classic worker');
+  const escaped = workerName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const start = new RegExp(`new Worker\\((?:(?!new Worker\\().){0,200}?${escaped}(?:(?!new Worker\\().){0,200}?\\{\\s*type\\s*:\\s*["']module["']\\s*\\}\\s*\\)`, 'g');
+  const count = (main.match(start) ?? []).length;
+  if (count !== 1) throw new Error(`expected the application script to start its worker once in the form known, found ${count}`);
+  main = main.replace(start, `new Worker(globalThis.__${name}Url)`);
+  if (main.includes(workerName)) throw new Error('a reference to the worker file remains in the application script');
+  workerSources += `<script type="application/octet-stream" id="${name}-source">${Buffer.from(worker, 'utf8').toString('base64')}</script>\n`;
+}
 
 // Inside a <script> element the text may not contain "</script" or "<!--".
 const safe = (js) => js.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
-const starter = `(()=>{const b=atob(document.getElementById('sim-worker-source').textContent.trim());const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);globalThis.__simWorkerUrl=URL.createObjectURL(new Blob([u],{type:'text/javascript'}));})();`;
+const starter = `for(const name of ${JSON.stringify(workers.map(w=>w.name))}){
+  const element=document.getElementById(name+'-source');
+  const b=atob(element.textContent.trim());
+  const u=new Uint8Array(b.length);
+  for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
+  globalThis['__'+name+'Url']=URL.createObjectURL(new Blob([u],{type:'text/javascript'}));
+  element.remove();
+}`;
 
 let revision = 'source-archive';
 try {
@@ -76,8 +90,7 @@ html = html.replace(/\s*<script type="module"[^>]*src="[^"]*"[^>]*><\/script>/g,
   .replace(/\s*<link rel="stylesheet"[^>]*>/g, '');
 if (/assets\//.test(html)) throw new Error('the page still refers to a file under assets/');
 html = html.replace('</head>', () => `  <style>\n${css.replace(/<\/style/gi, '<\\/style')}\n</style>\n  </head>`);
-html = html.replace('</body>', () => `  <script type="application/octet-stream" id="sim-worker-source">${Buffer.from(worker, 'utf8').toString('base64')}</script>\n`
-  + `    <script>${starter}</script>\n    <script type="module">\n${safe(main)}\n</script>\n  </body>`);
+html = html.replace('</body>', () => workerSources + `    <script>${starter}</script>\n    <script type="module">\n${safe(main)}\n</script>\n  </body>`);
 
 mkdirSync(path.dirname(out), { recursive: true });
 writeFileSync(out, html);

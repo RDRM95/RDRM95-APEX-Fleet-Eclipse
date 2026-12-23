@@ -10,5 +10,8 @@ export const BATTLESPACE_SCALE = 0.4;
 
 /** User-facing distances are in unscaled km. */
 export const FTL_MIN_OPENING_KM = 300;
+/** At intermediate distances a commander may opt in, but neither side jumps by default. */
+export const FTL_COMMAND_KM = 140;
+export const FTL_TRANSIT_SECONDS = 1.6;
 export const FTL_SPOOL_SECONDS = 6;
 export const FTL_MIN_EXIT_KM = 80;

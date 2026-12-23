@@ -15,13 +15,16 @@ interface Focus {
   eye: T.Vector3;
   field: number;
   sky?: boolean;
+  moving?: boolean;
+  minAspect?: number;
 }
 const landmarks: Record<string, string> = {
   Luna: 'The Moon keeps one hemisphere turned toward Earth. From the Alliance facilities on Luna, the planet dominates the sky.',
   Menae: 'Palaven fills the sky above the main turian staging ground. The Hierarchy coordinates the defence of the homeworld from this moon.',
   Nanus: 'The second moon of Palaven shares the Trebia sky with Menae. The fleet is fighting below, between the moons and the planet.',
   Pluto: 'At the edge of Sol, the discovery that Charon housed a frozen mass relay opened the route to Arcturus.',
-  Presidium: 'The Presidium ring houses the embassies. At the centre of the ring the Citadel Tower rises above the station.',
+  Presidium: 'The Presidium ring houses the embassies. The Citadel Tower reaches from the inner rim toward the axis of the station.',
+  'Relay core': 'Nested rings turn around a suspended blue core. The paired rails mark the departure corridor to Arcturus.',
 };
 const vec = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const sky = (label: string, center: T.Vector3, field: number): Focus => ({ label, center, eye: vec(), field, sky: true });
@@ -29,7 +32,13 @@ const sky = (label: string, center: T.Vector3, field: number): Focus => ({ label
 function targets(id: LocationId, env: EnvironmentBuild): Focus[] {
   const title = LOCATIONS[id].name;
   const foci: Focus[] = [];
-  if (id === 'relay') foci.push({ label: title, center: vec(1250, 220, -1650), eye: vec(1560, 380, -570), field: 34 });
+  if (id === 'relay') {
+    const relay = env.group.getObjectByName('charon-mass-relay')!;
+    const center = relay.getWorldPosition(vec());
+    foci.push({ label: title, center, eye: center.clone().add(vec(310,160,1080)), field: 34, moving: true, minAspect: 1.32 });
+    const core = relay.getObjectByName('Relay field core')!.getWorldPosition(vec());
+    foci.push({ label: 'Relay core', center: core, eye: core.clone().add(vec(-64,42,315)), field: 38, moving: true });
+  }
   if (env.planet) {
     const center = env.planet.position;
     const radius = (env.planet.geometry as T.SphereGeometry).parameters.radius;
@@ -91,9 +100,12 @@ export function openAtlas(app: App, start: LocationId, choose: (id: LocationId) 
   const spherical = new T.Spherical();
   const offset = vec();
   let field = 0;
-  let frame = 0;
-  const draw = () => {
+  let frame = 0, motionTimer = 0;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const openedAt = performance.now();
+  const draw = (now: number) => {
     frame = 0;
+    clearTimeout(motionTimer);
     if (!renderer || !focus || !panel.open || !canvas.clientWidth) return;
     const w = canvas.clientWidth, h = Math.max(1, canvas.clientHeight);
     if (w !== size.x || h !== size.y) {
@@ -101,7 +113,11 @@ export function openAtlas(app: App, start: LocationId, choose: (id: LocationId) 
       size.set(w, h);
     }
     camera.aspect = w / h;
-    camera.fov = field;
+    // The gate is wider than the usual globe view. Keep the tips on
+    // screen even in a narrow atlas window, preserving manual zoom.
+    camera.fov = focus.minAspect && camera.aspect < focus.minAspect
+      ? Math.min(130,T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(field/2))*focus.minAspect/camera.aspect)))
+      : field;
     camera.updateProjectionMatrix();
     offset.setFromSpherical(spherical);
     if (focus.sky) {
@@ -110,6 +126,12 @@ export function openAtlas(app: App, start: LocationId, choose: (id: LocationId) 
     } else {
       camera.position.copy(focus.center).add(offset);
       camera.lookAt(focus.center);
+    }
+    if (focus.moving && environment?.animateLandmark && !reducedMotion.matches && !app.prefs.graphics.reducedFlash) {
+      environment.animateLandmark(Math.max(0, now-openedAt)*.001);
+      // Keep all other views demand-driven. Do not keep a WebGL frame
+      // running for Pluto, which shares this environment with the gate.
+      motionTimer = window.setTimeout(invalidate, 24);
     }
     renderer.render(scene, camera);
     zoom.value = (focus.field / field).toFixed(1) + '×';
@@ -208,8 +230,11 @@ export function openAtlas(app: App, start: LocationId, choose: (id: LocationId) 
   };
   const resize = new ResizeObserver(invalidate);
   resize.observe(canvas);
+  reducedMotion.addEventListener('change', invalidate);
   panel.onclose = () => {
     resize.disconnect();
+    clearTimeout(motionTimer);
+    reducedMotion.removeEventListener('change', invalidate);
     cancelAnimationFrame(frame);
     if (environment) disposeEnvironment(environment);
     renderer?.dispose();

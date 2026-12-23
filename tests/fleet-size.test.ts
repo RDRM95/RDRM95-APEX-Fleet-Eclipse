@@ -63,6 +63,18 @@ describe('Fleet builder deployment sizes', () => {
     expect(deploymentSummary(fourFleetPreset())).toMatchObject({ starting: 12351, later: 0 });
   });
 
+  it('counts a named design in every active fleet and scheduled wave without duplicating its class', () => {
+    const setup = fourFleetPreset();
+    setup.sideB.counts = { sovereign: 4 };
+    setup.extraB![0].counts = { sovereign: 3 };
+    setup.extraB![0].arrivalTime = 10;
+    setup.reinforcementCounts = { sovereign: 2 };
+    setup.reinforcementTime = 30;
+    expect(deploymentSummary(setup)).toEqual({ starting: 9249, later: 5, total: 9254, classes: 9 });
+    setup.reinforcementTime = 0;
+    expect(deploymentSummary(setup)).toEqual({ starting: 9249, later: 3, total: 9252, classes: 9 });
+  });
+
   it('distinguishes hulls and classes, counts extra fleets once, and skips disabled waves', () => {
     expect(deploymentSummary(custom)).toEqual({ starting: 6, later: 16, total: 22, classes: 4 });
     expect(deploymentSummary({ ...custom, reinforcementTime: 0 })).toEqual({ starting: 6, later: 7, total: 13, classes: 3 });

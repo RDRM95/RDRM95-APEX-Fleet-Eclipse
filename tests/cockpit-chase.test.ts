@@ -128,6 +128,30 @@ describe('the instruments', () => {
     sideA: { faction: 'alliance', name: 'A', formation: 'line_abreast', counts: { alliance_carrier: 1, alliance_dreadnought: 1 } },
     sideB: { faction: 'reaper', name: 'B', formation: 'line_abreast', counts: { reaper_capital: 1 } } } as never));
 
+  it('identifies only the first SR-2 crew and clears travel cues on both bridges and optics', () => {
+    const sim = new BattleSimulation(buildCustomBattle({
+      seed: 52, rulesId: 'prime_apex', environment: 'deep_space', startingDistanceKm: 120,
+      sideA: { faction: 'alliance', name: 'A', formation: 'line_abreast', counts: { normandy_sr2: 2 } },
+      sideB: { faction: 'reaper', name: 'B', formation: 'line_abreast', counts: { reaper_capital: 1 } },
+    }));
+    const [lead, support] = sim.ships.filter(s => s.classId === 'normandy_sr2');
+    const enemy = sim.ships.find(s => s.faction === 'reaper')!;
+    expect(cockpitReadout(lead, enemy).title).toContain('SHEPARD / JOKER');
+    expect(cockpitReadout(support, enemy).title).toBe(support.name.toUpperCase() + ' · SR-2');
+    for (const ship of [lead, support, enemy]) {
+      ship.barriers = ship.maxBarriers * .67;
+      const before = cockpitReadout(ship, undefined);
+      ship.travel = true;
+      const moving = cockpitReadout(ship, undefined);
+      expect(moving.left[0]).toContain('TRAVEL');
+      expect(moving.style === 'optic' ? moving.right : moving.left).toContain(
+        moving.style === 'optic' ? 'FIELD ↓ 67 %' : 'BARRIER ↓ 67 %');
+      expect(moving.left.length).toBe(before.left.length);
+      ship.travel = false;
+      expect(cockpitReadout(ship, undefined)).toEqual(before);
+    }
+  });
+
   it('a fighter’s canopy shows its speed, hull, gun, torpedoes and target; an Oculus’s optic says it in a Reaper’s words', () => {
     const sim = battle();
     // Fighters and Oculus launch in the first seconds of the battle.

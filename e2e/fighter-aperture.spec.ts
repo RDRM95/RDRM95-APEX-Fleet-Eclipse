@@ -39,17 +39,24 @@ test('the fighter canopy leaves the view through the glass unobstructed', async 
     b.loop(performance.now());
     cancelAnimationFrame(b.raf);
     const visual = b.view.visuals.get(b.view.followId);
-    const light = b.view.effects.missileMesh;
-    const matrix = light.instanceMatrix.array;
+    // The glow now shares an instanced trail buffer. Its base spill radius
+    // is course.w, independent of the casing's physical length.
+    const torpedoes = b.view.effects.torpedoes;
+    const light = torpedoes.trails.geometry;
+    const head = light.getAttribute('head');
+    const matrix = torpedoes.casings.instanceMatrix.array;
     const eye = b.view.rig.camera.position;
-    const distance = Math.hypot(matrix[12] - eye.x, matrix[13] - eye.y, matrix[14] - eye.z);
-    const radius = light.geometry.parameters.radius * Math.hypot(matrix[0], matrix[1], matrix[2]);
+    const distance = Math.hypot(head.getX(0) - eye.x, head.getY(0) - eye.y, head.getZ(0) - eye.z);
+    const offset = Math.hypot(head.getX(0) - matrix[12], head.getY(0) - matrix[13], head.getZ(0) - matrix[14]);
+    const radius = light.getAttribute('course').getW(0);
     return { style: b.cockpitOverlay.root.dataset.style, lod: visual.lod,
       pilotLaunched: b.sim.missiles.some((m: { shooterId: string }) => m.shooterId === b.view.followId),
-      count: light.count, distance, relativeRadius: radius / distance,
+      count: light.instanceCount, casings: torpedoes.casings.count, offset, distance, relativeRadius: radius / distance,
       refit: visual.refit?.visible, hull: visual.built.group.visible, interior: b.view.interiorActive };
   }, config);
-  expect(flight).toMatchObject({ style: 'canopy', lod: 'full', refit: true, hull: true, interior: false, pilotLaunched: true, count: 1 });
+  expect(flight).toMatchObject({ style: 'canopy', lod: 'full', refit: true, hull: true, interior: false, pilotLaunched: true, count: 1, casings: 1 });
+  expect(flight.offset).toBeLessThan(.00001);
+  expect(flight.relativeRadius).toBeGreaterThan(0);
   const frame = page.locator('.cockpit-frame');
   await expect(frame).toBeVisible();
   await expect(page.locator('.cockpit-read.left')).toContainText('SPD');

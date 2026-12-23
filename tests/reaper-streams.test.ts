@@ -49,11 +49,13 @@ describe('Reaper kinetic stream travel and contact', () => {
     tick(); tick();
     expect(target.barriers).toBe(before);
     const initial = { ...tick().end };
+    expect(mirror.streams[0].continuous).toBe(false);
     expect(distance(initial, target.pos)).toBeCloseTo(target.radiusKm);
     expect(target.barriers).toBeLessThan(before);
     tick(); tick(); tick();
     const lastAttached = tick();
     expect(lastAttached.detached).toBe(false);
+    expect(mirror.streams[0].continuous).toBe(true);
     expect(distance(initial, lastAttached.end)).toBeGreaterThan(.01);
     const beforeTail = target.barriers;
     const tail = tick();

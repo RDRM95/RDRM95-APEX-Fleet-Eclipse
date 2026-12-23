@@ -7,8 +7,8 @@ type Strike = Extract<BattleEvent, { type: 'projectile_impact' }>;
 type Internal = Extract<BattleEvent, { type: 'hades_detonation' }>;
 type Vessel = Pick<ShipState, 'pos' | 'vel' | 'lengthKm'>;
 const LIMIT = 40;
-const HELD = 0, TORN = 1, PLATING = 2, VENT = 3;
-const DURATION = [.35, .63, .67, .86];
+const HELD = 0, TORN = 1, PLATING = 2, VENT = 3, EXIT = 4, SHEAR = 5;
+const DURATION = [.35, .63, .67, .86, .57, .44];
 
 /**
  * The spark pool owns the impact flash and debris. NuclearDetonations owns
@@ -72,6 +72,29 @@ void main() {
     width = pairId < 1. ? .139 : .054;
     intensity = pairId < 1. ? 1.05 : .77;
     vTint = mix(vec3(.38,.08,1.55),vec3(.035,.77,1.48),seed);
+  } else if (kind > 4.5) {
+    // A disruptor shears across the contact. The two broken arcs
+    // counter-rotate, lift clear of the plating and fold back together.
+    float arc = roll + pairId*.898 + hand*(time*2.3 + .35) + u*1.46;
+    vec3 radial = a*cos(arc) + b*sin(arc);
+    direction = cross(n,radial);
+    float rise = sin(3.14159*time);
+    float ring = (.25 + .77*rise) * (.89 + .12*hand + .045*noise);
+    p = radial*ring + n*(.075 + (.16 + .21*seed)*rise + .04*noise);
+    width = .058 + .059*seed;
+    intensity = 1.21;
+    vTint = hand < 0. ? vec3(.03,.76,2.25) : vec3(.53,.065,2.35);
+  } else if (kind > 3.5) {
+    // A compact, delayed plume of ejecta travels along the shot line.
+    // Dense, fast strands lead a cooler, splayed fan of torn material.
+    float distanceOut = (time * (1.33 + 1.21 * seed) + u * (.32 + seed*.61)) * reach;
+    float spread = .065 + .087 * pairId;
+    direction = n + tangent * hand * spread;
+    p = direction * distanceOut + crosswise * (.035 * noise + .07 * time) * distanceOut;
+    width = pairId < 1. ? .119 : .034 + .03 * seed;
+    intensity = 1. - .065*pairId;
+    cooling = min(1., time + .38*u + .03*pairId);
+    vTint = mix(vec3(2.3,.63,.095),vec3(1.25,.043,.002),smoothstep(.1,.76,cooling));
   } else {
     // Slender filaments emerge in a fan; the throat is white, edges red.
     // The delayed HADES exhaust has two longer, curling axial streams.
@@ -204,11 +227,12 @@ export class BreachEffects {
   private start(kind: number, point: THREE.Vector3, from: THREE.Vector3 | undefined, ship: Vessel,
     frame: THREE.Object3D | undefined, yieldPoints: number, delay: number, hades = false, centre?: THREE.Vector3) {
     const span = breachSize(yieldPoints, ship.lengthKm*KM);
-    const radius = span * (kind === HELD ? .81 : kind === TORN ? 1.25 : kind === VENT ? 1.36 : 1);
+    const radius = kind === SHEAR ? Math.min(.19 + .16*ship.lengthKm*KM, .82*span)
+      : span * (kind === HELD ? .81 : kind === TORN ? 1.25 : kind === VENT ? 1.36 : 1);
     // Keep near-camera events when a distant broadside fills the pool.
     const size = this.camera ? radius / Math.max(.1,this.camera.position.distanceTo(point)) : .1;
     if (size < .0013) return;
-    const priority = Math.min(.7,size) * (kind === VENT || kind === TORN ? 2 : 1);
+    const priority = Math.min(.7,size) * (kind === VENT || kind === EXIT || kind === TORN ? 2 : 1);
     let slot: Scar | undefined, min = priority;
     for (const s of this.slots) {
       if (!s.life) { slot = s; break; }
@@ -228,7 +252,8 @@ export class BreachEffects {
     s.point.copy(point);
     s.drift.set(ship.vel.x,ship.vel.y,ship.vel.z).multiplyScalar(KM);
     this.centre.set(ship.pos.x,ship.pos.y,ship.pos.z).multiplyScalar(KM);
-    s.normal.subVectors(point,centre ?? this.centre);
+    if (kind === EXIT && from) s.normal.subVectors(point,from);
+    else s.normal.subVectors(point,centre ?? this.centre);
     if (s.normal.lengthSq() < 1e-8 && from) s.normal.subVectors(from,point);
     if (s.normal.lengthSq() < 1e-8) s.normal.set(0,0,1);
     s.normal.normalize();
@@ -246,6 +271,12 @@ export class BreachEffects {
     }
   }
 
+  /** Only a confirmed disruptor hit produces field shear. Interceptions
+   * and crossover missiles still use the ordinary spark pool. */
+  disruptor(point: THREE.Vector3, from: THREE.Vector3 | undefined, ship: Vessel, damage: number, frame?: THREE.Object3D) {
+    if (damage > 0) this.start(SHEAR,point,from,ship,frame,damage,0);
+  }
+
   impact(e: Strike, point: THREE.Vector3, field: THREE.Vector3 | undefined, from: THREE.Vector3 | undefined,
     ship: Vessel, frame?: THREE.Object3D) {
     if (e.damageType !== 'kinetic' || e.glancing || e.damage < 900 || e.weaponId === 'klendagon_rift') return;
@@ -258,6 +289,13 @@ export class BreachEffects {
     if (e.hullDamage > 0 && e.internalDamage === undefined) {
       this.start(PLATING,point,from,ship,frame,e.damage,e.barrierDamage > 0 ? .052 : 0);
     }
+  }
+
+  /** Only called for a verified path through two surfaces. The far vent
+   * uses the same bounded instance pool as other close impact effects. */
+  exit(entry: THREE.Vector3, exit: THREE.Vector3, ship: Vessel, damage: number, frame?: THREE.Object3D) {
+    if (damage <= 0 || exit.distanceToSquared(entry) < 1e-8) return;
+    this.start(EXIT,exit,entry,ship,frame,damage,.075);
   }
 
   internal(e: Internal, entry: THREE.Vector3, centre: THREE.Vector3, ship: Vessel, frame?: THREE.Object3D) {

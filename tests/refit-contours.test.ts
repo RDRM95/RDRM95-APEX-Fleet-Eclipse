@@ -10,6 +10,7 @@ describe('surface-fitted refits', () => {
   it('assigns a complete three-view drawing to every class outside the lofted sets', () => {
     const drawn = new Set(Object.keys(drawings));
     const bespoke = [
+      'normandy_sr2', 'normandy_sr3', 'utah_sr4',
       'alliance_cruiser',
       'alliance_dreadnought',
       'alliance_omaha',

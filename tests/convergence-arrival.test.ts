@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { frameJump, type Jump } from '@/rendering/arrivalCamera';
 import { CameraRig } from '@/rendering/cameras';
 import { KM } from '@/rendering/geometry';
-import { ARRIVAL_SECONDS, coalitionWing, ConvergenceArrival } from '@/rendering/convergenceArrival';
+import { ARRIVAL_SECONDS, DRIVE_WAKE_SECONDS, coalitionWing, ConvergenceArrival } from '@/rendering/convergenceArrival';
 import { buildCustomBattle } from '@/scenarios';
 import { BattleSimulation, SIM_DT } from '@/simulation/battle';
 import { RemoteBattle } from '@/simulation/remoteBattle';
@@ -87,7 +87,8 @@ describe('Convergence passages', () => {
     const ships = [lead, station, wing, left];
     const arrival: Arrival = { type: 'reinforcement_arrival', fleetId, side, t: 1 };
     expect(fx.arrive(arrival, [wing, station], 1)).toBeUndefined();
-    fx.arrive(arrival, ships, 1, false);
+    // A long-lived Convergence wave can share the batch with an ordinary jump.
+    fx.arrive(arrival, ships, 1, false, true);
     fx.update(1.1, 1);
     const [front, trails] = batches(fx);
     expect(trails.geometry.instanceCount).toBe(2);
@@ -105,6 +106,37 @@ describe('Convergence passages', () => {
       expect(axis.getZ(i)).toBeCloseTo(0);
     }
     expect(fx.arrive({ ...jump, t: 3 }, ships, 3)).toBeDefined();
+    fx.dispose();
+  });
+
+  it('keeps shipboard exits local, short and distinct from a Convergence portal', () => {
+    const fx = new ConvergenceArrival('high', false);
+    const sim = new BattleSimulation(fixture());
+    const lead = sim.ships[0], { fleetId, side } = lead;
+    const wing = { ...lead, id: 'wing', pos: { ...lead.pos, y: 90 }, prevPos: { ...lead.prevPos, y: 90 } };
+    const ships = [lead, wing];
+    const jump: Jump = { type: 'ftl_arrival', t: 2, fleetId, side, origin: lead.pos,
+      delta: { x: 0, y: 0, z: 4 }, shipIds: [lead.id, wing.id] };
+    // Moving on the Convergence map still uses the vessel's own drive.
+    fx.arrive(jump, ships, 2, false, true);
+    fx.update(2.1, .3);
+    const [front, trails] = batches(fx);
+    expect(front.geometry.getAttribute('aAxis').getW(0)).toBeCloseTo(-lead.lengthKm * KM);
+    expect(front.geometry.getAttribute('aOrigin').getY(0)).toBeCloseTo(lead.pos.y * KM);
+    for (const i of [0,1]) expect(trails.geometry.getAttribute('aEdge').getW(i)).toBeLessThanOrEqual(4 * KM);
+    fx.update(2 + DRIVE_WAKE_SECONDS + .01, 1);
+    expect(fx.group.visible).toBe(false);
+
+    const reserve: Arrival = { type: 'reinforcement_arrival', side, fleetId, t: 4 };
+    fx.arrive(reserve, ships, 4, false, false);
+    fx.update(4.1, 1);
+    expect(front.geometry.getAttribute('aAxis').getW(0)).toBeLessThan(0);
+    fx.update(4 + DRIVE_WAKE_SECONDS + .01, 1);
+    expect(fx.group.visible).toBe(false);
+    fx.arrive({ ...reserve, t: 6 }, ships, 6, false, true);
+    fx.update(6 + DRIVE_WAKE_SECONDS + .01, 1);
+    expect(fx.group.visible).toBe(true);
+    expect(front.geometry.getAttribute('aAxis').getW(0)).toBeGreaterThan(40 * KM);
     fx.dispose();
   });
 

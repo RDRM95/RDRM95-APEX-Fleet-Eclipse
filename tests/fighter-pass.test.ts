@@ -42,13 +42,13 @@ describe('fighter fly-throughs', () => {
     expect(movementGoal(sim, ship, fleet).speedFraction).toBe(.2);
   });
 
-  it('crosses a capital at speed, banks in three dimensions and exits after releasing both torpedoes', () => {
+  it('crosses a capital at speed, banks in three dimensions and exits after releasing six torpedoes', () => {
     const sim = exercise({ reaper_capital: 1 });
     const target = sim.ships.find(s => s.classId === 'reaper_capital')!;
     const wing = sim.ships.filter(s => s.classId === 'alliance_fighter');
     let close = 0, slow = 0, speed = 0, aligned = 0, inside = 0;
     const data = wing.map(() => ({ near: false, left: false, min: Infinity, max: -Infinity }));
-    while (sim.time < 90) {
+    while (sim.time < 145) {
       sim.step();
       wing.forEach((s, i) => {
         const d = distance(s.pos, target.pos);
@@ -66,7 +66,7 @@ describe('fighter fly-throughs', () => {
         close++;
       });
     }
-    expect(sim.events.filter(e => e.type === 'weapon_fired' && e.weaponId === 'fighter_torpedo')).toHaveLength(16);
+    expect(sim.events.filter(e => e.type === 'weapon_fired' && e.weaponId === 'fighter_torpedo')).toHaveLength(6 * wing.length);
     expect(data.filter(d => d.left && d.max - d.min > 1).length).toBeGreaterThanOrEqual(6);
     expect(close).toBeGreaterThan(1000);
     expect(inside).toBe(0);

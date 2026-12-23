@@ -1,5 +1,8 @@
+import { LENSES, type Lens } from './optics';
+import type { FlightFrame } from './longShot';
 import * as THREE from 'three';
 import type { ShipRole } from '@/data/types';
+import { FilmCamera, filmMode, type FilmShot } from './filmCamera';
 import { CHASE_VIEWS, COCKPIT_FOV, type Seat } from './cockpit';
 
 /**
@@ -42,7 +45,7 @@ export const CAMERA_MODE_LABELS: Record<CameraMode, string> = {
   cinematic: 'Cinematic',
   follow: 'Ship follow',
   free: 'Free',
-  projectile: 'Projectile',
+  projectile: 'Long shot',
   reaper: 'Reaper',
   command: 'Command',
   gunnery: 'First-person gunnery',
@@ -91,6 +94,7 @@ export type CameraMove = 'arc' | 'push' | 'pull' | 'rise' | 'flyby';
 export const CAMERA_MOVES: readonly CameraMove[] = ['arc', 'push', 'pull', 'rise', 'flyby'];
 
 export interface ShotMove {
+  staging?: import('./director').Staging;
   kind: CameraMove;
   /** Which way round: 1 or −1. */
   side: 1 | -1;
@@ -156,6 +160,26 @@ export function travel(position: THREE.Vector3, look: THREE.Vector3, move: ShotM
   position.copy(about).add(offset);
 }
 const UP = new THREE.Vector3(0, 1, 0);
+const axis = new THREE.Vector3(), across = new THREE.Vector3(), vertical = new THREE.Vector3(), ray = new THREE.Vector3();
+/** Resolve the exact additional stand-off for both frustum axes in one pass.
+ * Backing up along the look vector leaves each subject's lateral offsets unchanged. */
+export function keepInPicture(eye: THREE.Vector3, look: THREE.Vector3, subjects: readonly THREE.Vector3[], fov: number, aspect: number, safe = .88) {
+  const length = axis.subVectors(look, eye).length();
+  if (length < 1e-6) return 1;
+  axis.multiplyScalar(1/length);
+  across.crossVectors(axis, UP);
+  if (across.lengthSq() < 1e-10) across.set(1,0,0);
+  across.normalize(); vertical.crossVectors(across, axis);
+  const tan = Math.tan(fov * Math.PI / 360) * safe;
+  let margin = 0;
+  for (const p of subjects) {
+    ray.subVectors(p,eye);
+    const required = Math.max(Math.abs(ray.dot(across))/aspect, Math.abs(ray.dot(vertical))) / tan;
+    margin = Math.max(margin, Math.max(.1, required) - ray.dot(axis));
+  }
+  eye.addScaledVector(axis,-margin);
+  return 1 + margin / length;
+}
 /** How fast the picture's up follows the hull's in a seat, and the head its glance (each a rate a second). */
 const SEAT_ROLL_RATE = 3.5;
 const GLANCE_RATE = 9;
@@ -223,6 +247,10 @@ export class CameraRig {
   /** While the camera stands still for a flyby: what is left of the knocks it has taken. */
   private standing = false;
   private readonly knocked = new THREE.Vector3();
+  private readonly ends = [new THREE.Vector3(), new THREE.Vector3()];
+  lens: Lens='wide';
+  private lensFov=50;
+  private steepPair = false;
   /** Whether the directed two-ship shot now showing is taken over a shoulder (1) or side-on (0). */
   private shotShoulder: number | undefined;
   /** The shot the cinematic camera last showed, to know a cut when it comes. */
@@ -237,6 +265,7 @@ export class CameraRig {
   readonly seatUp = new THREE.Vector3(0, 1, 0);
   private seatedIn: string | undefined;
   private seated = false;
+  private readonly film = new FilmCamera();
 
   constructor(aspect: number) {
     this.camera = new THREE.PerspectiveCamera(50, aspect, 1, 600_000);
@@ -270,6 +299,7 @@ export class CameraRig {
       this.distance = 320;
     }
     this.mode = mode;
+    this.film.reset();
     if (mode !== 'gunnery') {
       this.gunneryZoomed = false;
       this.camera.fov = mode === 'cockpit' ? COCKPIT_FOV : 50;
@@ -376,10 +406,37 @@ export class CameraRig {
    * modes; `cinematic` supplies a framing pair; `projectile` is the tracked
    * round. Any may be undefined, in which case the rig falls back to tactical.
    */
-  update(dt: number, opts: { subject?: CameraSubject; cinematic?: CinematicFrame; projectile?: CameraSubject; gunnery?: { position: THREE.Vector3; aim: THREE.Vector3; signalLost?: boolean }; fleetCentre: THREE.Vector3 }): void {
+  update(dt: number, opts: { subject?: CameraSubject; film?: FilmShot; cinematic?: CinematicFrame; projectile?: FlightFrame; gunnery?: { position: THREE.Vector3; aim: THREE.Vector3; signalLost?: boolean }; fleetCentre: THREE.Vector3 }): void {
     const cam = this.camera;
+    // Seat glass, authored film, tactical ranges and the gunner's optics are calibrated.
+    // Framed duels can zoom, but their frustum test always uses the tighter lens.
+    const movable = this.mode==='follow'||this.mode==='free'||this.mode==='cinematic'||this.mode==='chase';
+    this.lensFov = !movable || opts.film || opts.cinematic?.move?.staging ? 50 :
+      this.mode==='chase' ? Math.max(42,LENSES[this.lens]) : LENSES[this.lens];
+    if (opts.film && opts.subject && opts.film.frame.view !== 'auto' && filmMode(opts.film.frame.view) === this.mode) {
+      const shot = this.film;
+      shot.compose(dt, cam.aspect, opts.subject, opts.film);
+      this.desiredPos.copy(shot.position);
+      this.desiredLook.copy(shot.look);
+      cam.up.copy(shot.up);
+      // The separately drawn bridge and its HUD must see exactly the same
+      // head movement as the world through the glass.
+      this.seatUp.copy(shot.up);
+      this.glanceYaw = shot.yaw;
+      this.glancePitch = shot.pitch;
+      // Authored cuts are immediate. Apply only the shot's inertial motion,
+      // never the ordinary random camera knock on top of the pilot's head.
+      this.transition = this.shake = 0;
+      return this.apply(dt, true, opts.subject, true);
+    }
+    if (this.film.active) {
+      this.film.reset();
+      this.seated = this.riding = false;
+      this.lastShot = undefined;
+      cam.up.copy(UP);
+    }
     let instant = false;
-    switch (this.mode) {
+    switch (this.mode==='projectile' && !opts.projectile ? 'cinematic' : this.mode) {
       case 'tactical': {
         this.desiredLook.copy(this.focus);
         const off = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch)).multiplyScalar(this.distance);
@@ -407,8 +464,9 @@ export class CameraRig {
         // so dragging looks at it from any side, above or below; the wheel scales the chase distance.
         const fighter = s.role === 'fighter';
         // The old three-unit standoff was nine times the length of a fighter.
-        const standoff = fighter ? Math.min(3, s.size * 2.3) : 3;
-        const dist = (s.size * followLengths(s.size) + standoff) * THREE.MathUtils.clamp(this.distance / 320, 0.35, 5);
+        const standoff = fighter ? Math.min(3, s.size * 2.3) : Math.min(s.size, 3 - 1.6 * capitalScale(s.size));
+        const dist = s.size * followLengths(s.size) + standoff;
+        const zoom = THREE.MathUtils.clamp(this.distance / 320, 0.35, 5);
         let off: THREE.Vector3;
         if (fighter) {
           const frame = fighterFrame(s, .12);
@@ -423,8 +481,16 @@ export class CameraRig {
           cam.up.copy(UP);
         }
         this.desiredPos.copy(s.position).addScaledVector(off.normalize(), dist);
-        const lead = this.flagshipId && this.flagshipId === s.id ? .06 : .6;
+        // Lead the action when looking down the spine. From abeam, that same
+        // offset put the stern off screen even with the old wide lens.
+        const aft = Math.max(0, -off.dot(s.heading));
+        const lead = this.flagshipId === s.id ? .06 : .055 + .31 * aft ** 6;
         this.desiredLook.copy(s.position).addScaledVector(s.heading, s.size * lead);
+        this.ends[0].copy(s.position).addScaledVector(s.heading, -.51 * s.size);
+        this.ends[1].copy(s.position).addScaledVector(s.heading, .51 * s.size);
+        keepInPicture(this.desiredPos, this.desiredLook, this.ends, this.lensFov, cam.aspect, .86);
+        // Fit at the reset distance only. Wheel zoom can still inspect a turret.
+        this.desiredPos.lerp(s.position, 1 - zoom);
         return this.apply(dt, false, s);
       }
       case 'cockpit': {
@@ -453,11 +519,21 @@ export class CameraRig {
         this.glancePitch += (this.glancePitchGoal - this.glancePitch) * ease;
         if (Math.abs(this.glanceYaw - this.glanceYawGoal) < 1e-4) this.glanceYaw = this.glanceYawGoal;
         if (Math.abs(this.glancePitch - this.glancePitchGoal) < 1e-4) this.glancePitch = this.glancePitchGoal;
-        const across = this.tmp.crossVectors(s.heading, this.seatUp).normalize();
-        const cp = Math.cos(this.glancePitch), reach = s.size * 4 + 400;
+        // The image can ease through a bank, but the available opening
+        // moves with the airframe. Turning the head in the eased frame
+        // would aim through a wing while the pilot was looking sideways.
+        const canopy = s.role === 'fighter' && seat.forward < .5;
+        const up = canopy ? frame.up : this.seatUp;
+        const across = this.tmp.crossVectors(s.heading, up).normalize();
+        // The sill rises ahead of the pilot. Keep the lower sight clear
+        // over the nose, preserving the full glance out of either side.
+        const pitch = canopy && this.glancePitch < 0
+          ? this.glancePitch * (1 - .42 * Math.cos(this.glanceYaw) ** 2) : this.glancePitch;
+        const cp = Math.cos(pitch), reach = s.size * 4 + 400;
         this.desiredLook.copy(this.desiredPos).addScaledVector(s.heading, reach * cp * Math.cos(this.glanceYaw))
-          .addScaledVector(across, reach * cp * Math.sin(this.glanceYaw)).addScaledVector(this.seatUp, reach * Math.sin(this.glancePitch));
+          .addScaledVector(across, reach * cp * Math.sin(this.glanceYaw)).addScaledVector(up, reach * Math.sin(pitch));
         cam.up.copy(this.seatUp);
+        if (canopy) return this.apply(dt, true, s, true);
         instant = true;
         break;
       }
@@ -497,14 +573,16 @@ export class CameraRig {
       case 'projectile': {
         const p = opts.projectile;
         if (!p) return this.fallback(dt, opts.fleetCentre);
-        const dir = p.velocity.clone().normalize();
-        const side = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
-        this.desiredPos.copy(p.position).addScaledVector(dir, -40).addScaledVector(side, 14).add(new THREE.Vector3(0, 8, 0));
-        this.desiredLook.copy(p.position).addScaledVector(dir, 60);
-        instant = true;
-        break;
+        this.transition=this.shake=0;
+        this.standing=false;
+        this.lastShot=undefined;
+        this.desiredPos.copy(p.eye);
+        this.desiredLook.copy(p.look);
+        this.camera.up.copy(p.up);
+        return this.apply(dt,true);
       }
       case 'cinematic': {
+        cam.up.copy(UP);
         const c = opts.cinematic;
         if (!c) return this.fallback(dt, opts.fleetCentre);
         // Set when the shot has a hull in its foreground: the point a camera move turns about.
@@ -513,6 +591,40 @@ export class CameraRig {
         this.lastShot = c.shot;
         const from = c.from;
         const to = c.to;
+        if (c.move?.staging) {
+          // This dolly travels in the subject's frame. Follow translation
+          // exactly, damp the bank and the change in heading independently.
+          const { staging, hold, side } = c.move;
+          const t = THREE.MathUtils.smoothstep(c.age / hold, 0, 1);
+          const d = Math.max(.15, from.size) / Math.min(1, cam.aspect);
+          const f = from.heading;
+          const up = (from.up ?? UP).clone();
+          const right = new THREE.Vector3().crossVectors(f, up);
+          if (right.lengthSq() < 1e-8) right.set(1, 0, 0);
+          right.normalize();
+          up.crossVectors(right, f).normalize();
+          let along: number, across: number, high: number, lead: number;
+          if (staging === 'wing') {
+            // Fly just above a wingtip, easing into trail to see the run.
+            along = -.64 - t * .89; across = 1.03 - .74*t;
+            high = .18 + .21*t; lead = .13 + .36*t;
+          } else if (staging === 'reverse') {
+            // Looking aft past the nose. Stay off the exhaust axis.
+            along = 1.9 - .95*t; across = .34 + .68*t;
+            high = .24 - .32*t; lead = -.19 + .21*t;
+          } else {
+            // A continuous travelling reveal from the engines below the
+            // waterline to the bow. Clear the entire hull when abeam.
+            along = -1.22 + 2.45*t; across = .91 + .33*Math.sin(t*Math.PI);
+            high = -.48 + .25*t; lead = -.11 + .22*t;
+          }
+          this.desiredPos.copy(from.position).addScaledVector(f, along*d)
+            .addScaledVector(right, across*side*d).addScaledVector(up, high*d);
+          this.desiredLook.copy(from.position).addScaledVector(f, lead*from.size).addScaledVector(up, .065*d);
+          cam.up.lerp(up, staging === 'wing' ? .46 : .18).normalize();
+          if (cut) this.transition = 0;
+          return this.apply(dt, false, from, cut);
+        }
         if (c.group) {
           const g = c.group;
           const forward = g.heading.clone().setY(0).normalize();
@@ -580,7 +692,15 @@ export class CameraRig {
           return;
         }
         const pivot = this.pivot.copy(this.desiredLook);
-        travel(this.desiredPos, this.desiredLook, c.move, c.age, foreground ? this.foreground : this.desiredLook);
+        // Decide once at the cut. A moving pair crossing the threshold cannot switch
+        // the camera's path in mid-shot. Custom film cues and flybys keep their own poses.
+        if (cut || c.shot === undefined) {
+          this.steepPair = !!to && !c.group && Math.abs(to.position.y - from.position.y) > from.position.distanceTo(to.position) * .5;
+        }
+        const move = this.steepPair && c.move.kind !== 'arc' ? { ...c.move, kind:'arc' as const } : c.move;
+        travel(this.desiredPos, this.desiredLook, move, c.age, foreground ? this.foreground : this.desiredLook);
+        if (to && !c.group && !c.move.staging)
+          keepInPicture(this.desiredPos, this.desiredLook, [from.position,to.position], Math.min(this.lensFov,cam.fov), cam.aspect);
         return this.apply(dt, false, { id: `shot-${c.shot ?? 0}`, position: pivot, velocity: from.velocity, heading: from.heading, size: from.size }, cut);
       }
       case 'free': {
@@ -668,7 +788,7 @@ export class CameraRig {
     // the target reaches an exact 2x scale without moving the mounted camera.
     // A seat keeps its wider lens: every mode was eased to 50 degrees here, so the cockpit's 66 lasted a third of a
     // second after the cut.
-    const targetTangent = Math.tan(THREE.MathUtils.degToRad((this.mode === 'cockpit' ? COCKPIT_FOV : 50) / 2)) /
+    const targetTangent = Math.tan(THREE.MathUtils.degToRad((this.mode === 'cockpit' ? COCKPIT_FOV : this.lensFov) / 2)) /
       (this.mode === 'gunnery' && this.gunneryZoomed ? 2 : 1);
     const tangent = THREE.MathUtils.lerp(Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)),
       targetTangent, 1 - Math.exp(-Math.max(0, dt) * 12));
@@ -677,8 +797,12 @@ export class CameraRig {
     const d = cam.position.distanceTo(this.currentLook);
     // The Reaper view rides on its own hull, a few tenths of a unit from it on a destroyer: it needs a near plane to
     // match, or the hull it rides on is cut away.
-    const closeFighter = ride?.role === 'fighter' && (this.mode === 'chase' || this.mode === 'follow');
-    cam.near = closeFighter || this.mode === 'gunnery' || this.mode === 'cockpit' ? 0.02 : this.mode === 'reaper' ? THREE.MathUtils.clamp(d * 0.002, 0.03, 0.2) : THREE.MathUtils.clamp(d * 0.002, 0.2, 50);
+    const closeFighter = ride?.role === 'fighter' && (this.mode === 'chase' || this.mode === 'follow' || this.film.active);
+    // A fixed .02 plane could remove almost seven percent of a short
+    // fighter, exposing the inner faces of its fairing on a glance down.
+    cam.near = this.mode === 'cockpit' && ride?.role === 'fighter'
+      ? THREE.MathUtils.clamp(ride.size * .005, .001, .006)
+      : closeFighter || this.mode === 'gunnery' || this.mode === 'cockpit' ? 0.02 : this.mode === 'reaper' ? THREE.MathUtils.clamp(d * 0.002, 0.03, 0.2) : THREE.MathUtils.clamp(d * 0.002, 0.2, 50);
     cam.updateProjectionMatrix();
   }
 

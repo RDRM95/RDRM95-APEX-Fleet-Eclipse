@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { getBody, SOL_SITES, type Site } from '@/system/sol';
+import { saturnRings } from './orbit/sol';
 import { orbitalVista, type Orbit, type OrbitQuality } from './orbit/vista';
 import { SCENE_COLOUR_GLSL, sceneDefines } from './sceneColour';
 import { makeCharonRelay } from './orbit/relay';
@@ -310,6 +312,8 @@ export interface EnvironmentBuild {
   /** Camera-relative objects that must follow the camera (skybox etc.). */
   skyObjects: THREE.Object3D[];
   planet?: THREE.Mesh;
+  /** The simulation drives moving landmarks with its own clock, including pauses. */
+  animateLandmark?: (seconds: number) => void;
   name: string;
 }
 
@@ -346,21 +350,61 @@ const theatres: Record<LocationId, Orbit> = {
     position: new THREE.Vector3() },
 };
 
+/** The far plane limits depth, not apparent angular diameter. */
+export const SKY_REACH = 380_000;
+export function apparent(radiusKm: number, distanceKm: number) {
+  const distance = Math.min(SKY_REACH, distanceKm * 10);
+  return { radius: radiusKm * (distance / distanceKm), distance };
+}
+
+function systemOrbit(site: Site): Orbit {
+  const body = getBody(site.body);
+  const { radius, distance } = apparent(body.radiusKm, body.radiusKm + site.altitudeKm);
+  const worlds: Record<string, [number,number]> = {
+    luna: [16,0x000000], mars: [17,0xc48369], jupiter: [18,0xffd299],
+    saturn: [19,0xf6d9a5], charon: [20,0x000000],
+  };
+  const [region,atmosphere] = worlds[site.id] ?? [0,0x5aa4ff];
+  const style = region === 0 ? PLANET_STYLES.earth : { ...PLANET_STYLES.pluto, atmosphere, seed: region };
+  const giant = region === 18 || region === 19;
+  const position = (giant ? new THREE.Vector3(.46,-.13,-.87) : new THREE.Vector3(-.27,-.9,.41))
+    .setLength(distance);
+  const orbit: Orbit = { name: site.name, radius, position, style, region };
+  const other = site.id === 'earth' ? 'luna' : site.id === 'luna' || site.id === 'charon' ? body.orbits : undefined;
+  if (other) {
+    const secondary = getBody(other);
+    const size = apparent(secondary.radiusKm, site.id === 'earth' ? secondary.orbitKm : body.orbitKm);
+    orbit.moon = true;
+    orbit.satellite = { radius: size.radius, position: new THREE.Vector3(-.24,.12,-.96).setLength(size.distance) };
+  }
+  return orbit;
+}
+
 /** The sky, landmarks and visible sun share a single illumination direction. */
-export function buildEnvironment(env: LocationId, hdr = false, quality: OrbitQuality = 'high'): EnvironmentBuild {
-  const result = orbitalVista(theatres[env], hdr, quality);
-  if (env === 'collector_base') {
+export function buildEnvironment(env: LocationId, hdr = false, quality: OrbitQuality = 'high',
+  worldState?: Readonly<Record<string,string>>): EnvironmentBuild {
+  const site = SOL_SITES.find(s => s.id === worldState?.system_site);
+  const profile = site ? systemOrbit(site) : theatres[env];
+  const result = orbitalVista(profile, hdr, quality);
+  if (site?.id === 'saturn') result.group.add(saturnRings(profile.position, profile.radius, result.sunDirection, hdr));
+  if (site && worldState?.system_feature === 'citadel') {
+    const station = makeCitadel(.5);
+    station.position.set(-380,640,-900);
+    station.lookAt(520,-260,240);
+    result.group.add(station);
+  } else if (env === 'collector_base') {
     result.group.add(makeCollectorBase(quality));
   } else if (env === 'citadel') {
     const citadel = makeCitadel();
     citadel.position.set(-520, -120, 260);
     citadel.rotation.set(0.5, 0.9, 0.2);
     result.group.add(citadel);
-  } else if (env === 'relay') {
+  } else if (env === 'relay' || site?.id === 'charon') {
     const relay = makeCharonRelay();
     relay.position.set(1250, 220, -1650);
     relay.rotation.set(0.16, 0.42, -0.1);
     result.group.add(relay);
+    result.animateLandmark = relay.setTime;
   }
   return result;
 }

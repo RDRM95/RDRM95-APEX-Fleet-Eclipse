@@ -24,7 +24,10 @@ describe('fighter wings', () => {
     for (const fighter of fighters) {
       const leader = wingLeader(sim, fighter)!;
       expect(leader.role).toBe('fighter');
-      expect(Math.floor((number(leader.id) - 1) / WING_SIZE)).toBe(Math.floor((number(fighter.id) - 1) / WING_SIZE));
+      // Carriers can launch simultaneously and interleave ship IDs.
+      expect(leader.squadron!.id).toBe(fighter.squadron!.id);
+      expect(leader.carrierId).toBe(fighter.carrierId);
+      expect(leader.squadron!.seat).toBeLessThanOrEqual(fighter.squadron!.seat);
       expect(number(leader.id)).toBeLessThanOrEqual(number(fighter.id));
     }
     // When a leader is lost the next craft of the wing leads.
@@ -135,7 +138,7 @@ describe('fighter wings', () => {
     const pilots = sim.ships.filter(s => s.role === 'fighter');
     const sorties = pilots.map(() => ({ inbound: false, exits: 0 }));
     let close = 0, moving = 0;
-    while (!sim.finished && sim.time < 90) {
+    while (!sim.finished && sim.time < 145) {
       sim.step();
       pilots.forEach((pilot, i) => {
         const gap = distance(pilot.pos, destroyer.pos);
@@ -149,20 +152,20 @@ describe('fighter wings', () => {
         }
       });
     }
-    expect(sim.time).toBeGreaterThan(89);
+    expect(sim.time).toBeGreaterThan(144);
     expect(moving / close).toBeGreaterThan(.9);
     expect(sorties.filter(s => s.exits >= 3).length).toBeGreaterThanOrEqual(6);
     let guns = 0, torpedoes = 0;
     for (const event of sim.events) if (event.type === 'weapon_fired' && event.targetId === destroyer.id) { if (event.weaponId === 'fighter_gun') guns++; else if (event.weaponId === 'fighter_torpedo') torpedoes++; }
     // Passing the contact puts it outside the forward arc for the return bank.
     // The old 3,000-shot minimum rewarded hovering and tail-first firing.
-    expect(torpedoes).toBe(16);
+    expect(torpedoes).toBe(6 * pilots.length);
     expect(guns).toBeGreaterThan(700);
   });
 
   it('a fighter out of torpedoes makes moving passes on a destroyer before returning to its carrier', () => {
     // One carrier's wings against a destroyer that cannot be hurt and does no damage; the carrier holds its fire.
-    const sim = new BattleSimulation(buildCustomBattle({ seed: 3, rulesId: 'canon_me3', environment: 'deep_space', startingDistanceKm: 40, maxDuration: 200,
+    const sim = new BattleSimulation(buildCustomBattle({ seed: 3, rulesId: 'canon_me3', environment: 'deep_space', startingDistanceKm: 40, maxDuration: 400,
       sideA: { faction: 'alliance', name: 'A', formation: 'line_abreast', counts: { alliance_carrier: 1 } },
       sideB: { faction: 'reaper', name: 'B', formation: 'line_abreast', counts: { reaper_destroyer: 1 } } }));
     const destroyer = sim.ships.find(s => s.role === 'reaper_destroyer')!;
@@ -170,7 +173,7 @@ describe('fighter wings', () => {
     for (const s of sim.ships) if (s.side === 'B' || s.role === 'carrier') for (const w of s.weapons) w.def = { ...w.def, damage: 0, range: s.role === 'carrier' ? 0 : w.def.range };
     const spent = new Map<string, number>(), turned = new Map<string, number>();
     let seen = 0;
-    while (!sim.finished && sim.time < 150) {
+    while (!sim.finished && sim.time < 350) {
       sim.step();
       for (; seen < sim.events.length; seen++) {
         const event = sim.events[seen];

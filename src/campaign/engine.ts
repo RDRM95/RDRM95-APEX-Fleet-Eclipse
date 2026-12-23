@@ -140,7 +140,7 @@ export function createCampaign(opts: CampaignOptions): CampaignState {
     posture,
   });
   const fleets: CampaignFleet[] = [
-    mk('Alliance Fifth Fleet', 'alliance', 'allied', 'sol', k({ alliance_dreadnought: 6, alliance_carrier: 1, alliance_cruiser: 14, alliance_frigate: 24, alliance_frigate_thanix: rules.strategic.shepardAlive ? 1 : 0 }, fs.alliance)),
+    mk('Alliance Fifth Fleet', 'alliance', 'allied', 'sol', { ...k({ alliance_dreadnought: 6, alliance_carrier: 1, alliance_cruiser: 14, alliance_frigate: 24 }, fs.alliance), normandy_sr2: rules.strategic.shepardAlive ? 1 : 0 }),
     mk('Alliance Third Fleet', 'alliance', 'allied', 'arcturus', k({ alliance_dreadnought: 3, alliance_cruiser: 8, alliance_frigate: 14 }, fs.alliance)),
     mk('Alliance Second Fleet', 'alliance', 'allied', 'exodus', k({ alliance_dreadnought: 1, alliance_cruiser: 5, alliance_frigate: 10 }, fs.alliance)),
     mk('Hierarchy Palaven Fleet', 'turian', 'allied', 'trebia', k({ turian_dreadnought: 7, turian_cruiser: 14, turian_frigate: 22 }, fs.turian)),
