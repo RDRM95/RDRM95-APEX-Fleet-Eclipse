@@ -19,7 +19,7 @@ for (const [id, name, opponent] of [
       app.prefs.simulationThread = 'worker';
     });
     await page.click('[data-menu="orbital-atlas"]');
-    await expect(page.locator('dialog [data-location]')).toHaveCount(16);
+    await expect(page.locator('dialog [data-location]')).toHaveCount(19);
     await page.click('[data-location="' + id + '"]');
     await page.waitForSelector('canvas[data-ready="' + id + '"]');
     await expect(page.locator('.orbital-atlas h2')).toHaveText(name);

@@ -6,6 +6,8 @@ import { SCENE_COLOUR_GLSL, sceneDefines } from './sceneColour';
 import { makeCharonRelay } from './orbit/relay';
 import { makeCitadel } from './orbit/citadel';
 import { makeCollectorBase } from './orbit/collectorBase';
+import { makePhobos, makeMenae } from './orbit/moons';
+import { makeArcturus } from './orbit/arcturus';
 import type { LocationId } from './locations';
 import { Rng } from '@/core/rng';
 
@@ -324,6 +326,13 @@ function world(name: string, region: number, key: string, x: number, z: number):
 }
 
 const theatres: Record<LocationId, Orbit> = {
+  mars_orbit: { name: 'Mars orbit', region: 17, style: { ...PLANET_STYLES.pluto, atmosphere:0xc48369, seed:17 },
+    radius: 15000, position: new THREE.Vector3(-2600,-17500,-1200) },
+  // The moon is a separate, nearer, depth-writing body. Preserve the same
+  // Palaven terrain, cloud deck, fires and secondary satellite as in Trebia.
+  menae_orbit: { name: 'Menae orbit', region: 1, style: PLANET_STYLES.palaven,
+    radius: 31000, position: new THREE.Vector3(-46000,-3400,-78000) },
+  arcturus: { name:'Arcturus Station', region:21, style:PLANET_STYLES.earth, radius:0, position:new THREE.Vector3() },
   dark_space: { name: 'Dark Space', region: 8, style: PLANET_STYLES.earth, radius: 0, position: new THREE.Vector3() },
   collector_base: { name: 'Collector Base', region: 9, style: PLANET_STYLES.earth, radius: 0, position: new THREE.Vector3() },
   tuchanka: world('Tuchanka orbit', 10, 'tuchanka', -9200, 8900),
@@ -392,6 +401,18 @@ export function buildEnvironment(env: LocationId, hdr = false, quality: OrbitQua
     station.position.set(-380,640,-900);
     station.lookAt(520,-260,240);
     result.group.add(station);
+  } else if (!site && env === 'mars_orbit') {
+    result.group.add(makePhobos(quality, hdr, result.sunDirection, result.planet!));
+  } else if (!site && env === 'menae_orbit') {
+    const home = result.planet!;
+    home.name = 'Palaven';
+    const moon = makeMenae(quality, hdr, result.sunDirection, home);
+    result.group.add(moon);
+    result.planet = moon;
+  } else if (!site && env === 'arcturus') {
+    const yard = makeArcturus(quality);
+    result.group.add(yard.group);
+    result.animateLandmark = yard.setTime;
   } else if (env === 'collector_base') {
     result.group.add(makeCollectorBase(quality));
   } else if (env === 'citadel') {

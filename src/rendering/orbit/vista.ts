@@ -165,7 +165,8 @@ export function orbitalVista(profile: Orbit, hdr: boolean, quality: OrbitQuality
   if (lite) defines.ORBIT_LITE = ''
   const eclipse = quality === 'ultra' && eclipseEnabled()
   if (eclipse) defines.ECLIPSE_ORBIT = ''
-  if (region >= 16) defines.SOL_SYSTEM = ''
+  if (region >= 16 && region <= 20) defines.SOL_SYSTEM = ''
+  if (region === 21) defines.ARCTURUS = ''
 
   const toWorld = new T.Quaternion()
   const centre = profile.position.clone()

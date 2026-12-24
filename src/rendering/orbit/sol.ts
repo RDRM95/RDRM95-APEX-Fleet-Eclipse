@@ -14,9 +14,57 @@ const axis = new T.Vector3(.13,1,.34).normalize();
 export const solSurface = /* glsl */ `
 #if defined(SOL_SYSTEM) && defined(ORBIT_GLOBE)
 ${density}
+// Caldera, high rim and dark scarp at the foot of a shield volcano.
+float shieldRelief(vec2 p, float r, vec2 sunward) {
+  float d = length(p)/r;
+  float slope = dot(sunward,p)/(r*d+.0001);
+  float apron = 1.-smoothstep(.35,1.12,d);
+  float rim = exp(-19.*abs(d-.94));
+  float caldera = 1.-smoothstep(.107,.16,d);
+  return .22*apron*slope + rim*(.32*slope-.16) - .55*caldera;
+}
+vec3 marsSurface(vec3 n, vec3 v, vec3 up, vec3 east, vec3 a, vec2 uv, vec4 f, vec4 g) {
+  vec2 p = vec2((fract(uv.x)-.5)*6.2831853, a.y);
+  vec2 light = vec2(dot(sun,east),dot(sun,up));
+  vec4 crags = atlas(noiseMap,uv,vec2(39.,22.),1.)-.5;
+  vec4 sand = atlas(noiseMap,uv,vec2(77.,36.),1.)-.5;
+  float uplands = smoothstep(-.17,.16,f.x-.3*f.b+.52*g.r+.17*crags.g);
+  vec3 dust = mix(vec3(.415,.245,.179),vec3(.89,.496,.294),uplands);
+  dust *= 1.+.32*g.g+.26*crags.z+.18*sand.g;
+  // Northern plains, southern highlands and the two residual ice caps.
+  dust += vec3(.12,.101,.091)*smoothstep(.06,.46,a.y+f.y*.4);
+  float polar = abs(a.y)+.03*f.y+.024*g.z+.01*crags.x;
+  dust = mix(dust,vec3(.96,.92,.85)*(.97+.11*crags.x),smoothstep(.94,.973,polar));
+  // Staggered troughs and offset branches of Valles Marineris. The walls
+  // read from orbit, with the mottled plateau retained between canyons.
+  float south = p.y + .205 + p.x*.081 + .024*sin(14.*p.x);
+  float ravine = south + .035*g.b + .019*crags.g + .006*sand.b;
+  float branch = ravine - .052 + .019*cos(17.*p.x);
+  float d = min(abs(ravine), abs(branch)*1.55);
+  float limits = 1.-smoothstep(.351,.675,abs(p.x-.097)+.11*f.r);
+  float cut = 1.-smoothstep(.007,.029,d);
+  float rim = exp(-151.*abs(d-.027));
+  float slope = sign(abs(ravine)<abs(branch)*1.55 ? ravine : branch);
+  float relief = limits*(rim*(.11-.28*slope*light.y)-.54*cut);
+  vec2 rugged = p + .021*g.rg + .008*crags.yz;
+  relief += shieldRelief(rugged-vec2(-.791,.318),.114,light);
+  relief += shieldRelief(rugged-vec2(-.490,.198),.066,light);
+  relief += shieldRelief(rugged-vec2(-.566,.025),.070,light);
+  relief += shieldRelief(rugged-vec2(-.642,-.151),.069,light);
+  float broken = 1.-smoothstep(.67,.92,abs(a.y));
+  relief += broken*(.48*crater(uv*vec2(67.,34.),light)+.42*crater(uv*vec2(164.,82.),light));
+  float mu = dot(n,sun);
+  float day = sqrt(max(0.,mu));
+  float tangent = pow(max(0.,1.+dot(n,v)),3.);
+  float haze = smoothstep(.05,.32,.67*f.z+.36*g.y+.19*crags.b);
+  vec3 rgb = mix(dust*(1.+relief),vec3(.95,.73,.56),.50*haze);
+  rgb *= .049 + day;
+  rgb += mix(vec3(.21,.51,.84),air,smoothstep(.06,.46,mu))*tangent*smoothstep(-.12,.21,mu)*.59;
+  return rgb+vec3(.011,.015,.026);
+}
 vec3 solSurface(vec3 n, vec3 v){
-  vec3 up = normalize(vec3(.13,1.,.34));
-  vec3 east = normalize(cross(up,vec3(0.,0.,1.)));
+  vec3 up = region==17 ? normalize(vec3(.14,.31,.94)) : normalize(vec3(.13,1.,.34));
+  vec3 east = normalize(cross(up,region==17 ? vec3(.28,.95,-.18) : vec3(0.,0.,1.)));
   vec3 a = vec3(dot(n,east),dot(n,up),dot(n,cross(east,up)));
   vec2 uv = chartUV(a,spin);
   vec4 f = atlas(noiseMap,uv,vec2(3.,2.),1.)-.5;
@@ -24,18 +72,12 @@ vec3 solSurface(vec3 n, vec3 v){
   float limb = pow(max(0.,1.+dot(n,v)),3.);
   float day = sqrt(max(0.,dot(n,sun)));
   vec3 base;
-  if(region==17 || region==20){
+  if(region==17) return marsSurface(n,v,up,east,a,uv,f,g);
+  if(region==20){
     float dust = smoothstep(-.18,.21,f.x+.4*g.r+.14*f.b);
-    if(region==17) {
-      base = mix(vec3(.31,.151,.103),vec3(.93,.59,.38),dust);
-      float chasm = abs(a.y+.18+.062*sin(uv.x*34.)+.05*g.b);
-      base *= 1.-.42*exp(-80.*chasm-150.*pow(max(0.,abs(uv.x-.54)),2.));
-      base = mix(base,vec3(.89,.84,.79),smoothstep(.948,.993,abs(a.y)+.05*f.y));
-    } else {
-      base = mix(vec3(.33,.32,.325),vec3(.74,.76,.81),dust);
-      base = mix(base,vec3(.39,.214,.157),smoothstep(.69,.93,a.y+.2*f.x));
-    }
-    base *= 1.+.3*g.g+crater(uv*vec2(54.,27.),sun.xy)*(region==17?.4:1.6);
+    base = mix(vec3(.33,.32,.325),vec3(.74,.76,.81),dust);
+    base = mix(base,vec3(.39,.214,.157),smoothstep(.69,.93,a.y+.2*f.x));
+    base *= 1.+.3*g.g+crater(uv*vec2(54.,27.),sun.xy)*1.6;
     return vec3(.009,.013,.022)+base*(.04+day)+air*limb*day*.35;
   }
   bool jove = region==18;

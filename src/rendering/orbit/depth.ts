@@ -22,6 +22,7 @@ export function stellarBearing(region: number): Vector3 {
   if (region===8 || region===9) return new Vector3() // looking out of the galaxy or into its nucleus
   if (region===6) return new Vector3(-.62,-.21,-.82).normalize()
   if (region===7) return new Vector3(-.28,-.14,-.96).normalize()
+  if (region===21) return new Vector3(-.42,-.11,-.85).normalize()
   if (region===0 || region===3 || region>=16) return new Vector3(-.81,-.052,-.58).normalize()
   const angle = region * 2.39996323
   return new Vector3(Math.sin(angle),.11*Math.cos(angle)-.15*Math.sin(angle),Math.cos(angle)).normalize()

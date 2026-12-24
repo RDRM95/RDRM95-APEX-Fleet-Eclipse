@@ -19,6 +19,11 @@ interface Focus {
   minAspect?: number;
 }
 const landmarks: Record<string, string> = {
+  Phobos: 'The dark inner moon passes over Mars several times a day. The deep basin on the near slope is Stickney crater.',
+  'Valles Marineris': 'A chain of canyons breaks across the equatorial plateau. The extinct shields of Tharsis rise to its west.',
+  'Trebia approach': 'Fires across Palaven mark the front beyond Menae. Relief ships cross the gap here on the way down to the planet.',
+  'Docking axis': 'The stationary spine carries the berths. Personnel cross a transfer collar to reach the rotating habitation ring.',
+  Arcturus: 'The orange giant Arcturus lights the Alliance fleet anchorage. Docking traffic can line up on the station against the bright disc.',
   Luna: 'The Moon keeps one hemisphere turned toward Earth. From the Alliance facilities on Luna, the planet dominates the sky.',
   Menae: 'Palaven fills the sky above the main turian staging ground. The Hierarchy coordinates the defence of the homeworld from this moon.',
   Nanus: 'The second moon of Palaven shares the Trebia sky with Menae. The fleet is fighting below, between the moons and the planet.',
@@ -32,6 +37,15 @@ const sky = (label: string, center: T.Vector3, field: number): Focus => ({ label
 function targets(id: LocationId, env: EnvironmentBuild): Focus[] {
   const title = LOCATIONS[id].name;
   const foci: Focus[] = [];
+  if (id === 'arcturus') {
+    const yard = env.group.getObjectByName('Arcturus Station')!;
+    foci.push({ label:title, center:yard.position, eye:yard.localToWorld(vec(290,520,462)),
+      field:38, moving:true, minAspect:1.15 });
+    foci.push({ label:'Docking axis', center:yard.localToWorld(vec(0,0,60)),
+      eye:yard.localToWorld(vec(-68,-110,350)), field:45, moving:true, minAspect:1.18 });
+    foci.push(sky('Arcturus',env.sunDirection,19));
+  }
+  if (id === 'menae_orbit') foci.push(sky('Trebia approach',vec(-.56,-.246,-.82),69));
   if (id === 'relay') {
     const relay = env.group.getObjectByName('charon-mass-relay')!;
     const center = relay.getWorldPosition(vec());
@@ -42,11 +56,27 @@ function targets(id: LocationId, env: EnvironmentBuild): Focus[] {
   if (env.planet) {
     const center = env.planet.position;
     const radius = (env.planet.geometry as T.SphereGeometry).parameters.radius;
-    const normal = center.clone().normalize().negate().lerp(env.sunDirection, id === 'relay' ? .74 : .25).normalize();
+    const normal = id==='mars_orbit' ? vec(.23,.72,-.65).normalize() :
+      center.clone().normalize().negate().lerp(env.sunDirection, id === 'relay' ? .74 : .25).normalize();
     const eye = normal.multiplyScalar(radius * 3.15).add(center);
     foci.push({ label: id === 'relay' ? 'Pluto' : title, center, eye, field: 49 });
   }
   if (id === 'earth_orbit') foci.push(sky('Luna', moonPosition(0), 9));
+  if (id === 'mars_orbit') {
+    const phobos = env.group.getObjectByName('Phobos')!;
+    foci.push({ label:'Phobos', center:phobos.position, eye:phobos.position.clone().add(vec(204,46,64)), field:36 });
+    const center = env.planet!.position;
+    const nadir = vec(.28,.95,-.18).normalize();
+    const pole = vec(.14,.31,.94).normalize();
+    const east = vec().crossVectors(pole,nadir).normalize();
+    const valley = vec().crossVectors(east,pole).addScaledVector(pole,-.2).normalize();
+    foci.push({ label:'Valles Marineris', center:center.clone().addScaledVector(valley,15000),
+      eye:center.clone().addScaledVector(valley,24000).addScaledVector(pole,4600), field:37 });
+  }
+  if (id === 'menae_orbit') {
+    const center = env.group.getObjectByName('Palaven')!.position;
+    foci.push({ label:'Palaven', center, eye:center.clone().add(vec(72000,8100,45200)), field:54 });
+  }
   if (id === 'palaven_orbit') foci.push(sky('Menae', moonPosition(1), 10), sky('Nanus', secondaryMoonPosition(), 6));
   if (id === 'dark_space') foci.push(sky('Milky Way', vec(.45, -.26, .85), 51));
   if (id === 'deep_space') foci.push(sky('Galactic plane', vec(.18, -.18, -.93), 64));

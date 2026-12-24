@@ -25,7 +25,9 @@ uniform mat3 toSky;
 void main() {
   ray = toSky*position;
   vec4 projected = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.);
-  gl_Position = projected.xyww;
+  // A small far-plane margin keeps clipped skybox triangles intact under
+  // MSAA. The backdrop never writes depth and sits behind all terrain.
+  gl_Position = vec4(projected.xy,projected.w*.999998,projected.w);
 }
 `
 
@@ -441,6 +443,19 @@ void main() {
   // Compress the atmosphere shoulder while retaining the white sun core.
   rgb = min(vec3(.63),rgb) + .37*(1.-exp(-2.55*max(rgb-.63,vec3(0.))));
   rgb += vec3(.58,.82,.955) * exp(-ds*110.)*sunVisibility;
+#endif
+#ifdef ARCTURUS
+  // An orange giant with a granular photosphere. Anchor it to the actual
+  // directional key so the station's silhouette matches the light source.
+  float corona = exp(-6.8*ds);
+  rgb += vec3(.72,.215,.055)*corona;
+  if(ds<.074) {
+    vec2 uv = vec2(dot(v-sun,normalize(vec3(.75,0.,.55))), v.y-sun.y);
+    float grain = texture2D(noiseMap,uv*62.).b;
+    float limb = smoothstep(.041,.072,ds);
+    rgb = mix(rgb,vec3(1.,.82,.5)*(.87+.29*grain)-limb*vec3(.09,.29,.27),
+              1.-smoothstep(.071,.073,ds));
+  }
 #endif
   // Sub-byte dither to keep long gradients from banding on 8-bit displays.
   float grain = fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;

@@ -23,6 +23,9 @@ export const LOCATIONS = {
   collector_base: site('Collector Base', 'Omega 4 Relay', 'Galactic Core', 'Beyond the relay lies a graveyard of ships. The Collectors built their station among the wrecks, deep inside the galactic core.'),
   dark_space: site('Dark Space', 'Beyond the rim', 'Intergalactic space', 'From the cold between galaxies, the Milky Way fits in a single field of view. The Reapers waited here between harvests.'),
   deep_space: site('Deep Space', 'Open transit', 'Milky Way', 'The crowded plane of the galaxy cuts across the sky. No nearby world or station marks the battle line.'),
+  mars_orbit: site('Mars', 'Sol', 'Local Cluster', 'The polar archives sit below a veil of red dust. Phobos crosses above the shipping lane between the archives and the Alliance yards.'),
+  menae_orbit: site('Menae', 'Trebia', 'Apien Crest', 'Fires burn across Palaven. The last Hierarchy transports are climbing out of the crater fields of Menae into the evacuation corridor.'),
+  arcturus: site('Arcturus Station', 'Arcturus', 'Arcturus Stream', 'The Alliance controls the approaches to Sol from here. Docking cradles and habitation rings crowd the junction of three relay routes.'),
 } as const;
 
 export type LocationId = keyof typeof LOCATIONS;
