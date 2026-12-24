@@ -13,7 +13,11 @@ const manifest=JSON.parse(readFileSync('scripts/eclipse-atlas.json','utf8'));
 assert.equal(manifest.source,from);
 // Keep the Atlas source manifest intact. The additional lookups and optional
 // orbital setup have dedicated tests plus a replay against live Build 02.
+// The audio changes hand over existing streams and resume an interrupted
+// context. Keep their original manifest pins as well as the tested revisions.
 const reviewed = {
+  'src/audio/battle.ts': 'f4da540e5ff0170db7ecc3c213d247fa7530acdf4858d817c86e7b30ad9c662c',
+  'src/audio/engine.ts': '18c48efb5fa0b8b028014cf23d51d5c4aef7daa19fcf2d7a033ea3c15753555b',
   'src/scenarios/index.ts': '514ca6dfddaa45ce29db828804dc346612507b21a9edc4a95fd6ede8b2ec6e30',
   'src/simulation/battle.ts': '23db5483f4bcdbb4a9ed38b5b5db3d9f09a0c42a28b4d96465854e757a83fe58',
   'src/simulation/defence.ts': 'da27fa0c1a98fdf6ec98c55673760bb759a7f3567e8c04ec88adf2b31efaaf04',
@@ -26,5 +30,7 @@ assert.equal(manifest.files['src/scenarios/index.ts'],'a810b6da82159f80e0ddecc89
 assert.equal(manifest.files['src/simulation/battle.ts'],'c33159dc4f2ef5cf285e37617f79dcabd8fd1fe13e93d78a08aaa17b37ff9af6');
 assert.equal(manifest.files['src/simulation/defence.ts'],'786a27402fb8a748ff1fe85ae08f58591180af54627bf42c9beab1ad37028bf5');
 assert.equal(manifest.files['src/simulation/separation.ts'],'1db0f014b0a48315f65152bba41794fd23900d7200c57ebed7fbfed60cdba2c5');
+assert.equal(manifest.files['src/audio/battle.ts'],'b30ff2a9a769e82c6914572a7c7ba67d103dc1836de1b09928e3f3dbd427769c');
+assert.equal(manifest.files['src/audio/engine.ts'],'ff199ee7e03323a108b4cf61f816a3d4d6fc1870813aa47c11e935b06885f7d8');
 assert.deepStrictEqual(inventory,{...manifest.files,...reviewed});
 console.log('Verified '+names.length+' files against Atlas '+from+' and '+Object.keys(reviewed).length+' Eclipse revision(s).');

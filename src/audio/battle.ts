@@ -66,6 +66,11 @@ type Emission = { ship: ShipState; index: number; aboard: boolean; range: number
  * snapshot. Simulations dispatch a firing event before setting beamRemaining. */
 class StreamChannel {
   private pending?: Emission;
+  private runnerUp?: Emission;
+  // Keep source references only. A second start in the same salvo, or one
+  // that loses to a louder stream, must still be available after a camera cut
+  // or an early shutdown. Never scan the entire fleet or add a parallel voice.
+  private readonly alternates: Emission[] = [];
   private live?: Emission;
   private voice?: MetalStream;
   private attacked = false;
@@ -75,9 +80,22 @@ class StreamChannel {
     const dy = ship.pos.y - camera.position.y / KM;
     const dz = ship.pos.z - camera.position.z / KM;
     const d2 = dx * dx + dy * dy + dz * dz;
-    if (this.pending && (this.pending.aboard || (!aboard && this.pending.range ** 2 <= d2))) return;
-    // Pan is resolved after the camera moves for this frame.
-    this.pending = { ship, index, aboard, range: Math.sqrt(d2), pan: 0 };
+    // Pan and final distance are resolved after the camera moves.
+    if (!this.pending || (!this.pending.aboard && (aboard || this.pending.range ** 2 > d2))) {
+      this.runnerUp = this.pending;
+      this.pending = { ship, index, aboard, range: Math.sqrt(d2), pan: 0 };
+    } else if (!this.runnerUp || (!this.runnerUp.aboard && (aboard || this.runnerUp.range ** 2 > d2))) {
+      this.runnerUp = { ship, index, aboard, range: Math.sqrt(d2), pan: 0 };
+    }
+  }
+
+  private remember(source: Emission) {
+    if (this.alternates.length >= 6) this.alternates.shift();
+    this.alternates.push(source);
+  }
+
+  private emitting(source: Emission) {
+    return source.ship.alive && !source.ship.escaped && source.ship.weapons[source.index]?.beamRemaining > 0;
   }
 
   private locate(source: Emission, camera: Listener) {
@@ -91,7 +109,7 @@ class StreamChannel {
 
   update(audio: ListenerMix, speed: number, camera: Listener, aboardId?: string | null) {
     const active = this.live;
-    if (active && (!active.ship.alive || active.ship.escaped || !(active.ship.weapons[active.index]?.beamRemaining > 0))) {
+    if (active && !this.emitting(active)) {
       this.voice?.stop();
       this.live = this.voice = undefined;
     }
@@ -103,19 +121,38 @@ class StreamChannel {
         this.live.aboard = this.live.ship.id === aboardId;
       }
     }
-    if (this.pending) {
-      this.locate(this.pending, camera);
-      if (aboardId !== undefined) this.pending.aboard = this.pending.ship.id === aboardId;
+    if (this.runnerUp) this.remember(this.runnerUp);
+    this.runnerUp = undefined;
+    // A newly fired pulse can also finish in this frame at accelerated
+    // playback. Only that new start may keep an already completed attack.
+    let best = this.pending;
+    if (best) {
+      this.locate(best, camera);
+      if (aboardId !== undefined) best.aboard = best.ship.id === aboardId;
     }
-    // Keep the current sound unless a new emitter is substantially closer,
-    // or the listener has taken the controls of a different ship.
-    if (this.pending && (!this.live || (!this.live.aboard &&
-        (this.pending.aboard || exteriorGain(this.pending.range) > 2 * exteriorGain(this.live.range))))) {
+    for (let i = this.alternates.length - 1; i >= 0; i--) {
+      const other = this.alternates[i];
+      if (!this.emitting(other)) {
+        this.alternates.splice(i, 1);
+        continue;
+      }
+      this.locate(other, camera);
+      if (aboardId !== undefined) other.aboard = other.ship.id === aboardId;
+      if (!best || !this.emitting(best) || (!best.aboard && (other.aboard || other.range < best.range))) best = other;
+    }
+    if (best && this.live && !this.emitting(best)) best = undefined;
+    // Hysteresis keeps crossing formations from swapping every frame.
+    if (best && (!this.live || (!this.live.aboard &&
+        (best.aboard || exteriorGain(best.range) > 2 * exteriorGain(this.live.range))))) {
+      if (best !== this.pending) this.alternates.splice(this.alternates.indexOf(best), 1);
+      if (this.live) this.remember(this.live);
       this.voice?.stop(false);
       this.voice = undefined;
-      this.live = this.pending;
-      this.attacked = false;
+      this.live = best;
+      // Handovers continue at the existing pressure phase without a repeat attack.
+      this.attacked = best !== this.pending;
     }
+    if (this.pending && this.pending !== this.live && this.emitting(this.pending)) this.remember(this.pending);
     this.pending = undefined;
     if (!this.live) return;
     if (speed <= 0) {
@@ -142,7 +179,8 @@ class StreamChannel {
 
   stop() {
     this.voice?.stop(false);
-    this.pending = this.live = this.voice = undefined;
+    this.pending = this.runnerUp = this.live = this.voice = undefined;
+    this.alternates.length = 0;
   }
 }
 

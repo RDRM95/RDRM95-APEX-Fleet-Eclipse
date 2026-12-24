@@ -176,6 +176,8 @@ export class AudioEngine {
   private lastDrive = -1;
   private lastMuted = false;
   private lastSeat?: AudioScene['seat'];
+  private nextRecovery = 0;
+  private recovering = false;
   private lastPlay = new Map<SoundId, number>();
   private lastStream = { capital: -Infinity, destroyer: -Infinity, ascendant: -Infinity };
   /** The space sounds are sent into: a long dark tail made once from noise. */
@@ -214,11 +216,28 @@ export class AudioEngine {
 
   /** Focus and visibility events can race autoplay restrictions. Leave a
    * rejected context available for the next actual input gesture. */
-  resumeIfInterrupted(): void {
+  resumeIfInterrupted(): Promise<void> | undefined {
     const ctx = this.ctx;
     if (!ctx || (ctx.state !== 'suspended' && String(ctx.state) !== 'interrupted')) return;
-    try { void ctx.resume().catch(() => {}); }
+    try { return ctx.resume().catch(() => {}); }
     catch { /* Some engines throw synchronously if a device was removed. */ }
+  }
+
+  // An output-device interruption can occur while filming without a tab
+  // switch or key press. Retry only a previously acquired visible context.
+  // Use wall time because currentTime freezes while suspended. A pending
+  // autoplay request never blocks a later, explicit input gesture.
+  private recoverPlayback(ctx: AudioContext) {
+    if (ctx.state === 'running') { this.nextRecovery = 0; return; }
+    if (ctx.state === 'closed' || this.recovering || this.settings.muted ||
+        (typeof document !== 'undefined' && document.hidden)) return;
+    const now = performance.now();
+    if (now < this.nextRecovery) return;
+    this.nextRecovery = now + 1000;
+    const recovery = this.resumeIfInterrupted();
+    if (!recovery) return;
+    this.recovering = true;
+    void recovery.then(() => { this.recovering = false; });
   }
 
   /** Must be called from a user gesture. */
@@ -912,6 +931,7 @@ export class AudioEngine {
    * vacuum on.
    */
   setScene(scene: AudioScene, dt: number): void {
+    if (this.ctx) this.recoverPlayback(this.ctx);
     if (!this.ctx || !this.sfxBus || !this.noiseBuffer) return;
     const ctx = this.ctx;
     if (!this.beds) {
