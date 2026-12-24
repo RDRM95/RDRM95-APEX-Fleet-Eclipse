@@ -2,7 +2,8 @@ import { FACTIONS, type CommsEvent } from '@/data/factions';
 import type { FactionId } from '@/data/types';
 import type { BattleLike } from '@/simulation/battleLike';
 import type { BattleEvent, Side } from '@/simulation/types';
-import { STATIONS, UNCREWED, VOICES } from './radioVoices';
+import { STATIONS, VOICES } from './radioVoices';
+import { SHIP_CALLS } from './shipCalls';
 
 type RadioEvent = Extract<BattleEvent, { type: 'comms' }>;
 export type RadioChannel = 'all' | 'friendly' | 'off';
@@ -34,21 +35,6 @@ function decode(e: RadioEvent) {
 }
 
 const REAPER_SILENT: ReadonlySet<CommsEvent> = new Set(['focus_fire', 'enemy_destroyed', 'fighters_launch']);
-
-const shipCalls = {
-  barriers_down: [
-    'Kinetic barriers are down. The next hit goes straight through to armour.',
-    'We’ve lost the barrier field. Damage control, stand by.',
-    'No barrier return. Engineering, bring the emitters back online.',
-  ],
-  engines: ['Drive control is out. We’re carrying our last vector.', 'Lost engine control. Watch our drift.'],
-  weapons: ['Battery control is down. We need a damage team up here.', 'Weapons offline. Engineering, check the power bus.'],
-  sensors: ['We’ve lost local tracking. Request a feed from the fleet.', 'Sensors are dark. Send us your plot.'],
-  fighters_launched: ['Fighters clear of the hangar. Keep the approach lane open.', 'Launch complete. Flight leaders, check in with control.'],
-  ship_withdrawing: ['Breaking off. We’re coming back through the line.', 'We’re pulling out. Keep clear of our turn.'],
-  ftl_arrival: ['FTL complete. Confirm our position against the fleet plot.', 'Back at sublight. All stations, check for close traffic.'],
-  reinforcement_arrival: ['We’ve arrived. Send us your latest tracks.', 'On station. We’re joining the fleet net.'],
-};
 
 /** One readable message at a time. Delivery runs in viewer seconds, source
  * timestamps in battle seconds. Presentation never samples the combat RNG. */
@@ -105,11 +91,13 @@ export class BattleRadio {
     if ((this.cooldowns.get(e.type) ?? 0) > this.clock) return;
     const isFleet = e.type === 'ftl_arrival' || e.type === 'reinforcement_arrival';
     const sender = isFleet ? sim.fleets.get(e.fleetId)?.spec : sim.getShip(e.type === 'fighters_launched' ? e.carrierId : e.shipId);
-    if (!sender || sender.side !== this.side || UNCREWED.has(sender.faction)) return;
+    // A faction with no ship calls says nothing about its own damage. A Reaper is the one that has none.
+    const calls = sender && SHIP_CALLS[sender.faction];
+    if (!sender || sender.side !== this.side || !calls) return;
     if ('role' in sender && (!sender.alive || sender.escaped || sender.role === 'fighter')) return;
     const kind = e.type === 'subsystem_disabled' ? e.subsystem : e.type;
     this.cooldowns.set(e.type, this.clock + (isFleet ? 4 : 13));
-    const text = this.phrase(kind, shipCalls[kind]);
+    const text = this.phrase(sender.faction + kind, calls[kind]);
     this.offer({ t: e.t, faction: sender.faction, allied: true, station: sender.name, text }, isFleet ? 6 : 3);
   }
 

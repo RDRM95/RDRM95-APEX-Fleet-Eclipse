@@ -490,6 +490,3 @@ export const STATIONS: Record<FactionId, string> = {
   prothean: 'Imperial command', past_cycle: 'Command', player_civ: 'Charter flag', axiom_guard: 'Axiom',
   exile_hegemony: 'Ark command', terminus_compact: 'Compact',
 };
-
-/** Hulls with no crew to report a failing barrier or a lost engine. */
-export const UNCREWED: ReadonlySet<FactionId> = new Set<FactionId>(['geth', 'reaper', 'skynet', 'axiom_guard']);

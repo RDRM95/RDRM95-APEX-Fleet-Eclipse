@@ -55,7 +55,16 @@ Every faction has its own lines for all twelve kinds of radio call: battle start
 - No line names an enemy or a place, so each is right in any battle.
 - No two factions share a line.
 - The speaker shown is the faction's own: Hierarchy command, Admiralty, Control, Consensus and so on.
-- Reapers have no line for a kill, a target call or a launch. Geth, Reaper, Skynet and Axiom Guard hulls do not report damage like a crew.
+- Reapers have no line for a kill, a target call or a launch.
+
+### Ship calls
+
+A single ship, or a fleet as it arrives, also speaks for itself: barriers down, engines, weapons or sensors lost, fighters launched, withdrawing, out of FTL, arrived as reinforcement. These are in `src/ui/shipCalls.ts`.
+
+- Every faction but the Reapers has its own set, at least two lines per call.
+- Each uses its own word for its own equipment: kinetic barriers, shields, void shields, deflector shields; FTL, slipspace, warp, hyperspace.
+- Geth, Skynet and Axiom Guard hulls state the fault as a machine would. They were silent before.
+- A Reaper says nothing about its own damage.
 
 ## Your side
 

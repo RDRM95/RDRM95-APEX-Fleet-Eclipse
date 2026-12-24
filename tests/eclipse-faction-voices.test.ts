@@ -3,7 +3,8 @@ import { FACTIONS, type CommsEvent } from '@/data/factions';
 import type { FactionId } from '@/data/types';
 import { CALL_VOICES, callFor, type Call } from '@/simulation/commandCalls';
 import { BattleRadio } from '@/ui/battleRadio';
-import { STATIONS, UNCREWED, VOICES } from '@/ui/radioVoices';
+import { STATIONS, VOICES } from '@/ui/radioVoices';
+import { SHIP_CALLS, type ShipCall } from '@/ui/shipCalls';
 
 const empty = { fleets: new Map(), getShip: () => undefined };
 const factions = Object.keys(FACTIONS) as FactionId[];
@@ -58,8 +59,55 @@ describe('Faction voices on the battle radio', () => {
       if (FACTIONS[faction].comms[kind].length * 3 >= 2) expect(new Set(radio.log.map(l => l.text)).size, `${faction} ${kind}`).toBeGreaterThan(1);
     }
   });
-  it('keeps hulls with no crew from reporting damage like a crew', () => {
-    expect([...UNCREWED].sort()).toEqual(['axiom_guard', 'geth', 'reaper', 'skynet']);
+  it('gives every faction but the Reapers its own ship calls, in its own words for its own equipment', () => {
+    const calls: ShipCall[] = ['barriers_down', 'engines', 'weapons', 'sensors', 'fighters_launched', 'ship_withdrawing', 'ftl_arrival', 'reinforcement_arrival'];
+    expect(Object.keys(SHIP_CALLS).sort()).toEqual(factions.filter(f => f !== 'reaper').sort());
+    const fleet = new Set(factions.flatMap(f => spoken(f).flatMap(kind => lines(f, kind))));
+    const owner = new Map<string, string>();
+    for (const [faction, table] of Object.entries(SHIP_CALLS)) {
+      expect(Object.keys(table).sort(), faction).toEqual([...calls].sort());
+      for (const call of calls) {
+        expect(table[call].length, `${faction} ${call}`).toBeGreaterThanOrEqual(2);
+        for (const text of table[call]) {
+          expect(owner.get(text), text).toBeUndefined();
+          owner.set(text, faction);
+          expect(fleet.has(text), text).toBe(false);
+          expect(text.length, text).toBeLessThanOrEqual(90);
+          expect(text).not.toMatch(/\breapers?\b|\bearth\b|palaven|thessia|rannoch|citadel|\bsol\b/i);
+        }
+      }
+    }
+    // Each calls its defences what its own ships carry.
+    const word = (faction: FactionId) => SHIP_CALLS[faction]!.barriers_down.join(' ');
+    for (const faction of ['alliance', 'turian', 'asari', 'salarian', 'quarian', 'geth', 'cerberus'] as const) expect(word(faction), faction).toMatch(/barrier/i);
+    for (const faction of ['unsc', 'covenant', 'sangheili', 'starfleet', 'galactic_empire', 'imperium'] as const) expect(word(faction), faction).toMatch(/shield/i);
+    expect(word('imperium')).toMatch(/void shields/i);
+    expect(SHIP_CALLS.unsc!.ftl_arrival.join(' ')).toMatch(/slipspace/i);
+    expect(SHIP_CALLS.starfleet!.ftl_arrival.join(' ')).toMatch(/warp/i);
+    expect(SHIP_CALLS.galactic_empire!.ftl_arrival.join(' ')).toMatch(/hyperspace/i);
+  });
+  it('speaks a damaged ship’s call in its own faction’s voice, and keeps a Reaper silent', () => {
+    const ship = (faction: FactionId, side: 'A' | 'B' = 'A') => ({ id: 's', name: 'Halcyon', faction, side, alive: true, escaped: false, role: 'cruiser' });
+    for (const faction of factions) {
+      const hull = ship(faction);
+      const sim = { fleets: new Map([['f', { spec: { id: 'f', name: 'Second Wing', faction, side: 'A' } }]]), getShip: () => hull } as never;
+      const radio = new BattleRadio('A', 5, true);
+      radio.receive({ type: 'barriers_down', shipId: 's', t: 1 }, sim);
+      radio.advance(20);
+      radio.receive({ type: 'subsystem_disabled', shipId: 's', subsystem: 'engines', level: 0, t: 21 }, sim);
+      radio.advance(20);
+      radio.receive({ type: 'reinforcement_arrival', fleetId: 'f', t: 41 } as never, sim);
+      if (faction === 'reaper') { expect(radio.log).toEqual([]); continue; }
+      const table = SHIP_CALLS[faction]!;
+      expect(radio.log.map(l => l.station), faction).toEqual(['Halcyon', 'Halcyon', 'Second Wing']);
+      expect(table.barriers_down, faction).toContain(radio.log[0].text);
+      expect(table.engines, faction).toContain(radio.log[1].text);
+      expect(table.reinforcement_arrival, faction).toContain(radio.log[2].text);
+    }
+    // An enemy ship's damage is not on your net.
+    const enemy = ship('turian', 'B'), radio = new BattleRadio('A', 5, true);
+    radio.receive({ type: 'barriers_down', shipId: 's', t: 1 }, { fleets: new Map(), getShip: () => enemy } as never);
+    expect(radio.log).toEqual([]);
   });
   it('words the commander call-outs per faction, with a bearing only where a crew would give one', () => {
     const calls: Call[] = ['flank', 'turn_in', 'commit', 'regroup', 'reinforce', 'arrival', 'handover'];
