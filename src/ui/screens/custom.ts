@@ -1,3 +1,4 @@
+import { TEMPERAMENTS, type Temperament } from '@/simulation/command';
 import { warRoom, assetNumber } from './warRoom';
 import { strength } from './warAssets';
 import { flightDecks } from './flightDecks';
@@ -79,6 +80,20 @@ const DEFAULT_INPUT: CustomBattleInput = {
 
 /** A custom battle has no clock unless one is asked for here. Not kept between visits. */
 const limit = { seconds: 0 };
+/** How each side's commander fights. Empty: as its faction does. Not kept between visits. */
+const command: { A: string; B: string } = { A: '', B: '' };
+const TEMPERAMENT_NOTES: Record<Temperament, string> = {
+  methodical: 'Methodical  ·  a line, one flank, a reserve',
+  bold: 'Bold  ·  everything forward, nothing held back',
+  guarded: 'Guarded  ·  stays together, long reserve',
+  cunning: 'Cunning  ·  wide flanks, quick follow-up',
+  relentless: 'Relentless  ·  straight in, no retreat',
+};
+const commanderField = (label: string, side: 'A' | 'B'): HTMLElement =>
+  el('label', { class: 'field' }, [label, el('select', { onchange: (e: Event) => { command[side] = (e.target as HTMLSelectElement).value; } }, [
+    el('option', { value: '', selected: !command[side] }, 'As its faction fights'),
+    ...TEMPERAMENTS.map(t => el('option', { value: t, selected: command[side] === t }, TEMPERAMENT_NOTES[t])),
+  ])]);
 
 const newFleet = (fac: CustomFaction): CustomFleetInput => ({ faction: fac, name: FACTION_DEFAULTS[fac].name, formation: FACTION_DEFAULTS[fac].formation, counts: { ...FACTION_DEFAULTS[fac].counts }, arrivalTime: 0 });
 
@@ -626,6 +641,8 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
               limit.seconds = seconds > 0 ? Math.max(60, seconds) : 0;
               (e.target as HTMLInputElement).value = String(limit.seconds);
             } })]),
+            commanderField('Your commander, until you give an order', 'A'),
+            commanderField('Enemy commander', 'B'),
           ]),
           el('div', { class: 'panel red' }, [
             el('div', { class: 'panel-title' }, 'SIDE B REINFORCEMENTS'),
@@ -714,6 +731,8 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
     app.selectTimeline(input.rulesId);
     const config = buildCustomBattle({ ...input, ftlTransit: true, ...(limit.seconds ? { maxDuration: limit.seconds } : {}) }, app.getTimeline(input.rulesId));
     (config.worldState ??= {}).timeLimit = limit.seconds ? 'on' : 'none';
+    if (command.A) config.worldState.commanderA = command.A;
+    if (command.B) config.worldState.commanderB = command.B;
     if (isLocation(input.location)) config.worldState = { ...config.worldState, orbitalLocation: input.location };
     app.startBattle(config);
     if (direct) app.battle?.studio.open();

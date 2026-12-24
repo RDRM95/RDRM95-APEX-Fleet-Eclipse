@@ -19,25 +19,103 @@ import type { BattleEvent, FleetOrders, FleetSpec, FleetState, ShipState, Side }
  * replay of the same battle gives the same decisions.
  */
 
+/** How a commander fights. Each is the same set of moves, weighed differently. */
+export const TEMPERAMENTS = ['methodical', 'bold', 'guarded', 'cunning', 'relentless'] as const;
+export type Temperament = typeof TEMPERAMENTS[number];
+export interface Doctrine {
+  /** Fleets it will send round a flank at once. */
+  flanks: number;
+  /** Own strength to the enemy's that it wants before it detaches a flank, with three fleets or more and with two. */
+  flankOdds: readonly [number, number];
+  /** How far past the end of the enemy's line the flank goes, in its own gun ranges. */
+  flankWidth: number;
+  /** The longest flank march it will begin, seconds. */
+  flankMarch: number;
+  /** Fleets it needs before it keeps one back. 0: it keeps no reserve. */
+  reserveFrom: number;
+  /** The longest it holds a reserve, seconds. */
+  patience: number;
+  /** Seconds after a flank turns in before the reserve follows. */
+  follows: number;
+  /** A line fleet under this share of its strength brings the reserve forward. */
+  broken: number;
+  /** A fleet under this share of its strength falls back once. 0: never. */
+  spent: number;
+  /** How close a new wave leaves FTL, in gun ranges of the shortest guns on its side. */
+  arrival: number;
+  /** Whether a new wave comes in behind its own line unless the enemy is already beaten back. */
+  reinforces: boolean;
+}
+export const DOCTRINES: Record<Temperament, Doctrine> = {
+  // By the book: a line, one flank, a reserve committed on a clear signal.
+  methodical: { flanks: 1, flankOdds: [0.6, 0.9], flankWidth: 0.6, flankMarch: 50, reserveFrom: 3, patience: 40, follows: 14, broken: 0.55, spent: 0.35, arrival: 0.95, reinforces: false },
+  // Everything forward. Flanks on thin odds, two of them when it can, nothing held back, and it does not fall back.
+  bold: { flanks: 2, flankOdds: [0.45, 0.7], flankWidth: 0.5, flankMarch: 40, reserveFrom: 0, patience: 0, follows: 0, broken: 0.4, spent: 0, arrival: 0.9, reinforces: false },
+  // Keeps its fleets together. Flanks only from strength, holds a reserve a long time, pulls a hurt fleet out early,
+  // and brings new waves in behind its own line.
+  guarded: { flanks: 1, flankOdds: [1.2, 1.5], flankWidth: 0.6, flankMarch: 35, reserveFrom: 3, patience: 60, follows: 20, broken: 0.7, spent: 0.5, arrival: 1.1, reinforces: true },
+  // Manoeuvre over weight. Flanks wide and readily, two when it can, and the reserve follows the flank in quickly.
+  cunning: { flanks: 2, flankOdds: [0.5, 0.75], flankWidth: 0.9, flankMarch: 60, reserveFrom: 3, patience: 50, follows: 8, broken: 0.5, spent: 0.4, arrival: 0.95, reinforces: false },
+  // No manoeuvre and no retreat. Straight at the enemy, and a second line sent in early.
+  relentless: { flanks: 0, flankOdds: [9, 9], flankWidth: 0, flankMarch: 0, reserveFrom: 3, patience: 20, follows: 0, broken: 0.75, spent: 0, arrival: 0.95, reinforces: false },
+};
+/** The temperament a faction's commander has when a battle does not name one. Any other faction is methodical. */
+export const FACTION_TEMPERAMENT: Partial<Record<string, Temperament>> = {
+  reaper: 'relentless', skynet: 'relentless', chaos: 'relentless',
+  turian: 'methodical', alliance: 'methodical', unsc: 'methodical', starfleet: 'methodical', galactic_empire: 'methodical',
+  asari: 'guarded', quarian: 'guarded', imperium: 'guarded', axiom_guard: 'guarded',
+  salarian: 'cunning', cerberus: 'cunning', geth: 'cunning', prothean: 'cunning', terminus_compact: 'cunning',
+  covenant: 'bold', sangheili: 'bold', super_earth: 'bold', exile_hegemony: 'bold',
+};
+export const temperamentOf = (faction: string, asked?: string): Temperament =>
+  (TEMPERAMENTS as readonly string[]).includes(asked ?? '') ? asked as Temperament : FACTION_TEMPERAMENT[faction] ?? 'methodical';
+
+type Call = 'flank' | 'turn_in' | 'commit' | 'regroup' | 'reinforce' | 'arrival' | 'handover';
+/** What a side says when it sees the other side's commander move. Officers on a fleet net report a bearing and an
+ * order. A Reaper reports nothing to anyone: it speaks to the fleet in front of it. The geth state what changed. */
+const CALLS: Record<string, Record<Call, string>> = {
+  navy: {
+    flank: 'Contacts breaking off to {side}. They are going wide for the flank.',
+    turn_in: 'The flanking force is turning in. Guns to bear on the new threat.',
+    commit: 'Their second line is moving up. Stand by for a fresh attack.',
+    regroup: 'One of their formations is falling back. Keep the pressure on.',
+    reinforce: 'More signatures behind their line. They are reinforcing.',
+    arrival: 'Jump signatures to {side}. More of them, and close.',
+    handover: 'Fleet command has the line. Give any fleet an order and it is yours.',
+  },
+  reaper: {
+    flank: 'You divide what little you have. Go where you will.',
+    turn_in: 'You come at us from the side. Every cycle before you tried the same.',
+    commit: 'You send the last of what you held back.',
+    regroup: 'You pull away. There is nowhere that is not ours.',
+    reinforce: 'More of you arrive. You only spare us the search.',
+    arrival: 'More vessels. You bring the harvest to us.',
+    handover: 'We move as one will. Command any of us and it answers to you.',
+  },
+  geth: {
+    flank: 'Hostile formation detaching to {side}. Flanking vector projected.',
+    turn_in: 'Flanking formation has turned inward. Reallocating fire.',
+    commit: 'Hostile reserve advancing. Threat estimate revised.',
+    regroup: 'Hostile formation withdrawing. Pursuit solutions available.',
+    reinforce: 'New signatures behind the hostile line. Count updated.',
+    arrival: 'Transit signatures to {side}. Proximity: close.',
+    handover: 'Consensus holds the line. Order any fleet and it is yours.',
+  },
+};
+
 /** Seconds between the commander's looks at the field. */
 export const COMMAND_INTERVAL = 2;
-/** The longest a reserve is held before it is sent in whatever has happened. */
-export const RESERVE_PATIENCE = 40;
-/** A reserve follows a flank attack in after this long. */
-export const RESERVE_FOLLOWS_FLANK = 14;
-/** A line fleet under this share of its strength brings the reserve forward. */
+/** A line fleet under this share of its strength gets the next wave behind it, whoever commands. */
 export const LINE_BROKEN = 0.55;
-/** A fleet under this share of its strength falls back once, if it can retreat at all. */
-export const FLEET_SPENT = 0.35;
-/** A flank march longer than this is not begun: the battle would be decided without it. */
-export const FLANK_MARCH_LIMIT = 50;
+/** What a commanded march averages, battle km/s: it accelerates to an approach's pace and brakes at the end. */
+export const MARCH_PACE = 4.5 * S;
 /** How long a fleet that fell back stays there before it returns. */
 export const REGROUP_SECONDS = 24;
 
 export type ManoeuvreKind = 'flank' | 'turn_in' | 'reserve' | 'commit' | 'regroup' | 'return' | 'arrival';
 export interface Manoeuvre { t: number; kind: ManoeuvreKind; fleetId: string }
 type Task = 'line' | 'flank' | 'reserve' | 'regroup';
-interface Assignment { task: Task; since: number; point?: Vec3; until?: number; fellBack?: boolean }
+interface Assignment { task: Task; since: number; point?: Vec3; until?: number; fellBack?: boolean; wing?: number; wide?: boolean }
 
 export interface CommandHost {
   readonly time: number;
@@ -48,8 +126,9 @@ export interface CommandHost {
   arrivalOf(spec: FleetSpec): number;
   /** Move a fleet still to arrive. Position in the scenario's own kilometres. */
   place(spec: FleetSpec, position: Vec3, heading: Vec3): void;
-  /** An order with no announcement. Positions in the scenario's own kilometres. */
-  command(fleetId: string, patch: Partial<FleetOrders>): void;
+  /** An order with no announcement. Positions in the scenario's own kilometres. `march`: go there at the pace of
+   * an approach, not at the fleet's own speed. */
+  command(fleetId: string, patch: Partial<FleetOrders>, march?: boolean): void;
   emit(event: BattleEvent): void;
   /** The height this fleet's altitude lane puts it at, in battle kilometres. */
   laneHeight(fleet: FleetState): number;
@@ -104,9 +183,14 @@ export class SideCommand {
   private readonly taken = new Set<string>();
   private greeted = false;
   private contact = false;
+  private flanked = 0;
+  private flankWing = 0;
+  private reserved = false;
   private readonly late = new Set<string>();
 
-  constructor(readonly side: Side, private readonly seed: number, private readonly placement: boolean) {}
+  readonly doctrine: Doctrine;
+  constructor(readonly side: Side, private readonly seed: number, private readonly placement: boolean,
+    readonly temperament: Temperament = 'methodical') { this.doctrine = DOCTRINES[temperament]; }
 
   /** The player has given this fleet an order. Leave it alone, and leave the side's arrivals where they were set. */
   release(fleetId: string): void {
@@ -124,10 +208,11 @@ export class SideCommand {
     host.emit({ t: host.time, type: 'manoeuvre', fleetId, side: this.side, kind });
   }
 
-  /** What the other side's own officers would call out. The commander itself stays silent. */
-  private warn(host: CommandHost, text: string): void {
+  /** What the other side would say of this move, in its own voice. The commander itself stays silent. */
+  private warn(host: CommandHost, call: Call, side = ''): void {
     const other = this.side === 'A' ? 'B' : 'A';
     for (const fleet of host.fleets.values()) if (fleet.spec.side === other) {
+      const text = (CALLS[fleet.spec.faction] ?? CALLS.navy)[call].replace('{side}', side);
       host.emit({ t: host.time, type: 'comms', faction: fleet.spec.faction, side: other, text });
       return;
     }
@@ -177,15 +262,20 @@ export class SideCommand {
       this.greeted = true;
       const fleet = free.find(g => g.fleet!.spec.playerControlled)!.fleet!;
       host.emit({ t: host.time, type: 'comms', faction: fleet.spec.faction, side: this.side,
-        text: 'Fleet command has the line. Give any fleet an order and it is yours.' });
+        text: (CALLS[fleet.spec.faction] ?? CALLS.navy).handover });
     }
-    this.assign(host, free, enemy, target, right, half, weaker, foe, bearing);
-    this.conduct(host, free, enemy, here, axis, foe, bearing);
+    this.assign(host, free, enemy, target, axis, right, half, weaker, foe, bearing);
+    this.conduct(host, free, enemy, here, target, axis, right, half, foe);
   }
 
   /** Give every fleet without a job one. The strongest holds the line. */
-  private assign(host: CommandHost, free: Group[], enemy: Group[], target: Vec3, right: Vec3, half: number, weaker: number,
-    foe: number, bearing: (across: number) => string): void {
+  /** Where a flanking fleet turns in from: off the end of the enemy's line, level with it. */
+  private abeam(target: Vec3, right: Vec3, half: number, wing: number, g: Group): Vec3 {
+    return add(target, scale(right, wing * (half + Math.max(g.reach, 10 * S) * this.doctrine.flankWidth)));
+  }
+
+  private assign(host: CommandHost, free: Group[], enemy: Group[], target: Vec3, axis: Vec3, right: Vec3, half: number,
+    weaker: number, foe: number, bearing: (across: number) => string): void {
     const idle = free.filter(g => !this.tasks.has(g.id)).sort((a, b) => b.strength - a.strength || (a.id < b.id ? -1 : 1));
     if (!idle.length) return;
     const has = (task: Task): boolean => [...this.tasks.values()].some(a => a.task === task);
@@ -195,29 +285,47 @@ export class SideCommand {
     for (const g of [...idle]) if (this.placed.has(g.id) || this.late.has(g.id)) give(g, { task: 'line', since: host.time });
     if (idle.length && !has('line')) give(idle[0], { task: 'line', since: host.time });
     const fleets = free.length;
-    // One fast fleet round the weaker wing, when the line it leaves can stand without it.
-    if (idle.length && fleets >= 2 && !has('flank') && this.flankTurned < 0 && mine >= foe * (fleets >= 3 ? 0.6 : 0.9)) {
+    const d = this.doctrine;
+    // Fast fleets round the wings, when the line they leave can stand without them. The first takes the weaker
+    // wing and a second the other.
+    for (let sent = this.flanked; idle.length && fleets >= 2 + sent && sent < d.flanks && this.flankTurned < 0 &&
+        mine >= foe * d.flankOdds[fleets >= 3 ? 0 : 1]; sent++) {
       // Not a carrier group, whose place is behind the line, and not a march too long to matter.
-      const fast = idle.filter(g => g.carriers * 4 < g.hulls)
-        .sort((a, b) => b.speed - a.speed || a.strength - b.strength || (a.id < b.id ? -1 : 1))[0];
-      const across = fast ? dot(sub(fast.centre, target), right) : 0;
-      const wing = weaker || (Math.abs(across) > 2 * S ? Math.sign(across) : this.coin(1) < 0.5 ? -1 : 1);
-      const point = fast && add(target, scale(right, wing * (half + Math.max(fast.reach, 10 * S) * 0.6)));
-      const march = fast && point ? distance(fast.centre, v3(point.x, fast.centre.y, point.z)) / Math.max(0.05, fast.speed) : Infinity;
-      if (fast && point && march <= FLANK_MARCH_LIMIT) {
-        point.y = host.laneHeight(fast.fleet!);
-        give(fast, { task: 'flank', since: host.time, point, until: host.time + march * 1.3 + 8 });
-        host.command(fast.id, { order: 'defend_position', position: scale(point, 1 / S) });
+      const lateral = (g: Group): number => dot(sub(g.centre, target), right);
+      const able = idle.filter(g => g.carriers * 4 < g.hulls);
+      const quick = Math.max(0, ...able.map(g => g.speed));
+      // The wing first: the enemy's weaker one, or the other from the flank already sent. Then the fast fleet
+      // that already stands nearest it, so the march does not cross its own line.
+      const wanted = this.flankWing ? -this.flankWing : weaker;
+      const fast = able.filter(g => g.speed >= quick * 0.85)
+        .sort((a, b) => (wanted ? (lateral(b) - lateral(a)) * wanted : 0) || a.strength - b.strength || (a.id < b.id ? -1 : 1))[0];
+      const across = fast ? lateral(fast) : 0;
+      const wing = wanted || (Math.abs(across) > 2 * S ? Math.sign(across) : this.coin(1) < 0.5 ? -1 : 1);
+      // Out to the side first, at the depth it stands at and beyond the reach of his guns. Round his end after that.
+      const guns = Math.max(...enemy.map(e => e.reach), fast?.reach ?? 0, 10 * S);
+      const corner = fast && add(add(target, scale(right, wing * (half + guns * 1.05))),
+        scale(axis, dot(sub(fast.centre, target), axis)));
+      const point = fast && this.abeam(target, right, half, wing, fast);
+      const march = fast && corner && point ? 6 + (distance(fast.centre, v3(corner.x, fast.centre.y, corner.z)) +
+        distance(corner, point)) / MARCH_PACE : Infinity;
+      if (!fast || !corner || !point || march > d.flankMarch) break;
+      {
+        this.flanked++;
+        this.flankWing = wing;
+        corner.y = host.laneHeight(fast.fleet!);
+        give(fast, { task: 'flank', since: host.time, point: corner, until: host.time + march * 1.3 + 8, wing, wide: true });
+        host.command(fast.id, { order: 'defend_position', position: scale(corner, 1 / S) }, true);
         this.note(host, 'flank', fast.id);
-        this.warn(host, `Contacts breaking off to ${bearing(wing)}. They are going wide for the flank.`);
+        this.warn(host, 'flank', bearing(wing));
       }
     }
-    // The rearmost of three or more waits where it is.
-    if (idle.length && fleets >= 3 && !has('reserve')) {
+    // The rearmost waits where it is.
+    if (idle.length && d.reserveFrom > 0 && fleets >= d.reserveFrom && !has('reserve') && !this.reserved) {
       const rear = [...idle].sort((a, b) => distance(b.centre, target) - distance(a.centre, target) || (a.id < b.id ? -1 : 1))[0];
       if (!enemy.some(e => distance(e.centre, rear.centre) < rear.reach)) {
         // It waits on its own level, clear of the fleets that will pass it.
         const point = v3(rear.centre.x, host.laneHeight(rear.fleet!), rear.centre.z);
+        this.reserved = true;
         give(rear, { task: 'reserve', since: host.time, point });
         host.command(rear.id, { order: 'defend_position', position: scale(point, 1 / S) });
         this.note(host, 'reserve', rear.id);
@@ -227,32 +335,42 @@ export class SideCommand {
   }
 
   /** Carry the plan on: turn the flank in, commit the reserve, pull a spent fleet back and send it in again. */
-  private conduct(host: CommandHost, free: Group[], enemy: Group[], here: Vec3, axis: Vec3, foe: number,
-    bearing: (across: number) => string): void {
+  private conduct(host: CommandHost, free: Group[], enemy: Group[], here: Vec3, target: Vec3, axis: Vec3, right: Vec3,
+    half: number, foe: number): void {
     const share = (g: Group): number => g.strength / Math.max(1, this.began.get(g.id) ?? g.strength);
     const lines = free.filter(g => this.tasks.get(g.id)?.task === 'line');
-    const pressed = lines.some(g => share(g) < LINE_BROKEN);
+    const d = this.doctrine;
+    const pressed = lines.some(g => share(g) < d.broken);
     const winning = this.peak > 0 && foe < this.peak * 0.6;
     for (const g of free) {
       const a = this.tasks.get(g.id);
       if (!a) continue;
       const near = enemy.reduce((d, e) => Math.min(d, distance(e.centre, g.centre)), Infinity);
       if (a.task === 'flank') {
-        const there = distance(g.centre, a.point!) < Math.max(4 * S, g.reach * 0.5);
-        if (there || host.time >= a.until! || near < g.reach * 0.9) {
+        // The formation's own reference point is what marches. Its hulls stand around it, not on it.
+        const at = g.fleet!.anchor;
+        const there = Math.hypot(at.x - a.point!.x, at.z - a.point!.z) < 3 * S ||
+          distance(g.centre, a.point!) < Math.max(4 * S, g.reach * 0.5);
+        if (a.wide && there && host.time < a.until! && near >= g.reach * 0.9) {
+          // Wide enough. Now round the end of his line as it stands at this moment.
+          const point = this.abeam(target, right, half, a.wing!, g);
+          point.y = host.laneHeight(g.fleet!);
+          this.tasks.set(g.id, { ...a, point, wide: false });
+          host.command(g.id, { order: 'defend_position', position: scale(point, 1 / S) }, true);
+        } else if (there || host.time >= a.until! || near < g.reach * 0.9) {
           this.tasks.set(g.id, { task: 'line', since: host.time });
           this.flankTurned = host.time;
           host.command(g.id, { order: 'attack' });
           this.note(host, 'turn_in', g.id);
-          this.warn(host, 'The flanking force is turning in. Guns to bear on the new threat.');
+          this.warn(host, 'turn_in');
         }
       } else if (a.task === 'reserve') {
-        const followed = this.flankTurned >= 0 && host.time - this.flankTurned >= RESERVE_FOLLOWS_FLANK;
-        if (pressed || winning || followed || near < g.reach || host.time - a.since >= RESERVE_PATIENCE) {
+        const followed = this.flankTurned >= 0 && host.time - this.flankTurned >= d.follows;
+        if (pressed || winning || followed || near < g.reach || host.time - a.since >= d.patience) {
           this.tasks.set(g.id, { task: 'line', since: host.time });
           host.command(g.id, { order: 'attack' });
           this.note(host, 'commit', g.id);
-          this.warn(host, 'Their second line is moving up. Stand by for a fresh attack.');
+          this.warn(host, 'commit');
         }
       } else if (a.task === 'regroup') {
         if (host.time >= a.until! || near < g.reach * 0.6) {
@@ -260,14 +378,14 @@ export class SideCommand {
           host.command(g.id, { order: 'attack' });
           this.note(host, 'return', g.id);
         }
-      } else if (!a.fellBack && share(g) < FLEET_SPENT && lines.length >= 2 && g.fleet!.spec.faction !== 'reaper' &&
+      } else if (!a.fellBack && share(g) < d.spent && lines.length >= 2 && g.fleet!.spec.faction !== 'reaper' &&
           host.time - a.since > 20) {
         const point = add(here, scale(axis, -Math.max(g.reach, 10 * S) * 1.2));
         point.y = host.laneHeight(g.fleet!);
         this.tasks.set(g.id, { task: 'regroup', since: host.time, point, until: host.time + REGROUP_SECONDS, fellBack: true });
-        host.command(g.id, { order: 'defend_position', position: scale(point, 1 / S) });
+        host.command(g.id, { order: 'defend_position', position: scale(point, 1 / S) }, true);
         this.note(host, 'regroup', g.id);
-        this.warn(host, 'One of their formations is falling back. Keep the pressure on.');
+        this.warn(host, 'regroup');
       }
     }
   }
@@ -289,10 +407,13 @@ export class SideCommand {
       if (spec.initialOrder?.order && spec.initialOrder.order !== 'attack') continue;
       const broken = free.filter(g => this.tasks.get(g.id)?.task === 'line' &&
         g.strength < (this.began.get(g.id) ?? g.strength) * LINE_BROKEN).sort((a, b) => a.strength - b.strength)[0];
+      // A guarded commander closes up: its waves join the weakest of its own fleets unless the enemy is giving way.
+      const joins = broken ?? (this.doctrine.reinforces && !(this.peak > 0 && enemy.reduce((n, e) => n + e.strength, 0) < this.peak * 0.6)
+        ? [...free].sort((a, b) => a.strength - b.strength || (a.id < b.id ? -1 : 1))[0] : undefined);
       let point: Vec3;
-      if (broken) {
-        point = add(broken.centre, scale(axis, -reach * 0.5));
-        this.warn(host, 'More signatures behind their line. They are reinforcing.');
+      if (joins) {
+        point = add(joins.centre, scale(axis, -reach * 0.5));
+        this.warn(host, 'reinforce');
       } else {
         const wing = this.waves++ % 2 === 0 ? (weaker || (this.coin(2) < 0.5 ? -1 : 1)) : -(weaker || (this.coin(2) < 0.5 ? -1 : 1));
         // Against his strongest formation, off its outer side and on this side of his line: an oblique shot from
@@ -301,9 +422,10 @@ export class SideCommand {
         const across = dot(sub(end.centre, target), right);
         const outer = Math.abs(across) > 2 * S ? Math.sign(across) : wing;
         const out = normalize(sub(scale(right, outer * 0.8), scale(axis, 0.6)));
-        point = add(end.centre, scale(out, close * 0.95));
-        for (let i = 0; i < 12 && enemy.some(e => distance(e.centre, point) < close * 0.8); i++) point = add(point, scale(out, close * 0.15));
-        this.warn(host, `Jump signatures to ${bearing(outer)}. More of them, and close.`);
+        const near = close * this.doctrine.arrival;
+        point = add(end.centre, scale(out, near));
+        for (let i = 0; i < 12 && enemy.some(e => distance(e.centre, point) < near - close * 0.15); i++) point = add(point, scale(out, close * 0.15));
+        this.warn(host, 'arrival', bearing(outer));
       }
       point.y = target.y;
       const heading = normalize(v3(target.x - point.x, 0, target.z - point.z));

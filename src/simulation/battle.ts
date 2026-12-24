@@ -42,7 +42,7 @@ import { guardLine } from './guard';
 import { formDefenceLine, isFixedDefence } from './defence';
 import { summarise } from './results';
 import { BATTLESPACE_SCALE as S } from './constants';
-import { SideCommand, type CommandHost } from './command';
+import { SideCommand, temperamentOf, type CommandHost } from './command';
 
 /** With no time limit, a battle in which nobody has fired for this long is judged as it stands. */
 export const SILENCE_ENDS_BATTLE = 240;
@@ -133,7 +133,8 @@ export class BattleSimulation implements AiContext, CommandHost {
   result?: BattleResult;
   solDefence?: SolDefence;
   /** Each side's own commander: see command.ts. worldState.command 'none' leaves every fleet on its first order,
-   * 'orders' keeps reinforcements where the scenario put them, and 'enemy' gives only side B one. */
+   * 'orders' keeps reinforcements where the scenario put them, and 'enemy' gives only side B one.
+   * worldState.commanderA and commanderB name a temperament in place of the faction's own. */
   readonly commanders: SideCommand[] = [];
   private lastShot = 0;
   private lastArrival = 0;
@@ -191,8 +192,10 @@ export class BattleSimulation implements AiContext, CommandHost {
     const command = config.worldState?.command;
     if (command !== 'none') for (const side of ['B', 'A'] as const) {
       if (side === 'A' && command === 'enemy') continue;
-      if (config.fleets.filter(f => f.side === side).length >= 2)
-        this.commanders.push(new SideCommand(side, config.seed + (side === 'A' ? 7 : 0), command !== 'orders'));
+      const fleets = config.fleets.filter(f => f.side === side);
+      // Its temperament is its faction's, the faction of the side's first fleet, unless the battle names one.
+      if (fleets.length >= 2) this.commanders.push(new SideCommand(side, config.seed + (side === 'A' ? 7 : 0), command !== 'orders',
+        temperamentOf(fleets[0].faction, config.worldState?.[side === 'A' ? 'commanderA' : 'commanderB'])));
     }
     this.emit({ t: 0, type: 'battle_start', name: config.name });
     for (const f of config.fleets) {
@@ -665,6 +668,7 @@ export class BattleSimulation implements AiContext, CommandHost {
 
   private takeFleet(fleetId: string | undefined): void {
     const side = fleetId && this.fleets.get(fleetId)?.spec.side;
+    if (side) this.fleets.get(fleetId!)!.marching = false;
     if (side) for (const commander of this.commanders) if (commander.side === side) commander.release(fleetId);
   }
   laneHeight(fleet: FleetState): number {
@@ -680,7 +684,11 @@ export class BattleSimulation implements AiContext, CommandHost {
     if (early !== undefined) { this.broughtForward.delete(spec); this.broughtForward.set(moved, early); }
     this.pendingFleets[i] = moved;
   }
-  command(fleetId: string, patch: Partial<FleetOrders>): void { this.issueOrders(fleetId, patch, false); }
+  command(fleetId: string, patch: Partial<FleetOrders>, march = false): void {
+    const fleet = this.fleets.get(fleetId);
+    if (fleet) fleet.marching = march;
+    this.issueOrders(fleetId, patch, false);
+  }
 
   /** Issue orders to a fleet (player command). */
   issueOrders(fleetId: string, patch: Partial<FleetOrders>, announced = true): void {

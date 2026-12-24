@@ -1058,6 +1058,16 @@ export function fleetDecision(ctx: AiContext, fleet: FleetState, dt: number): vo
     }
   } else if (o.order === 'defend_position') {
     desired = o.position;
+    // A march its commander ordered, round a flank or back behind the line, is made at the pace of an approach.
+    // A fleet told to hold a point by a player goes there at its own speed, as it always has.
+    if (fleet.marching && desired) {
+      const leg = distance(fleet.anchor, desired);
+      if (leg > 2 * S && core.every(s => travelAllowed(s, fleet, ctx.time))) {
+        let pace = TRAVEL_SPEED;
+        for (const hull of core) pace = Math.min(pace, travelLimit(hull, leg, 0));
+        if (pace > slowest) fleet.travelSpeed = pace;
+      }
+    }
   } else if (withdrawing) {
     const away = fleet.enemyCentre ? normalize(sub(myCentre, fleet.enemyCentre)) : scale(fleet.heading, -1);
     desired = add(fleet.anchor, scale(away, 60 * S));
@@ -1087,12 +1097,14 @@ export function fleetDecision(ctx: AiContext, fleet: FleetState, dt: number): vo
     // gathers way and the fleet crawls in behind a battle it was sent to join.
     const along = ctx.fronts && dist > 1e-6 ? Math.max(.25, dot(delta, fleet.heading) / dist) : 1;
     const advance = fleet.travelSpeed
-      ? Math.min(fleet.travelSpeed * .92 * catchup, Math.max(0, fleet.advanceSpeed ?? 0) / along + TRAVEL_THRUST * .8 * dt) * dt
+      ? Math.min(fleet.travelSpeed * .92 * (fleet.marching ? 1 : catchup),
+        (fleet.marching ? fleet.marchSpeed ?? 0 : Math.max(0, fleet.advanceSpeed ?? 0) / along) + TRAVEL_THRUST * .8 * dt) * dt
       : slowest * pace * catchup * dt * (fleet.approachSprint ?? 1);
     const step = Math.min(dist, advance);
     if (dist > 1e-6) fleet.anchor = add(fleet.anchor, scale(delta, step / dist));
     fleet.advanceSpeed = dist > 1e-6 && dt > 0 ? (step / dist) * dot(delta, fleet.heading) / dt : 0;
-  } else fleet.advanceSpeed = 0;
+    fleet.marchSpeed = fleet.marching && dt > 0 ? step / dt : undefined;
+  } else { fleet.advanceSpeed = 0; fleet.marchSpeed = undefined; }
 
   // Once the line is on station, freeze its basis. Individual hulls still
   // track targets; rotating a world-space line every tick causes orbital pursuit.
@@ -1394,6 +1406,12 @@ export function movementGoal(ctx: AiContext, ship: ShipState, fleet: FleetState)
       return flyWing(ship, wing.leader, wing.station, WING_CATCH_UP, undefined, memberOf(wing.leader).flight);
     }
     return screenSweep(ship, slotPos, fleet.heading, ctx.time, member.flight);
+  }
+  if (!engaging && fleet.marching && fleet.travelSpeed && fleet.orders.position && ship.role !== 'fighter' &&
+      travelAllowed(ship, fleet, ctx.time)) {
+    // Its place is moving fast and not along the heading. Steer for where the place will be a second from now.
+    const way = normalize(sub(fleet.orders.position, fleet.anchor));
+    return { position: addScaled(slotPos, way, fleet.marchSpeed ?? 0), speedFraction: 1, travelSpeed: fleet.travelSpeed };
   }
   if (!engaging || (!target && !(inFormation && fleet.travelSpeed)))
     return { position: slotPos, speedFraction: 1, face: target ? combatFacing(ship, target, slotPos) : undefined };

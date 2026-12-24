@@ -124,12 +124,33 @@ const voices: Partial<Record<FactionId, Partial<Record<CommsEvent, string[]>>>> 
     engage: ['Contact verified. Updating consensus.', 'Hostile trajectories resolved. Distributing solutions.'],
     ally_lost: ['Link to {ship} severed.', '{ship} no longer responds. Reassigning processes.'],
   },
+  // A Reaper does not report, ask or give orders on a net. It speaks rarely, to the fleet in front of it, as
+  // something that has done this more times than that fleet's species has had years. Never surprised, never hurried.
   reaper: {
-    battle_start: ['We remember the first of you.', 'Your signals cross the dark. We have followed them.', 'You have gathered in one place.'],
-    engage: ['Your voices reach us even here.', 'We have heard this defiance before.'],
-    heavy_losses: ['The cycle outlasts every vessel.', 'What was taken is preserved.'],
+    battle_start: [
+      'You have gathered everything you have. It will not be enough.',
+      'We were old when your star was dust. Look at us, and understand.',
+      'Every cycle makes this stand. Every cycle ends here.',
+    ],
+    engage: [
+      'You strike at what you cannot comprehend.',
+      'Your weapons were measured before your kind could speak.',
+      'Struggle. It is all that was ever left to you.',
+    ],
+    ally_lost: ['A vessel falls. We are not diminished.', 'You have broken a shell. We remain.'],
+    capital_lost: [
+      'A million years of memory went dark with that vessel. You will fill its place.',
+      'You have ended something older than your world. You will not do it twice.',
+    ],
+    enemy_capital_lost: ['The greatest thing you built, and it breaks like the rest.', 'That was the best of you.'],
+    withdraw: ['We do not flee. We choose where you die.', 'We have waited fifty thousand years. We can wait an hour more.'],
+    heavy_losses: ['You bleed us, and you call it hope.', 'No cycle has cost us this. Remember it, while you can.'],
+    victory: ['It is finished, as it always is.', 'Your cycle closes. What you were will be kept.'],
+    defeat: ['You have delayed the pattern. You have not broken it.', 'We are not counted in vessels. We will return.'],
   },
 };
+
+const REAPER_SILENT: ReadonlySet<CommsEvent> = new Set(['focus_fire', 'enemy_destroyed', 'fighters_launch']);
 
 const shipCalls = {
   barriers_down: [
@@ -182,6 +203,8 @@ export class BattleRadio {
     if (e.type === 'comms') {
       const match = decode(e);
       let text = e.text, station = e.faction === 'reaper' ? 'Signal' : 'Command';
+      // Kill counts, target calls and launch reports are a navy's chatter. A Reaper says none of it.
+      if (match && e.faction === 'reaper' && REAPER_SILENT.has(match.kind)) return;
       if (match) {
         const options = voices[e.faction]?.[match.kind] ?? (e.faction === 'alliance' || e.faction === 'cerberus' ? human[match.kind] : undefined);
         if (options && (!options[0].includes('{ship}') || match.name)) {

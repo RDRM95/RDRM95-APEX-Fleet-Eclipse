@@ -360,6 +360,9 @@ export interface BeamVisual {
 
 export interface FleetState {
   guarding?: boolean;
+  /** A march its side's commander ordered: it covers ground at the pace of an approach. See command.ts. */
+  marching?: boolean;
+  marchSpeed?: number;
   ftl?: {
     phase: 'ready' | 'charging' | 'transit' | 'used' | 'locked';
     started?: number;

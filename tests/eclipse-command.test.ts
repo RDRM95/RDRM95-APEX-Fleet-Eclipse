@@ -3,6 +3,7 @@ import { distance } from '@/core/vec3';
 import { buildCustomBattle, type CustomBattleInput, type CustomFleetInput } from '@/scenarios';
 import { BattleSimulation, SILENCE_ENDS_BATTLE } from '@/simulation/battle';
 import { BATTLESPACE_SCALE as S } from '@/simulation/constants';
+import { DOCTRINES, TEMPERAMENTS, temperamentOf } from '@/simulation/command';
 import type { BattleConfig } from '@/simulation/types';
 
 const wing = (counts: Record<string, number>, faction: CustomFleetInput['faction'] = 'alliance', arrivalTime = 0): CustomFleetInput =>
@@ -102,4 +103,69 @@ describe('Battle clock', () => {
     expect(sim.finished).toBe(true);
     expect(sim.result!.reason).toMatch(/^No shot fired for four minutes/);
   }, 120000);
+});
+
+describe('Commander temperaments', () => {
+  const turian = { turian_cruiser: 6, turian_frigate: 8 }, pickets = { turian_frigate: 12 };
+  const field = (temperament?: string): BattleSimulation => new BattleSimulation(setup({
+    extraA: [wing({ alliance_frigate: 12 }), wing(line), wing(line, 'alliance', 45)],
+    extraB: [wing(pickets, 'turian'), wing(pickets, 'turian'), wing(turian, 'turian'), wing(turian, 'turian', 45)],
+  }, temperament ? { commanderB: temperament } : {}));
+  const count = (sim: BattleSimulation, kind: string) => moves(sim, 'B').filter(m => m.kind === kind).length;
+
+  it('takes a faction’s own unless the battle names one', () => {
+    expect(temperamentOf('reaper')).toBe('relentless');
+    expect(temperamentOf('asari')).toBe('guarded');
+    expect(temperamentOf('salarian')).toBe('cunning');
+    expect(temperamentOf('covenant')).toBe('bold');
+    expect(temperamentOf('turian')).toBe('methodical');
+    expect(temperamentOf('a faction nobody listed')).toBe('methodical');
+    expect(temperamentOf('turian', 'bold')).toBe('bold');
+    expect(temperamentOf('turian', 'not a temperament')).toBe('methodical');
+    expect(field().commanders.find(c => c.side === 'B')!.temperament).toBe('methodical');
+    expect(field('cunning').commanders.find(c => c.side === 'B')!.temperament).toBe('cunning');
+    // Each is a different way of fighting, not a renamed copy.
+    expect(new Set(TEMPERAMENTS.map(t => JSON.stringify(DOCTRINES[t]))).size).toBe(TEMPERAMENTS.length);
+  });
+  it('fights the same battle five different ways', () => {
+    const fought = Object.fromEntries(TEMPERAMENTS.map(t => { const sim = field(t); run(sim, 95); return [t, sim]; }));
+    const plan = (t: string) => moves(fought[t], 'B').map(m => `${m.t} ${m.kind} ${m.fleetId}`).join(',');
+    expect(new Set(TEMPERAMENTS.map(plan)).size).toBe(TEMPERAMENTS.length);
+    // Relentless: no manoeuvre, no retreat, and a second line sent in early.
+    expect(count(fought.relentless, 'flank')).toBe(0);
+    expect(count(fought.relentless, 'regroup')).toBe(0);
+    const early = moves(fought.relentless, 'B').find(m => m.kind === 'commit')!, usual = moves(fought.methodical, 'B').find(m => m.kind === 'commit')!;
+    expect(early.t).toBeLessThan(usual.t);
+    // Bold: both wings, nothing held back, nobody falls back.
+    expect(count(fought.bold, 'flank')).toBe(2);
+    expect(count(fought.bold, 'reserve')).toBe(0);
+    expect(count(fought.bold, 'regroup')).toBe(0);
+    // Cunning: both wings and a reserve behind them.
+    expect(count(fought.cunning, 'flank')).toBe(2);
+    expect(count(fought.cunning, 'reserve')).toBe(1);
+    // Guarded: it will not detach a flank at even odds, and it pulls a hurt fleet out sooner.
+    expect(count(fought.guarded, 'flank')).toBe(0);
+    expect(count(fought.guarded, 'reserve')).toBe(1);
+    expect(moves(fought.guarded, 'B').find(m => m.kind === 'regroup')!.t).toBeLessThan(moves(fought.methodical, 'B').find(m => m.kind === 'regroup')!.t);
+    expect(count(fought.methodical, 'flank')).toBe(1);
+  }, 400000);
+  it('marches a flank out wide and round the end of the line, not across the guns', () => {
+    const sim = field('methodical');
+    run(sim, 4);
+    const sent = moves(sim, 'B').find(m => m.kind === 'flank')!;
+    const hulls = () => sim.ships.filter(s => s.fleetId === sent.fleetId && s.alive && s.role !== 'fighter');
+    const began = hulls().length;
+    expect(sim.fleets.get(sent.fleetId)!.marching).toBe(true);
+    while (!sim.finished && sim.time < 60 && !moves(sim, 'B').some(m => m.kind === 'turn_in')) sim.step();
+    expect(moves(sim, 'B').find(m => m.kind === 'turn_in')!.fleetId).toBe(sent.fleetId);
+    // It arrives whole, and well inside the time a march at its own speed would take.
+    expect(hulls().length).toBe(began);
+    expect(sim.time).toBeLessThan(40);
+    // Off the end of the enemy's line and level with it: further to the side of him than in front of him.
+    const centre = (list: { pos: { x: number; z: number } }[]) => ({ x: list.reduce((n, s) => n + s.pos.x, 0) / list.length, z: list.reduce((n, s) => n + s.pos.z, 0) / list.length });
+    const mine = centre(hulls()), his = centre(sim.ships.filter(s => s.side === 'A' && s.alive && s.role !== 'fighter'));
+    expect(Math.abs(mine.x - his.x)).toBeGreaterThan(Math.abs(mine.z - his.z) * 2);
+    // The march is the commander's. An order from the player ends it.
+    expect(sim.fleets.get(sent.fleetId)!.orders.order).toBe('attack');
+  }, 240000);
 });
