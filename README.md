@@ -1,19 +1,24 @@
 # APEX Fleet · Eclipse
 
-**Build 03 preview · 1.2.0**  [Play guide](docs/ECLIPSE.txt) · [War assets](docs/war-assets.md) · [Gallery and timings](docs/showcase/README.md)
+**Build 04 preview · 1.3.0**   [War films guide and stills](docs/films/README.md) ·  [Play guide](docs/ECLIPSE.txt) · [War assets](docs/war-assets.md) · [Gallery and timings](docs/showcase/README.md)
 
-![Earth defence grid seen in Shuffle](docs/showcase/look-shot0.jpg)
+![The Asari Second Fleet arrives over Earth](docs/films/ascension.jpg)
 
 ## Play on Windows
 
 | Edition | Download | Updates |
 | --- | --- | --- |
+| Eclipse 04 preview | [War films ZIP](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/feature/eclipse-refuse.zip) | Runs the bundled player at `c52f5ef68708`. Your live cache stays separate. |
 | Eclipse 03 preview | [Showcase ZIP](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/feature/eclipse-showcase.zip) | Runs its bundled game, revision `0d181f78e34a`. The preview leaves your live update cache alone. |
 | Eclipse 02 live | [Live player ZIP](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/eclipse-live.zip) | Checks the Eclipse release channel each time you launch. The original offline-only launcher needs this one-time replacement. |
 
 Install Node.js 24, extract each ZIP into its own folder and double-click **PLAY_ECLIPSE.cmd**. Keep the console open. No npm installation is needed to play. Close the other launcher before switching builds. Both use **127.0.0.1:5196** and the same browser storage in the same profile. Export saves in Settings before switching. Opening the HTML directly uses separate browser storage and bypasses updates.
 
-## Try the preview
+## War films
+
+Select **War films → The Fleets Arrive → Watch chapter**. To save a clip use **Record chapter**. Keep the tab visible. In a normal battle **Shift + I** starts a recording and the same shortcut finishes it. The recorder fits large windows to 4K and can retry with a lower encoding profile. The game keeps its render settings. [Capture guide, shot list and orbital gallery](docs/films/README.md).
+
+## Returning features from Build 03
 
 1. In **Fleet Builder**, choose **Load Earth defence grid** under Battlefield. Try the optional **Fixed defences → Orbital grid** with your own fleets on other maps. The original front line remains available.
 2. Click **War assets**. Inspect arrival times, move either readiness slider, expand a fleet or pin a side. Load **All four fleets · Temporary truce** to see how the visitors compare with the pin. The [score guide](docs/war-assets.md) explains the nine original ME3 comparisons and the APEX estimate.
@@ -70,7 +75,7 @@ Use a local Chromium executable by setting `CHROMIUM_EXECUTABLE_PATH`. The autom
 node scripts/operations-art.mjs 3840 earth
 npm test -- --testTimeout=300000 --maxWorkers=2
 node_modules/.bin/vitest run tests/eclipse-*.test.ts
-node windows-build/APEX-Fleet-Eclipse-1.2.0/eclipse-local.mjs --no-open
+node windows-build/APEX-Fleet-Eclipse-1.3.0/eclipse-local.mjs --no-open
 ```
 
 The last command keeps the server running. In a second terminal use the following.
