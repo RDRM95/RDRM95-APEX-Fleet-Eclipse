@@ -205,10 +205,13 @@ export class FilmRecorder {
     take.surface.release?.();
     // Do not publish a header-only file when the browser rejects its first
     // frame. Retry only an unsolicited stop, never a user's short take.
-    if ((unexpected || take.failed) && (duration < 2500 || take.bytes < 4096)) {
+    const trackEnded = take.reason === 'Video ended' || take.reason === 'Audio ended';
+    const interrupted = trackEnded || take.reason === 'Tab hidden' || take.reason === 'Renderer interrupted';
+    const falseStart = (unexpected || take.failed) && (duration < 2500 || take.bytes < 4096);
+    if (falseStart || (interrupted && take.bytes < 4096 && duration < 2500)) {
       take.chunks.length = 0;
       this.take = undefined;
-      if (unexpected && !this.disposed && !document.hidden) this.open(take.label, take.profile + 1, take.maxRate);
+      if ((unexpected || trackEnded) && !this.disposed && !document.hidden) this.open(take.label, take.profile + 1, take.maxRate);
       else if (!this.disposed) this.notify('Encoder interrupted before the film started. No film saved.');
       return;
     }

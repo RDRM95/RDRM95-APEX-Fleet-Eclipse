@@ -11,7 +11,7 @@ afterEach(() => {
 
 function device(w = 5758, h = 3241) {
   vi.useFakeTimers();
-  const tracks: { stop: ReturnType<typeof vi.fn> }[] = [];
+  const tracks: (EventTarget & { stop: ReturnType<typeof vi.fn> })[] = [];
   const captures: number[][] = [];
   const encoders: Encoder[] = [];
   const release = vi.fn(), notify = vi.fn(), drawImage = vi.fn(), fillRect = vi.fn();
@@ -101,6 +101,21 @@ describe('film encoder compatibility',()=>{
     vi.advanceTimersByTime(17);
     recorder.present();
     expect(drawImage).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not download a header when a track ends immediately or the tab is hidden',()=>{
+    const {recorder,encoders,tracks,click,release}=device();
+    recorder.start();
+    tracks[0].dispatchEvent(new Event('ended'));
+    encoders[0].flush(876);
+    expect(recorder.recording).toBe(true);
+    expect(encoders.length).toBe(2);
+    Object.assign(document,{hidden:true});
+    document.dispatchEvent(new Event('visibilitychange'));
+    encoders[1].flush(876);
+    expect(recorder.recording).toBe(false);
+    expect(release).toHaveBeenCalledTimes(2);
+    expect(click).not.toHaveBeenCalled();
   });
 
   it('retries an asynchronous encoder error and silent early stop without downloading a false start',async()=>{

@@ -90,6 +90,8 @@ describe('local battle film', () => {
   it.each(['hidden', 'loss', 'ended', 'timeout', 'size', 'dispose'])('saves on %s and releases the tap', async boundary => {
     const { film, canvas, page, writer, link, source, release } = studio();
     expect(film.start()).toBe(true);
+    // Exercise preservation of a started take, distinct from a failed first frame.
+    writer().ondataavailable?.({data:new Blob([new Uint8Array(8192)], {type:'video/webm'})});
     if (boundary === 'hidden') { page.hidden = true; page.dispatchEvent(new Event('visibilitychange')); }
     if (boundary === 'loss') canvas.dispatchEvent(new Event('webglcontextlost'));
     if (boundary === 'ended') source.dispatchEvent(new Event('ended'));
