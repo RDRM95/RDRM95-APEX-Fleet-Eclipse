@@ -1,5 +1,5 @@
 APEX FLEET   /   ECLIPSE
-1.3.0   •   Build 04   •   Preview   •   746e6d46acd7
+1.3.0   •   Build 04   •   Preview   •   ab7272fcf568
 
 PLAY
 Extract into a separate folder. Close any running Eclipse launcher.
