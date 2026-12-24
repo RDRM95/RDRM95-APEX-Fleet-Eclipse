@@ -19,8 +19,8 @@ const reviewed = {
   'src/audio/battle.ts': 'f4da540e5ff0170db7ecc3c213d247fa7530acdf4858d817c86e7b30ad9c662c',
   'src/audio/engine.ts': '18c48efb5fa0b8b028014cf23d51d5c4aef7daa19fcf2d7a033ea3c15753555b',
   'src/scenarios/index.ts': '514ca6dfddaa45ce29db828804dc346612507b21a9edc4a95fd6ede8b2ec6e30',
-  'src/simulation/ai.ts': 'df9c786341a63abf3fc2fd483f2c8374173774eb2335e5371d5995352d975e5f',
-  'src/simulation/battle.ts': 'b34710e7896e9057f78cfa9b2af98ac1c466d91e0a32a7617b770c78be176196',
+  'src/simulation/ai.ts': '2eec4428fb6e47f460ae84104ef4c48af10033d7431d2e55b5de1d789ffde0b3',
+  'src/simulation/battle.ts': 'd775432eb05d6006c83a819b89cb9ec36984edd90645018eb8cfc4a79023eda0',
   'src/simulation/defence.ts': 'da27fa0c1a98fdf6ec98c55673760bb759a7f3567e8c04ec88adf2b31efaaf04',
   'src/simulation/separation.ts': 'c439a8053cdb2cd3183705b1273f07b567fd0666060b570180f25ca62bf76175',
 

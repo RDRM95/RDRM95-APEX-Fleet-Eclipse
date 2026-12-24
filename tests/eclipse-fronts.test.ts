@@ -32,10 +32,12 @@ describe('Fronts / a whole battlefield', () => {
       if(q.hero)expect(hulls).toContain(q.hero);
     }
   });
-  it('is opt-in: only a battle that asks for fronts gets them', () => {
-    expect(new BattleSimulation(buildChapter(film(),52)).fronts).toBe(true);
-    for(const id of ['muster','mars','second-earth'])
-      expect(new BattleSimulation(buildChapter(findChapter(id),52)).fronts,id).toBe(false);
+  it('is the default, and a battle can ask for the older massed engagement', () => {
+    for(const id of ['armada','muster','mars','second-earth'])
+      expect(new BattleSimulation(buildChapter(findChapter(id),52)).fronts,id).toBe(true);
+    const config=buildChapter(findChapter('muster'),52);
+    config.worldState={...config.worldState,engagement:'massed'};
+    expect(new BattleSimulation(config).fronts).toBe(false);
   });
   it('holds fire for the muster, then every fleet fights across a wide front with the garrison behind its guns', () => {
     const c=film(), config=buildChapter(c,52);

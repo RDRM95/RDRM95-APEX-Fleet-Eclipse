@@ -26,7 +26,8 @@ import type { FleetState, ShipState } from './types';
  * track their target independently. No controller injects time-driven orbits. */
 export interface AiContext {
   solDefence?: SolDefence;
-  /** Optional. Each fleet takes the enemy formation opposite it, and a garrison's fighters stay under its guns. */
+  /** Each fleet takes the enemy formation opposite it, and a garrison stays with its platforms.
+   * On unless a battle asks for the older massed engagement. */
   fronts?: boolean;
   time: number;
   rng: Rng;
@@ -833,7 +834,9 @@ function lineShift(ctx: AiContext, fleet: FleetState, core: ShipState[]): Vec3 {
 }
 
 const sectors = new WeakMap<FleetState, string>();
-const grids = new WeakMap<FleetState, { axis: Vec3; front: number }>();
+const grids = new WeakMap<FleetState, { axis: Vec3; front: number; idle: number; gap: number }>();
+/** Seconds with nothing in reach and nothing closing before a garrison goes out to find the enemy. */
+export const GARRISON_PATIENCE = 20;
 /** How far past its foremost platform a garrison's fighters will take a target, km. */
 export const GRID_LEAD = 2;
 /** Allied strength to a formation's own beyond which another fleet out of reach keeps its station. */
@@ -852,12 +855,15 @@ function sectorOf(ctx: AiContext, fleet: FleetState, from: Vec3, enemies: readon
     const w = Math.max(1, e.pointValue);
     g.x += e.pos.x * w; g.y += e.pos.y * w; g.z += e.pos.z * w; g.w += w;
   }
-  if (!groups.size) { sectors.delete(fleet); return undefined; }
+  // One formation opposite is the whole enemy. There is nothing to divide.
+  if (groups.size < 2) { sectors.delete(fleet); return undefined; }
   const strength = new Map<string, number>();
   for (const s of ctx.ships) {
     if (s.side !== fleet.spec.side || s.fleetId === fleet.spec.id || !isCombatant(s) || s.maxSpeed === 0) continue;
     strength.set(s.fleetId, (strength.get(s.fleetId) ?? 0) + Math.max(1, s.pointValue));
   }
+  // A side with one fleet has nobody to share the enemy with.
+  if (!strength.size) { sectors.delete(fleet); return undefined; }
   const committed = new Map<string, number>();
   for (const [id, points] of strength) {
     const other = ctx.fleets.get(id);
@@ -897,10 +903,15 @@ export function fleetDecision(ctx: AiContext, fleet: FleetState, dt: number): vo
     const sector = ctx.fronts ? sectorOf(ctx, fleet, centroid(core) ?? fleet.anchor, enemies, fleet.engagementRange) : undefined;
     fleet.enemyCentre = sector ? (sector.hold ? undefined : sector.centre) : centroid(enemies.filter(isCombatant));
     if (ctx.fronts) {
+      // A garrison is a fleet built round its fixed defences: at least a quarter
+      // of its hulls. One station in a battle fleet does not tie that fleet down.
       const posts = mine.filter(s => s.maxSpeed === 0);
-      if (posts.length && posts.length < mine.length) {
+      const hulls = mine.reduce((n, s) => n + (s.role === 'fighter' ? 0 : 1), 0);
+      if (posts.length && posts.length < hulls && posts.length * 4 >= hulls) {
         const axis = normalize(v3(fleet.heading.x, 0, fleet.heading.z));
-        grids.set(fleet, { axis, front: posts.reduce((far, s) => Math.max(far, dot(axis, s.pos)), -Infinity) });
+        const held = grids.get(fleet);
+        grids.set(fleet, { axis, front: posts.reduce((far, s) => Math.max(far, dot(axis, s.pos)), -Infinity),
+          idle: held?.idle ?? 0, gap: held?.gap ?? Infinity });
       } else grids.delete(fleet);
     }
     if (fleet.orders.order === 'attack_target' && validEnemy(representative, commanded)) {
@@ -955,7 +966,24 @@ export function fleetDecision(ctx: AiContext, fleet: FleetState, dt: number): vo
   const withdrawing = !noRetreat && (o.order === 'withdraw' || o.order === 'retreat');
   const convoy = noRetreat && o.order === 'attack' && canonHarvest(ctx) && mine.every(harvestAuxiliary);
   // A garrison is its platforms' escort for the whole battle, not until contact.
-  if ((fleet.guarding || (ctx.fronts && grids.has(fleet))) && o.order === 'attack') {
+  // It goes out only when nothing is in reach of the grid and nothing is coming:
+  // an enemy that will not close is not allowed to stand off for ever.
+  const grid = ctx.fronts ? grids.get(fleet) : undefined;
+  if (grid) {
+    const gap = enemyPosition ? distance(enemyPosition, line) : Infinity;
+    // Nothing that means to attack: a convoy or a fleet under other orders is not waited for.
+    const threatened = enemies.some(e => {
+      const theirs = e.maxSpeed > 0 && isCombatant(e) && !e.withdrawing ? ctx.fleets.get(e.fleetId) : undefined;
+      return !!theirs && attackOrder(theirs) && !(canonHarvest(ctx) && harvestAuxiliary(e) && theirs.orders.order === 'attack');
+    });
+    // Other fleets of its side do the going out. A garrison on its own cannot wait for ever.
+    const alone = !ctx.ships.some(s => s.side === fleet.spec.side && s.fleetId !== fleet.spec.id && s.maxSpeed > 0 &&
+      isCombatant(s) && !grids.has(ctx.fleets.get(s.fleetId)!));
+    const waiting = alone && Number.isFinite(gap) && gap > range * 1.15 && gap > grid.gap - 0.02 * dt;
+    grid.idle = !threatened && enemies.some(isCombatant) ? GARRISON_PATIENCE : waiting ? grid.idle + dt : gap <= range * 1.15 ? 0 : grid.idle;
+    grid.gap = gap;
+  }
+  if ((fleet.guarding || (grid && grid.idle < GARRISON_PATIENCE)) && o.order === 'attack') {
     fleet.engagementMode = 'hold';
   } else if (convoy) {
     desired = convoyLine(ctx, fleet);
@@ -1054,8 +1082,12 @@ export function fleetDecision(ctx: AiContext, fleet: FleetState, dt: number): vo
     // outside beam range for an entire battle.
     const receding = validEnemy(representative, focus) && dot(focus.vel, normalize(sub(focus.pos, fleet.anchor))) > slowest * 0.5;
     const pace = receding && attackOrder(fleet) ? 1 : 0.85;
+    // advanceSpeed is the part of the last step that lay along the heading. A fleet that is also climbing to its
+    // altitude lane, or coming in on a slant, moved faster than that: build on the speed it had, or the run never
+    // gathers way and the fleet crawls in behind a battle it was sent to join.
+    const along = ctx.fronts && dist > 1e-6 ? Math.max(.25, dot(delta, fleet.heading) / dist) : 1;
     const advance = fleet.travelSpeed
-      ? Math.min(fleet.travelSpeed * .92 * catchup, Math.max(0, fleet.advanceSpeed ?? 0) + TRAVEL_THRUST * .8 * dt) * dt
+      ? Math.min(fleet.travelSpeed * .92 * catchup, Math.max(0, fleet.advanceSpeed ?? 0) / along + TRAVEL_THRUST * .8 * dt) * dt
       : slowest * pace * catchup * dt * (fleet.approachSprint ?? 1);
     const step = Math.min(dist, advance);
     if (dist > 1e-6) fleet.anchor = add(fleet.anchor, scale(delta, step / dist));
@@ -1293,7 +1325,7 @@ export function movementGoal(ctx: AiContext, ship: ShipState, fleet: FleetState)
   // A garrison's fighters meet what closes on its grid. They do not run out
   // ahead of the platforms into the lanes those guns are firing down.
   const grid = ctx.fronts && target && ship.role === 'fighter' && !ship.command ? grids.get(fleet) : undefined;
-  if (grid && dot(grid.axis, target!.pos) > grid.front + GRID_LEAD) target = undefined;
+  if (grid && grid.idle < GARRISON_PATIENCE && dot(grid.axis, target!.pos) > grid.front + GRID_LEAD) target = undefined;
   // A conventional fleet that has not yet joined the battle comes on as one formation, its screen close to its line.
   const inFormation = holdsFormation(fleet) && ship.role !== 'fighter';
   const noRetreat = ship.faction === 'reaper';

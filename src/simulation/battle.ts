@@ -128,8 +128,8 @@ export class BattleSimulation implements AiContext {
   finished = false;
   result?: BattleResult;
   solDefence?: SolDefence;
-  /** Optional film and scenario setting: see AiContext.fronts. */
-  fronts = false;
+  /** See AiContext.fronts. worldState.engagement 'massed' asks for the older behaviour. */
+  fronts = true;
   private readonly solObjective?: SolObjective;
   private nextId = 1;
   /** Per-ship position at issuance of an explicit fleet retreat order. */
@@ -178,7 +178,7 @@ export class BattleSimulation implements AiContext {
     // scenario's explicitly named vessel before its reinforcement wave lands.
     this.shipNames = names ?? new ShipNameGenerator();
     this.shipNames.reserve(config.fleets.flatMap(fleet => fleet.ships.flatMap(group => group.names ?? [])));
-    this.fronts = config.worldState?.engagement === 'fronts';
+    this.fronts = config.worldState?.engagement !== 'massed';
     this.emit({ t: 0, type: 'battle_start', name: config.name });
     for (const f of config.fleets) {
       if ((f.arrivalTime ?? 0) <= 0) this.deployFleet(f);

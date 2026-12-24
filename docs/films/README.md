@@ -48,13 +48,28 @@ This is the project's own staging of the muster, built for a long take. Nobody f
 
 #### Fronts
 
-The long cut turns on a battle setting called **fronts**. It changes three things, and only for a battle that asks for it:
+**Fronts** is how fleets now choose their fight in every battle: films, the campaign and custom battles.
 
-- Each fleet takes the enemy formation nearest its own sector. A formation that already has enough allied strength against it is left to the fleets in reach, and the others hold their stations until something enters theirs.
-- A garrison stays with its platforms for the whole battle. It used to advance once contact was made.
-- A garrison's fighters take targets no more than 2 km past the foremost platform. They no longer fly out into the lanes the platforms are firing down.
+- **Each fleet takes the enemy formation nearest its own sector.** A formation that already has enough allied strength against it is left to the fleets in reach. This applies when a side has two or more fleets and faces two or more formations. With one fleet, or one formation opposite, nothing is divided and the battle runs as it did before.
+- **A garrison stays with its platforms.** A garrison is a fleet in which at least a quarter of the hulls are fixed defences. It used to advance once contact was made. It still goes out if nothing means to attack it, or if it is the only fleet of its side and the enemy stands off for 20 seconds.
+- **A garrison's fighters take targets no more than 2 km past the foremost platform.** They no longer fly out into the lanes the platforms are firing down.
+- **A fleet on a long run in keeps its speed while it climbs to its altitude lane.** It used to crawl in behind the battle.
 
-In the measured run on seed 52 every allied fleet fought: between 88% and 100% of the hulls in each one fired, and no garrison fighter was ahead of the platform line at any sample. Other films and ordinary battles do not use the setting and behave as before.
+A battle can ask for the older behaviour by setting `engagement` to `massed` in its world state.
+
+Measured on seed 52, by the share of each fleet's hulls that fired during its film:
+
+| Film | Fleet | Before | Now |
+| --- | --- | --- | --- |
+| The Fleets Arrive | Geth Consensus | 96% | 100% |
+| The Fleets Arrive | Shield · Alliance line | 0% | 50% |
+| The Fleets Arrive | Asari Second Fleet | 5% | 14% |
+| The Fleets Arrive | Sword · vanguard | 86% | 51% |
+| Mars | Red fleet | 0% | 59% |
+| Klendagon | Yard garrison | 44% | 0% |
+| The Line Over Earth | all nine allied fleets | 88–100% | 88–100% |
+
+The Klendagon yard is the cost of the garrison rule: its escorts now stay at the yard, and the 81-second film ends before the fight reaches them. The other films with three or more fleets measured the same before and after. The Second Defence of Earth, at 12,351 ships, was not measured.
 
 ## Continuity
 

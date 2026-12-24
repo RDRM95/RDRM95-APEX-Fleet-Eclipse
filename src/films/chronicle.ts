@@ -23,7 +23,6 @@ function force(id:string, name:string, faction:Group['faction'], formation:Group
   return {id,name,faction,formation,counts,arrivalTime,at};
 }
 interface Engagement { id:string; name:string; year:string; place:LocationId; km:number; allies:Group[]; opposition:Group[]; objective:string;
-  /** Each fleet fights the formation opposite it across a whole front. */ fronts?:boolean;
   /** Allied formations close up, so a frame holds a squadron and not one hull. */ tight?:boolean }
 
 // Three new engagements between the chapters of the existing war. These are
@@ -60,7 +59,7 @@ const additional:Engagement[]=[
   // The long cut. Nothing fires for two minutes: seven fleets take their
   // places across a front three times as wide as the short film's, then the
   // screen leaves FTL opposite every sector at once.
-  {id:'armada',name:'The Line Over Earth',year:'2195',place:'earth_orbit',km:116,fronts:true,tight:true,
+  {id:'armada',name:'The Line Over Earth',year:'2195',place:'earth_orbit',km:116,tight:true,
     objective:'Hold every sector of the line over Earth. No fleet is in reserve.',
     allies:[
       force('picket','Luna watch','alliance','defensive_screen',{alliance_orbital_station:2,alliance_defence_platform:8,alliance_torpedo_platform:4,alliance_frigate:15,alliance_cruiser:4,alliance_fighter:12}),
@@ -154,6 +153,5 @@ export function buildChapter(chapter:Chapter, seed:number):BattleConfig {
   } else config=buildApexOperation(id,seed);
   config.worldState={...config.worldState,orbitalLocation:place,refuseChapter:id};
   if(['muster','arcturus','mars','second-earth','armada'].includes(id))config.worldState.defence_grid='orbital';
-  if(e?.fronts)config.worldState.engagement='fronts';
   return config;
 }
