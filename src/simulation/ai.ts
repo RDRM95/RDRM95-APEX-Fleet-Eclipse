@@ -26,6 +26,8 @@ import type { FleetState, ShipState } from './types';
  * track their target independently. No controller injects time-driven orbits. */
 export interface AiContext {
   solDefence?: SolDefence;
+  /** Optional. Each fleet takes the enemy formation opposite it, and a garrison's fighters stay under its guns. */
+  fronts?: boolean;
   time: number;
   rng: Rng;
   rules: RuleSet;
@@ -830,6 +832,53 @@ function lineShift(ctx: AiContext, fleet: FleetState, core: ShipState[]): Vec3 {
   return sub(scale(now, 1 / core.length), full);
 }
 
+const sectors = new WeakMap<FleetState, string>();
+const grids = new WeakMap<FleetState, { axis: Vec3; front: number }>();
+/** How far past its foremost platform a garrison's fighters will take a target, km. */
+export const GRID_LEAD = 2;
+/** Allied strength to a formation's own beyond which another fleet out of reach keeps its station. */
+export const SECTOR_OVERMATCH = 2.5;
+
+/** One enemy formation for this fleet: the nearest, made dearer by the allied
+ * strength already set against it, and kept while it stays a fair choice.
+ * A fleet that could only add itself to a formation already overmatched and
+ * out of its reach keeps its place in the line instead: `hold`. */
+function sectorOf(ctx: AiContext, fleet: FleetState, from: Vec3, enemies: readonly ShipState[], reach: number): { id: string; centre: Vec3; hold: boolean } | undefined {
+  const groups = new Map<string, { x: number; y: number; z: number; w: number }>();
+  for (const e of enemies) {
+    if (!isCombatant(e)) continue;
+    let g = groups.get(e.fleetId);
+    if (!g) groups.set(e.fleetId, g = { x: 0, y: 0, z: 0, w: 0 });
+    const w = Math.max(1, e.pointValue);
+    g.x += e.pos.x * w; g.y += e.pos.y * w; g.z += e.pos.z * w; g.w += w;
+  }
+  if (!groups.size) { sectors.delete(fleet); return undefined; }
+  const strength = new Map<string, number>();
+  for (const s of ctx.ships) {
+    if (s.side !== fleet.spec.side || s.fleetId === fleet.spec.id || !isCombatant(s) || s.maxSpeed === 0) continue;
+    strength.set(s.fleetId, (strength.get(s.fleetId) ?? 0) + Math.max(1, s.pointValue));
+  }
+  const committed = new Map<string, number>();
+  for (const [id, points] of strength) {
+    const other = ctx.fleets.get(id);
+    const against = other && sectors.get(other);
+    if (against) committed.set(against, (committed.get(against) ?? 0) + points);
+  }
+  const current = sectors.get(fleet);
+  let id = '', centre = from, best = Infinity, crowded = 0, away = 0;
+  for (const [key, g] of groups) {
+    const at = v3(g.x / g.w, g.y / g.w, g.z / g.w);
+    const crowd = (committed.get(key) ?? 0) / g.w;
+    const gap = distance(from, at);
+    const cost = gap * (1 + 0.5 * Math.min(2, crowd)) * (key === current ? 0.75 : 1);
+    if (cost < best || (cost === best && key < id)) { best = cost; id = key; centre = at; crowded = crowd; away = gap; }
+  }
+  const hold = crowded >= SECTOR_OVERMATCH && away > reach * 1.25;
+  if (hold) sectors.delete(fleet);
+  else sectors.set(fleet, id);
+  return { id, centre, hold };
+}
+
 /** Stable fleet fire control and formation translation. Tactical observations
  * are shared; individual movement never rebuilds a global enemy centroid. */
 export function fleetDecision(ctx: AiContext, fleet: FleetState, dt: number): void {
@@ -844,16 +893,25 @@ export function fleetDecision(ctx: AiContext, fleet: FleetState, dt: number): vo
   const commanded = fleet.orders.targetId ? ctx.getShip(fleet.orders.targetId) : undefined;
   if (fleet.decisionTimer <= 0 || !validEnemy(representative, currentFocus)) {
     fleet.decisionTimer = doctrine.decisionInterval;
-    fleet.enemyCentre = centroid(enemies.filter(isCombatant));
     fleet.engagementRange = fleetEngagementRange(mine);
+    const sector = ctx.fronts ? sectorOf(ctx, fleet, centroid(core) ?? fleet.anchor, enemies, fleet.engagementRange) : undefined;
+    fleet.enemyCentre = sector ? (sector.hold ? undefined : sector.centre) : centroid(enemies.filter(isCombatant));
+    if (ctx.fronts) {
+      const posts = mine.filter(s => s.maxSpeed === 0);
+      if (posts.length && posts.length < mine.length) {
+        const axis = normalize(v3(fleet.heading.x, 0, fleet.heading.z));
+        grids.set(fleet, { axis, front: posts.reduce((far, s) => Math.max(far, dot(axis, s.pos)), -Infinity) });
+      } else grids.delete(fleet);
+    }
     if (fleet.orders.order === 'attack_target' && validEnemy(representative, commanded)) {
       fleet.focusTargetId = commanded.id;
     } else {
-      let best = validEnemy(representative, currentFocus) ? currentFocus : undefined;
+      let best = validEnemy(representative, currentFocus) && (!sector || (!sector.hold && currentFocus.fleetId === sector.id)) ? currentFocus : undefined;
       let bestScore = best ? scoreTarget(ctx, representative, fleet, best, fleet.engagementRange) : -Infinity;
       const locked = !!best && ctx.time < (fleet.focusLockUntil ?? 0);
       for (const e of enemies) {
         if (!validEnemy(representative, e) || e.role === 'fighter') continue;
+        if (sector && (sector.hold || e.fleetId !== sector.id)) continue;
         const reachableReplacement = !!best && distance(representative.pos, best.pos) > fleet.engagementRange * 1.4 && distance(representative.pos, e.pos) < fleet.engagementRange;
         if (locked && !reachableReplacement) continue;
         const score = scoreTarget(ctx, representative, fleet, e, fleet.engagementRange);
@@ -896,7 +954,8 @@ export function fleetDecision(ctx: AiContext, fleet: FleetState, dt: number): vo
   const noRetreat = fleet.spec.faction === 'reaper';
   const withdrawing = !noRetreat && (o.order === 'withdraw' || o.order === 'retreat');
   const convoy = noRetreat && o.order === 'attack' && canonHarvest(ctx) && mine.every(harvestAuxiliary);
-  if (fleet.guarding && o.order === 'attack') {
+  // A garrison is its platforms' escort for the whole battle, not until contact.
+  if ((fleet.guarding || (ctx.fronts && grids.has(fleet))) && o.order === 'attack') {
     fleet.engagementMode = 'hold';
   } else if (convoy) {
     desired = convoyLine(ctx, fleet);
@@ -1230,7 +1289,11 @@ function fighterAttackGoal(ctx: AiContext, ship: ShipState, target: ShipState): 
  * different batteries, but do not alternate between mutually exclusive goals. */
 export function movementGoal(ctx: AiContext, ship: ShipState, fleet: FleetState): MovementGoal {
   const candidate = ship.targetId ? ctx.getShip(ship.targetId) : undefined;
-  const target = validEnemy(ship, candidate) ? candidate : undefined;
+  let target = validEnemy(ship, candidate) ? candidate : undefined;
+  // A garrison's fighters meet what closes on its grid. They do not run out
+  // ahead of the platforms into the lanes those guns are firing down.
+  const grid = ctx.fronts && target && ship.role === 'fighter' && !ship.command ? grids.get(fleet) : undefined;
+  if (grid && dot(grid.axis, target!.pos) > grid.front + GRID_LEAD) target = undefined;
   // A conventional fleet that has not yet joined the battle comes on as one formation, its screen close to its line.
   const inFormation = holdsFormation(fleet) && ship.role !== 'fighter';
   const noRetreat = ship.faction === 'reaper';

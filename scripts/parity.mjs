@@ -124,7 +124,8 @@ const eclipse = new Map([['src/core/storage.ts', 'cebe4ca44430a3ad4fc2541f1290bc
 // Only an explicitly listed Eclipse replacement may supersede a pin.
 const overrides = new Map([
   ['src/scenarios/index.ts', '514ca6dfddaa45ce29db828804dc346612507b21a9edc4a95fd6ede8b2ec6e30'],
-  ['src/simulation/battle.ts', '23db5483f4bcdbb4a9ed38b5b5db3d9f09a0c42a28b4d96465854e757a83fe58'],
+  ['src/simulation/ai.ts', 'df9c786341a63abf3fc2fd483f2c8374173774eb2335e5371d5995352d975e5f'],
+  ['src/simulation/battle.ts', 'b34710e7896e9057f78cfa9b2af98ac1c466d91e0a32a7617b770c78be176196'],
   ['src/simulation/separation.ts', 'c439a8053cdb2cd3183705b1273f07b567fd0666060b570180f25ca62bf76175'],
 ])
 const origins = JSON.parse(read('./eclipse-atlas.json')).files

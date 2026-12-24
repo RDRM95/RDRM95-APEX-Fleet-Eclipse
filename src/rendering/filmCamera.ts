@@ -11,7 +11,7 @@ const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 
 /** World positions are resolved at draw time. No camera decision changes a
  * pilot's AI target, heading, orders, time step or random number stream. */
-export type FilmMove = 'standard' | 'crane' | 'crossing' | 'outrigger' | 'steady' | 'limb' | 'bow' | 'landmark' | 'approach';
+export type FilmMove = 'standard' | 'crane' | 'crossing' | 'outrigger' | 'steady' | 'limb' | 'bow' | 'landmark' | 'approach' | 'reveal';
 export interface FilmShot {
   frame: FilmFrame & { move?: FilmMove };
   attention?: Vector3;
@@ -60,11 +60,14 @@ export class FilmSubjects {
         // Shuffle takes are deliberately local. A scattered formation
         // should not zoom out to include an escort dozens of kilometres away.
         if (frame.move && distance > Math.max(lead.lengthKm * 9, s.lengthKm * 3.5) ** 2) continue;
-        if (group.length === 12 && group[11].distance <= distance) continue;
+        // A reveal is framed on the flagship's own division. The rest of the
+        // fleet falls away behind it as depth.
+        const most = frame.move === 'reveal' ? 9 : 12;
+        if (group.length === most && group[most - 1].distance <= distance) continue;
         let i = group.length;
         while (i > 0 && group[i - 1].distance > distance) i--;
         group.splice(i, 0, { id: s.id, distance });
-        if (group.length > 12) group.pop();
+        if (group.length > most) group.pop();
       }
     }
     // A bounding box around these same interpolated hulls. Include a nearby
@@ -311,6 +314,21 @@ export class FilmCamera {
           // Local vertical makes curved horizons legible on a tilted orbit.
           this.up.copy(down).negate().addScaledVector(outward,down.dot(outward)).normalize();
         }
+      }
+      // Start level behind the formation with open space ahead. Climb until
+      // the lens looks down the line of advance and the world fills the frame
+      // behind every hull. The planet is wherever this location puts it.
+      if (frame.move==='reveal' && shot.horizon) {
+        const down=this.radial.subVectors(shot.horizon.centre,this.look).normalize();
+        const level=this.cross.copy(f).addScaledVector(down,-f.dot(down));
+        if (level.lengthSq()<1e-6) level.crossVectors(down,Math.abs(down.y)<.95 ? WORLD_UP : FORWARD);
+        level.normalize();
+        // The climb is over at two thirds of the shot. The rest holds the world.
+        const rise=smoothstep(t,0,.68);
+        const lift=radians(7+53*rise);
+        outward.copy(level).multiplyScalar(-Math.cos(lift)).addScaledVector(down,-Math.sin(lift))
+          .applyAxisAngle(down,side*radians(19-23*rise-4*t));
+        this.up.copy(down).negate().addScaledVector(outward,down.dot(outward)).normalize();
       }
       if(frame.move==='approach'){
         // From just inside the exit lane, watch a formation unstack in depth.

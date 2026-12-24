@@ -5,15 +5,26 @@ import type { BattleConfig } from '@/simulation/types';
 
 export const PROLOGUE = 'Eden Prime, 1800s CE. Javik wakes alone. For three centuries he reconstructs the routes the Reapers took through his empire. In 2183 he hands the Alliance a map of the first places to go dark.';
 export const PREMISE = 'An APEX alternate history. Javik survives into 2186. Each fleet keeps its own command, shipyards and rendezvous codes. The galaxy will have to win without the Crucible.';
+/** A shot the film takes at a set moment whatever the battle is doing. The
+ * ship is still a live one, chosen at the cut from the fleet or class named. */
+export interface Cue { at:number; angle:'reveal'|'bridge'|'fighter'|'wing'|'horizon'|'crane'|'profile'|'over'; hold:number; hero?:string; fleet?:string }
 export interface Chapter {
   id:string; name:string; year:string; place:LocationId; seconds:number;
   sector:string; line:string; focus:string[]; opening:'limb'|'bow'|'crane'|'trail'|'landmark';
+  /** Timed shots, in order. With a score the film also holds its shots longer until the first gun fires. */
+  score?:readonly Cue[];
 }
-type Group = CustomFleetInput & {id:string};
-function force(id:string, name:string, faction:Group['faction'], formation:Group['formation'], counts:Group['counts'], arrivalTime=0):Group {
-  return {id,name,faction,formation,counts,arrivalTime};
+// A sector is where a formation enters, in nominal kilometres: across the
+// front, above the plane and along the axis between the two sides. The last
+// two numbers turn its bows when it does not come in facing down that axis.
+type Sector = [x:number,y:number,z:number,headingX?:number,headingZ?:number];
+type Group = CustomFleetInput & {id:string; at?:Sector};
+function force(id:string, name:string, faction:Group['faction'], formation:Group['formation'], counts:Group['counts'], arrivalTime=0, at?:Sector):Group {
+  return {id,name,faction,formation,counts,arrivalTime,at};
 }
-interface Engagement { id:string; name:string; year:string; place:LocationId; km:number; allies:Group[]; opposition:Group[]; objective:string }
+interface Engagement { id:string; name:string; year:string; place:LocationId; km:number; allies:Group[]; opposition:Group[]; objective:string;
+  /** Each fleet fights the formation opposite it across a whole front. */ fronts?:boolean;
+  /** Allied formations close up, so a frame holds a squadron and not one hull. */ tight?:boolean }
 
 // Three new engagements between the chapters of the existing war. These are
 // live deployments. No cinematic duplicates, unkillable extras or fake kills.
@@ -46,6 +57,28 @@ const additional:Engagement[]=[
     opposition:[
       force('probe','Invasion screen','reaper','pincer',{reaper_capital:10,reaper_destroyer:61}),
       force('claw','Counterstroke','reaper','capital_column',{reaper_capital:9,reaper_destroyer:35},49)]},
+  // The long cut. Nothing fires for two minutes: seven fleets take their
+  // places across a front three times as wide as the short film's, then the
+  // screen leaves FTL opposite every sector at once.
+  {id:'armada',name:'The Line Over Earth',year:'2195',place:'earth_orbit',km:116,fronts:true,tight:true,
+    objective:'Hold every sector of the line over Earth. No fleet is in reserve.',
+    allies:[
+      force('picket','Luna watch','alliance','defensive_screen',{alliance_orbital_station:2,alliance_defence_platform:8,alliance_torpedo_platform:4,alliance_frigate:15,alliance_cruiser:4,alliance_fighter:12}),
+      force('spear','Sword · vanguard','alliance','strike_wedge',{normandy_sr2:1,alliance_cruiser:10,alliance_frigate_thanix:24},12,[-34,30,-66]),
+      force('hierarchy','Seventh Fleet','turian','echelon',{turian_dreadnought:10,turian_cruiser:26,turian_frigate:50},23,[84,6,-62]),
+      force('union','First Fleet','salarian','dispersed',{salarian_dreadnought:3,salarian_cruiser:14,salarian_frigate:29},33,[-132,34,-60]),
+      force('migrant','Heavy Fleet','quarian','defensive_screen',{quarian_heavy:10,quarian_cruiser:25,quarian_frigate:43},43,[142,-30,-62]),
+      force('consensus','Consensus','geth','line_abreast',{geth_dreadnought:5,geth_cruiser:24,geth_frigate:48},52,[-84,-36,-62]),
+      force('ascension','Asari Second Fleet','asari','carrier_shell',{destiny_ascension:1,asari_dreadnought:6,asari_cruiser:20,asari_frigate:36},61,[36,44,-52]),
+      force('shield','Shield · Alliance line','alliance','line_abreast',{alliance_titan:1,alliance_dreadnought:11,alliance_cruiser:22,alliance_frigate:42},71,[0,-14,-78]),
+      force('wings','Fifth Fleet · carrier group','alliance','carrier_shell',{alliance_carrier:4,alliance_escort_carrier:2,alliance_frigate:12},112,[-12,54,-84])],
+    opposition:[
+      force('probe','Invasion screen','reaper','line_abreast',{reaper_capital:8,reaper_destroyer:36},102),
+      force('probe-east','Invasion screen · east','reaper','pincer',{reaper_capital:7,reaper_destroyer:32},102,[112,-24,62]),
+      force('probe-west','Invasion screen · west','reaper','pincer',{reaper_capital:7,reaper_destroyer:32},102,[-108,28,62]),
+      force('maw','Counterstroke · centre','reaper','capital_column',{reaper_capital:12,reaper_destroyer:36},178,[8,12,70]),
+      force('claw','Counterstroke · west','reaper','capital_column',{reaper_capital:10,reaper_destroyer:38},178,[-150,42,30,1,-.6]),
+      force('talon','Counterstroke · east','reaper','capital_column',{reaper_capital:10,reaper_destroyer:38},178,[152,-40,30,-1,-.6])]},
 ];
 
 function chapter(id:string, seconds:number, opening:Chapter['opening'], line:string, ...focus:string[]):Chapter {
@@ -56,6 +89,8 @@ function chapter(id:string, seconds:number, opening:Chapter['opening'], line:str
   const sector=(id==='bahak'||place==='deep_space')?op!.sector:LOCATIONS[place].name+'  ·  '+LOCATIONS[place].system;
   return {id,sector,name:extra?.name??op!.name,year:extra?.year??op!.era.slice(0,4),place,seconds,opening,line,focus};
 }
+
+const scored=(score:readonly Cue[],...rest:Parameters<typeof chapter>):Chapter=>({...chapter(...rest),score});
 
 export const CHAPTERS:readonly Chapter[]=[
   chapter('citadel',57,'landmark','Javik warned that the first strike would take the seat of government. The Fifth Fleet has standing orders to fight even if the Council falls silent.','destiny_ascension','sovereign','alliance_normandy_sr1'),
@@ -79,9 +114,22 @@ export const CHAPTERS:readonly Chapter[]=[
   chapter('second-earth',148,'limb','Harbinger’s last viable projection requires the destruction of the Alliance fleet at any cost. The allies hold the outer routes. In Earth orbit, Sol and the Black Fleet must win by conventional force.','alliance_titan','alliance_valkyrie','cerberus_klendagon','harbinger'),
 ];
 
-export const findChapter=(id:string)=>CHAPTERS.find(c=>c.id===id)??CHAPTERS[CHAPTERS.length-2];
-export const nextChapter=(id:string)=>CHAPTERS[CHAPTERS.findIndex(c=>c.id===id)+1];
-export const numberOf=(id:string)=>String(1+CHAPTERS.findIndex(c=>c.id===id)).padStart(2,'0');
+// Long films outside the nineteen chapters. Play all never enters them.
+export const FEATURES:readonly Chapter[]=[
+  scored([
+    {at:80,angle:'reveal',hold:13,hero:'turian_dreadnought',fleet:'hierarchy'},
+    {at:93,angle:'horizon',hold:4.5,hero:'alliance_orbital_station',fleet:'picket'},
+    {at:97.5,angle:'bridge',hold:4.5,hero:'destiny_ascension',fleet:'ascension'},
+    {at:107.2,angle:'bridge',hold:4.6,hero:'alliance_titan',fleet:'shield'},
+    {at:116.4,angle:'fighter',hold:4.2,fleet:'wings'},
+    {at:255,angle:'horizon',hold:7,hero:'alliance_orbital_station',fleet:'picket'},
+  ],'armada',262,'limb','No one fires for two minutes. Seven fleets take their places over Earth, sector by sector, until the line runs from one horizon to the other. Then the screen arrives opposite all of them at once.','alliance_orbital_station','normandy_sr2','destiny_ascension','alliance_titan','alliance_carrier'),
+];
+const featured=(id:string)=>FEATURES.findIndex(c=>c.id===id);
+
+export const findChapter=(id:string)=>CHAPTERS.find(c=>c.id===id)??FEATURES.find(c=>c.id===id)??CHAPTERS[CHAPTERS.length-2];
+export const nextChapter=(id:string)=>featured(id)<0?CHAPTERS[CHAPTERS.findIndex(c=>c.id===id)+1]:undefined;
+export const numberOf=(id:string)=>featured(id)<0?String(1+CHAPTERS.findIndex(c=>c.id===id)).padStart(2,'0'):'F'+(1+featured(id));
 
 export function buildChapter(chapter:Chapter, seed:number):BattleConfig {
   const {id,place}=chapter;
@@ -89,15 +137,23 @@ export function buildChapter(chapter:Chapter, seed:number):BattleConfig {
   if(id==='bahak') throw Error('Use the timed Bahak event');
   let config:BattleConfig;
   if (e) {
-    const [sideA,...extraA]=e.allies, [sideB,...extraB]=e.opposition;
+    const allies=e.tight?e.allies.map(f=>({...f,spacing:'close' as const})):e.allies;
+    const [sideA,...extraA]=allies, [sideB,...extraB]=e.opposition;
     config=buildCustomBattle({seed,startingDistanceKm:e.km,environment:LOCATIONS[place].environment,
       theatreLayout:'three_dimensional',rulesId:'prime_apex',ftlTransit:true,maxDuration:480,
       sideA,sideB,extraA,extraB});
     const list=[sideA,sideB,...extraA,...extraB];
-    config.fleets.forEach((f,i)=>{ f.id=list[i].id; });
+    config.fleets.forEach((f,i)=>{
+      f.id=list[i].id;
+      const at=list[i].at;
+      if(!at)return;
+      f.position={x:at[0],y:at[1],z:at[2]};
+      if(at[3]!==undefined){const n=Math.hypot(at[3],at[4]??0)||1;f.heading={x:at[3]/n,y:0,z:(at[4]??0)/n};}
+    });
     Object.assign(config,{id:'apex-'+id+'-'+seed,scenarioId:'apex-'+id,alternateHistory:true,name:e.name,objective:e.objective});
   } else config=buildApexOperation(id,seed);
   config.worldState={...config.worldState,orbitalLocation:place,refuseChapter:id};
-  if(['muster','arcturus','mars','second-earth'].includes(id))config.worldState.defence_grid='orbital';
+  if(['muster','arcturus','mars','second-earth','armada'].includes(id))config.worldState.defence_grid='orbital';
+  if(e?.fronts)config.worldState.engagement='fronts';
   return config;
 }

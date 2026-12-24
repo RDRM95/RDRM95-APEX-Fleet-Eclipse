@@ -1,6 +1,6 @@
 import type { App } from '@/ui/app';
 import { el,fmtTime } from '@/ui/dom';
-import { CHAPTERS,PROLOGUE,PREMISE,findChapter,numberOf,nextChapter,buildChapter,type Chapter } from './chronicle';
+import { CHAPTERS,FEATURES,PROLOGUE,PREMISE,findChapter,numberOf,nextChapter,buildChapter,type Chapter } from './chronicle';
 import type { Cut } from '@/director/live';
 import { arrivalAt } from '@/scenarios/arrival';
 import { createArrivalSequence } from '@/rendering/arrivalSequence';
@@ -110,7 +110,7 @@ export function renderWarFilms(app:App,initial:FilmPage={}){
   const start=(record:boolean,fromStart=false)=>{
     if(!seed.reportValidity())return;
     const entry=fromStart?CHAPTERS[0]:c;
-    const page={id:entry.id,seed:seed.valueAsNumber,titles:labels.checked,autoplay:!record&&(fromStart||series.checked)};
+    const page={id:entry.id,seed:seed.valueAsNumber,titles:labels.checked,autoplay:!record&&(fromStart||(series.checked&&!FEATURES.includes(entry)))};
     playFilm(app,entry,page,record);
   };
   const play=el('button',{class:'wf-play','data-film':'watch',onclick:()=>start(false)});
@@ -121,13 +121,16 @@ export function renderWarFilms(app:App,initial:FilmPage={}){
     if(c.id==='bahak')app.show('arrival');
     else if(seed.reportValidity())app.startBattle(buildChapter(c,seed.valueAsNumber));
   }},'Take command');
-  const items=CHAPTERS.map(chapter=>el('button',{'data-film-id':chapter.id,onclick:()=>choose(chapter)},[
+  const all=[...CHAPTERS,...FEATURES];
+  const items=all.map(chapter=>el('button',{'data-film-id':chapter.id,onclick:()=>choose(chapter)},[
     el('small',{},numberOf(chapter.id)),el('span',{},chapter.name),el('time',{},chapter.year)]));
   const act:Record<string,string>={citadel:'I    /    The warning',kharshan:'II   /    Holding the line',horizon:'III  /    The long war',charon:'IV   /    All routes to Sol'};
   for(const [i,chapter]of CHAPTERS.entries()){
     if(act[chapter.id])rail.append(el('div',{},act[chapter.id]));
     rail.append(items[i]);
   }
+  // Long cuts stand apart from the nineteen. Play all never enters them.
+  rail.append(el('div',{},'Features    /    Long cuts'),...items.slice(CHAPTERS.length));
   function choose(chapter:Chapter){
     c=chapter;
     items.forEach(b=>b.setAttribute('aria-current',String(b.dataset.filmId===c.id)));
@@ -137,7 +140,10 @@ export function renderWarFilms(app:App,initial:FilmPage={}){
     detail.textContent=c.line;
     tip.textContent=(c.id==='bahak'?'Timed intercept   ·   Esc to return':'Live simulation   ·   Esc to take over')+
       '   ·   Shift + I to start or stop a take   ·   Keep the tab visible';
-    play.textContent=series.checked?'▶   Watch from here':'▶   Watch chapter';
+    const feature=FEATURES.includes(c);
+    series.disabled=feature;
+    play.textContent=feature?'▶   Watch film':series.checked?'▶   Watch from here':'▶   Watch chapter';
+    film.textContent=feature?'●   Record film':'●   Record chapter';
     command.textContent=c.id==='bahak'?'Time the intercept':'Take command';
     const cues:[number,string][]=[];
     if(c.id==='bahak') cues.push([0,'Aratoht clear'],[17.5,'Final burn'],[20,'FTL exit'],[22.5,'Impact']);
@@ -170,10 +176,10 @@ export function renderWarFilms(app:App,initial:FilmPage={}){
     ])]),
     last?el('footer',{},[el('span',{},(last.ended?'Finished':'Stopped')+'  /  '+last.name+'  ·  '+fmtTime(last.seconds)),
       last.cuts.length?el('button',{'data-film':'log',onclick:()=>downloadLog(last)},'Save shot log'):null,
-      next?el('button',{'data-film':'next',onclick:()=>{choose(next);items[CHAPTERS.indexOf(next)].scrollIntoView({block:'nearest'});}},'Next   /   '+next.name+'  ›'):null]):null,
+      next?el('button',{'data-film':'next',onclick:()=>{choose(next);items[all.indexOf(next)].scrollIntoView({block:'nearest'});}},'Next   /   '+next.name+'  ›'):null]):null,
     backstory,
   ]);
   choose(c);
-  requestAnimationFrame(()=>items[CHAPTERS.indexOf(c)]?.scrollIntoView({block:'nearest'}));
+  requestAnimationFrame(()=>items[all.indexOf(c)]?.scrollIntoView({block:'nearest'}));
   return root;
 }

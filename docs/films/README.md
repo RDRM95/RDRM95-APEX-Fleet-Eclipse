@@ -29,6 +29,33 @@ The camera follows ships as they actually enter the simulation. The opening look
 ![Asari Second Fleet at the limb](ascension.jpg)
 ![The counterstroke](counterstroke.jpg)
 
+### The Line Over Earth · long cut
+
+Find it under **Features** at the foot of the War films list. It runs 4:22 and stands apart from the nineteen chapters, so **Play all** never enters it. Use **Record film** for one file.
+
+This is the project's own staging of the muster, built for a long take. Nobody fires for the first 1:50. Seven allied fleets come in one at a time and each takes its own sector of a front about 280 km wide. The opposing screen then arrives opposite all of them at once, and a second wave follows on three axes.
+
+| Clock | What happens | Camera |
+| --- | --- | --- |
+| 00:00 | The Luna watch and its platforms | Past Earth's limb |
+| 00:12 – 01:11 | Seven fleets arrive in turn | A close pass on each flagship, then a wider look at its formation |
+| 01:20 | The assembled line | Climb from behind the Seventh Fleet until Earth fills the frame at 01:29 |
+| 01:42 | The screen arrives | Reverse the approach |
+| 01:47 | Flagship bridge, then the carrier decks | Interior, then a fighter's seat |
+| 01:53 | First heavy gun of the allied line | Over the firing ship |
+| 02:58 | The second wave | Three axes |
+| 04:15 | The line still fighting | Back to the limb |
+
+#### Fronts
+
+The long cut turns on a battle setting called **fronts**. It changes three things, and only for a battle that asks for it:
+
+- Each fleet takes the enemy formation nearest its own sector. A formation that already has enough allied strength against it is left to the fleets in reach, and the others hold their stations until something enters theirs.
+- A garrison stays with its platforms for the whole battle. It used to advance once contact was made.
+- A garrison's fighters take targets no more than 2 km past the foremost platform. They no longer fly out into the lanes the platforms are firing down.
+
+In the measured run on seed 52 every allied fleet fought: between 88% and 100% of the hulls in each one fired, and no garrison fighter was ahead of the platform line at any sample. Other films and ordinary battles do not use the setting and behave as before.
+
 ## Continuity
 
 Javik's nineteenth-century awakening, extended lifespan, early warning and the Alliance's later planning are APEX assumptions. The campaign follows a conventional war with no Crucible. The films retain the existing campaign's 2195 date for the last defence. The epilogue describes this timeline. Live combat can end differently. A chapter can close while its battle is still going.
@@ -59,6 +86,8 @@ The game renders these environments in 3D. Mars uses an illustrative surface. Ph
 3. Hiding the tab or losing the WebGL context can finish a take. Limits are five minutes and roughly 512 MiB. Long chapters have an encoding budget for normal speed. A slow run, pauses or variable compression can still reach the limit. The recording uses game sound only. Add your own licensed soundtrack in the edit.
 
 ## Verification and limits
+
+The long cut has its own tests: no shot before the screen arrives, every allied fleet firing, garrison fighters behind the platform line, the reveal on its mark and a cut to each arrival. Its picture was checked on sampled frames from software WebGL, not on a full recorded take.
 
 Automated coverage checks all chapter rosters, eight arrival subjects under batched updates, the two Earth fleet totals and a directed deployment against the same undirected simulation. Recorder tests include failed encoders, interrupted tracks, mute and resume, repeated takes and export boundaries.
 

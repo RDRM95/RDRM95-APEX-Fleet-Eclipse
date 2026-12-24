@@ -8,13 +8,14 @@ import type { Chapter } from './chronicle';
 
 type Battle=Pick<BattleLike,'ships'|'getShip'|'config'|'time'>;
 type Shot=FilmFrame & {move:FilmMove;grade:Grade};
-type Angle='wing'|'horizon'|'over'|'passing'|'fighter'|'bridge'|'trail'|'profile'|'bow'|'crane'|'landmark'|'approach';
-type Detail={id:string;angle:Angle;beat:FilmBeat;look?:string;name?:string};
+type Angle='wing'|'horizon'|'over'|'passing'|'fighter'|'bridge'|'trail'|'profile'|'bow'|'crane'|'landmark'|'approach'|'reveal';
+type Detail={id:string;angle:Angle;beat:FilmBeat;look?:string;name?:string;hold?:number};
 const active=(s?:ShipState):s is ShipState=>!!s?.alive&&!s.rearming&&!s.escaped;
 const poses:Record<Angle,[FilmView,FilmMove]>={
   wing:['wide','standard'],horizon:['wide','limb'],over:['reverse','standard'],passing:['track','crossing'],
   fighter:['fighter','standard'],bridge:['bridge','standard'],trail:['chase','outrigger'],profile:['track','standard'],
   bow:['track','bow'],crane:['track','crane'],landmark:['track','landmark'],approach:['wide','approach'],
+  reveal:['wide','reveal'],
 };
 const landmark:Record<string,[number,number,number]>={
   citadel:[-52,-12,26],charon:[125,22,-165],arcturus:[-49.5,-17,-118],
@@ -27,9 +28,13 @@ const arrivals:Record<string,[string,Angle]>={
   union:['salarian_dreadnought','passing'],migrant:['quarian_heavy','bow'],consensus:['geth_dreadnought','approach'],
   ascension:['destiny_ascension','crane'],shield:['alliance_titan','bow'],claw:['reaper_capital','approach'],
   harbinger:['harbinger','bow'],'black-fleet':['cerberus_klendagon','passing'],
+  wings:['alliance_carrier','crane'],probe:['reaper_capital','approach'],maw:['reaper_capital','approach'],
 };
 const coverage:Angle[]=['passing','over','bridge','wing','trail','fighter','crane','horizon','profile','over','bow','fighter'];
 const muster:Angle[]=['fighter','over','trail','passing','bridge','wing','crane','horizon'];
+// Before the first gun: formations, profiles and decks. Nobody is shooting yet.
+const vigil:Angle[]=['profile','horizon','crane','bridge','passing','wing','bow','trail'];
+const close:Angle[]=['bow','crane','passing','bow','profile','crane','bow','crane'];
 const liveCandidate=(s:ShipState,angle:Angle)=>active(s)&&(angle!=='fighter'||(s.role==='fighter'&&s.faction!=='reaper'))&&
   (angle!=='bridge'||(s.role!=='fighter'&&s.faction!=='reaper'&&s.side==='A'));
 
@@ -51,6 +56,11 @@ export class ChronicleDirector {
   private readonly recent:string[]=[];
   private death=false;
   private time=0;
+  private scoreIndex=0;
+  private fired=false;
+  private opened=false;
+  private follow?:string;
+  private arrived=0;
   banner?:{since:number; heading:string; line:string};
   get elapsed(){return this.time;}
   constructor(readonly chapter:Chapter, sim:Battle, private calm=false){
@@ -78,13 +88,28 @@ export class ChronicleDirector {
   private accent(sim:Battle,events:readonly BattleEvent[],next:number):Detail|undefined{
     if(!events.length)return;
     let special:Detail|undefined;
+    const scored=!!this.chapter.score;
     for(const e of events){
+      if(scored&&e.type==='weapon_fired'&&e.kind!=='gardian'){
+        this.fired=true;
+        // The first heavy gun of the allied line opens the battle on screen.
+        const s=sim.getShip(e.shipId);
+        if(!this.opened&&!special&&active(s)&&s.side==='A'&&(s.role==='dreadnought'||s.maxSpeed===0)&&sim.time-e.t<=.5){
+          this.opened=true;
+          special={beat:'volley',id:s.id,angle:'over',look:e.targetId,hold:5.2};
+        }
+      }
       if(e.type==='reinforcement_arrival'){
         const spec=sim.config.fleets.find(f=>f.id===e.fleetId);
-        const arranged=this.chapter.id==='muster'||this.chapter.id==='second-earth'?arrivals[e.fleetId]:undefined;
+        const arranged=scored||this.chapter.id==='muster'||this.chapter.id==='second-earth'?arrivals[e.fleetId]:undefined;
         const hero=arranged?.[0]??this.chapter.focus.find(id=>spec?.ships.some(s=>s.classId===id));
-        const take=this.pick(sim,arranged?.[1]??(hero?'bow':'approach'),hero,e.fleetId);
-        if(take) return {...take,beat:'arrival',name:spec?.name};
+        // In a long film the hero hull fills the arrival and the wider look follows it.
+        const near=scored&&spec?.side==='A'&&arranged?close[this.arrived++%close.length]:undefined;
+        const take=this.pick(sim,near??arranged?.[1]??(hero?'bow':'approach'),hero,e.fleetId);
+        if(take){
+          if(scored)this.follow=e.fleetId;
+          return {...take,beat:'arrival',name:spec?.name};
+        }
       }
       if(next<2.1||sim.time-e.t>.5)continue;
       if(e.type==='weapon_fired'&&e.weaponId==='klendagon_rift'&&this.time-this.lastRift>10){
@@ -106,11 +131,19 @@ export class ChronicleDirector {
     const frame=this.frame;
     if(frame)frame.elapsed=Math.max(0,this.time-this.since);
     let detail=this.accent(sim,events,next);
+    const score=this.chapter.score;
+    const cue=score?.[this.scoreIndex];
+    if(!detail&&cue&&this.time>=cue.at){
+      this.scoreIndex++;
+      detail=this.pick(sim,cue.angle,cue.hero,cue.fleet)??this.pick(sim,cue.angle,cue.hero);
+      if(detail){detail.hold=cue.hold;this.follow=undefined;}
+    }
+    const due=(score?.[this.scoreIndex]?.at??Infinity)-this.time;
     if(detail){
       this.lastAccent=this.time;
       if(detail.beat==='rift')this.lastRift=this.time;
       if(detail.name)this.banner={since:this.time,heading:'FTL  /  '+(sim.getShip(detail.id)?.side==='B'?'Hostile contact':'Friendly arrival'),line:detail.name};
-    }else if(frame&&(this.death||active(sim.getShip(frame.subjectId)))&&(this.time<this.target||next<1.75)){
+    }else if(frame&&(this.death||active(sim.getShip(frame.subjectId)))&&(this.time<this.target||next<1.75||(due>0&&due<1.75))){
       return frame;
     }else if(!frame){
       const angle=this.chapter.opening==='limb'?'horizon':this.chapter.opening;
@@ -118,17 +151,26 @@ export class ChronicleDirector {
     }else{
       // Countershots and nearby witnesses break up consecutive hero passes.
       // Skip a scheduled hero until its real fleet has appeared.
-      let angle=this.slots[(this.cue+++(this.chapter.id==='muster'?0:this.chapter.name.length))%this.slots.length];
+      const quiet=!!score&&!this.fired;
+      const slots=quiet?vigil:this.slots;
+      let angle=slots[(this.cue+++(this.chapter.id==='muster'||score?0:this.chapter.name.length))%slots.length];
       const hero=this.chapter.focus[++this.lastHero%this.chapter.focus.length];
       const closing=this.chapter.seconds-this.time<7;
       if(closing)angle='horizon';
-      detail=this.pick(sim,angle,angle==='fighter'||this.cue%3===0?undefined:hero);
+      // Stay with a fleet that has just come in for a second, wider look.
+      const fleet=this.follow;
+      this.follow=undefined;
+      if(fleet)detail=this.pick(sim,'wing',undefined,fleet);
+      detail??=this.pick(sim,angle,angle==='fighter'||this.cue%3===0?undefined:hero);
     }
     if(!detail)return frame;
     const s=sim.getShip(detail.id)!;
     const [view,move]=poses[detail.angle];
-    let duration=this.calm?7.5:detail.beat==='arrival'?4.2:detail.beat==='loss'?3.3:detail.angle==='bridge'?3.5:5.3;
+    const slow=!!score&&!this.fired;
+    let duration=detail.hold??(this.calm?7.5:detail.beat==='arrival'?(slow?6:4.2):detail.beat==='loss'?3.3:
+      detail.angle==='bridge'?(slow?4.6:3.5):slow?6.4:5.3);
     if(next<duration+1.75)duration=next;
+    if(due<duration+1.75&&due>0)duration=Math.min(duration,due);
     this.since=this.time;
     this.target=this.time+duration;
     this.death=detail.beat==='loss';
