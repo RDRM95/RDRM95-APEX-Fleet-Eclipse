@@ -1,0 +1,72 @@
+.ops-shell .ops-actions .ops-films { color:#ffcd87; border-color:#fda84c87; background:#1d1919de }
+#ui .theatre-strip [hidden] { display:none!important }
+.wf-page,.wf-bahak {
+  --ice:#9edfff; --warm:#ffbf6e; --edge:#92c9ef42;
+  background:#06111e; color:#f3f9fe; font:500 clamp(13px,min(1.13cqw,2.18cqh),30px)/1.4 var(--sans);
+  padding:0; display:flex; flex-direction:column; overflow:auto; color-scheme:dark;
+}
+.wf-page :is(button,input),.wf-burn button {
+  background:#081928c9; color:#daecfa; font:600 .96em/1.3 var(--sans); cursor:pointer;
+  border:1px solid var(--edge); border-radius:2px; padding:.65em 1em;
+}
+.wf-page button:hover,.wf-burn button:hover { background:#1d4561; color:white; border-color:var(--ice) }
+.wf-page button:focus-visible { outline:2px solid white; outline-offset:-3px }
+.wf-page header,.wf-page footer,.wf-options,.wf-controls,.wf-timeline,.wf-options label,.wf-burn {
+  display:flex; align-items:center; gap:.82em; flex-wrap:wrap;
+}
+.wf-page header,.wf-page footer { padding:.84em 2cqw; background:linear-gradient(100deg,#102c43,#061324); border-bottom:1px solid var(--edge) }
+.wf-page header b,.wf-page footer span {margin-right:auto;letter-spacing:.08em;color:var(--ice)}
+.wf-page header button:last-child,.wf-page footer button:last-child { color:var(--warm);border-color:#f0ac537e }
+.wf-columns { flex:1;display:grid;grid-template-columns: minmax(19em,26%) 1fr; min-height:29em }
+.wf-page nav { padding:.35em 0 2em; background:linear-gradient(105deg,#0d2438,#071725 85%); overflow-y:auto; scrollbar-width:thin;scrollbar-color:#416789 transparent }
+.wf-page nav button { display:grid;width:100%;grid-template-columns: 2.2em minmax(0,1fr) 3em; text-align:left;align-items:center; gap:.45em; padding:.73em 1.4em;border:none;border-bottom:1px solid #8ad5ff16;background:none }
+.wf-page nav button:hover { background:#153d54 }
+.wf-page nav button[aria-current=true] {background:linear-gradient(95deg,#245571,#092034);color:white; box-shadow:inset .26em 0 var(--warm)}
+.wf-page :is(nav div,nav small,time,.wf-kicker,.wf-loc,.wf-origin small,.wf-timeline b) { font:500 .82em/1.33 var(--mono); color:var(--ice); letter-spacing:.07em }
+.wf-page nav div { color:var(--warm); padding:1.5em 1.55em .58em; text-transform:uppercase;letter-spacing:.16em }
+.wf-page nav time { color:#90aabf; text-align:right }
+.wf-page article { position:relative; background:#050f1c; min-width:0; overflow:hidden; isolation:isolate }
+.wf-cover,.wf-cover::after {position:absolute;inset:0;z-index:-1}
+.wf-cover { background:url('../art/deep_space.webp') center 27%/cover }
+.wf-cover[data-place=earth_orbit] { background-image:url('../art/earth.webp') }
+.wf-cover[data-place=citadel] { background-image:url('../art/citadel.webp') }
+.wf-cover[data-place=palaven_orbit] { background-image:url('../art/palaven.webp') }
+.wf-cover[data-place=thessia_orbit] { background-image:url('../art/thessia.webp') }
+.wf-cover[data-place=horizon],.wf-cover[data-place=eden_prime] { background-image:url('../art/horizon.webp') }
+.wf-cover[data-place=rannoch_orbit] { background-image:url('../art/rannoch.webp') }
+.wf-cover[data-place=arcturus] { background-image:url('../../docs/films/arcturus.jpg') }
+.wf-cover[data-place=mars_orbit] { background-image:url('../../docs/films/mars.jpg') }
+.wf-cover[data-place=menae_orbit] { background-image:url('../../docs/films/menae.jpg') }
+.wf-cover[data-chapter=muster] { background-image:url('../../docs/films/relief.jpg');background-size: auto 147%; background-position:center 43% }
+.wf-cover::after { content:'';background:linear-gradient(0deg,#040f1e 0%,#04101fdb 31%,#03112033 75%,#04152800),linear-gradient(100deg,#00101dab,transparent 85%) }
+.wf-info { height:100%; padding:4.5cqh 4.2cqw; display:flex;flex-direction:column;overflow:auto;align-items:flex-start;scrollbar-width:thin }
+.wf-info > * {flex-shrink:0}
+.wf-page .wf-kicker { margin-bottom:auto; padding:.7em 1.2em .7em .95em; border-left:.26em solid var(--warm); color:var(--warm);letter-spacing:.18em;background:#071526bb }
+.wf-page .wf-loc { text-transform:uppercase; font-size:.92em; padding-top:2em;letter-spacing:.16em; text-shadow:0 1px 6px #000 }
+.wf-page h1,.wf-page h2 { margin:.12em 0; font:600 clamp(38px,min(5.9cqw,10cqh),180px)/1 var(--head); letter-spacing:.01em;text-transform:uppercase; text-shadow:0 2px 16px #0009 }
+.wf-page p { max-width:52em;color:#deecf6; font:500 1.15em/1.43 var(--sans); margin:.32em 0 1.32em; text-shadow:0 1px 4px #000 }
+.wf-page .wf-timeline { align-items:baseline;gap:.58em 1.24em; color:#c2d6e6;padding:1em 0 1.35em; border-top:1px solid var(--edge); width:100%;font-size:.93em }
+.wf-timeline b { color:var(--warm)!important; white-space:nowrap }
+.wf-timeline time {margin-right:.55em}
+.wf-page .wf-controls button { text-transform:uppercase; font:600 1.21em/1.2 var(--head); letter-spacing:.065em; padding:.75em 1.48em }
+.wf-page button.wf-play {color:#071322;background:linear-gradient(115deg,#ffd292,#ffb453);border-color:#ffd297 }
+.wf-page button.wf-play:hover {background:#ffe3b0}
+.wf-page button.wf-record {color:#ffbaa9;border-color:#f2987b9c}
+.wf-options { margin-top:1.22em; gap:.6em 1.3em;font-size:.96em }
+.wf-options label {cursor:pointer; gap:.5em}
+.wf-options input[type=checkbox] { accent-color:var(--warm); width:1.12em;height:1.12em;margin:0 }
+.wf-options input[type=number] { width:9.4em;text-align:right;font:500 .92em var(--mono);padding:.42em }
+.wf-options button {padding:.3em .73em}
+.wf-info .wf-tip { color:#95afc5; margin-top:1.15em; font-size:.87em }
+.wf-origin { margin:auto;max-width:min(90%,42em);padding:2em 2.8em;background:linear-gradient(130deg,#17314a,#071322);color:white;border:1px solid var(--edge);border-top:3px solid var(--warm) }
+.wf-origin::backdrop { background:#000a }
+.wf-origin h2 { font-size:2.8em;margin:.3em 0 .58em }
+.wf-bahak .wf-intercept { position:absolute;inset:0 }
+.wf-burn {position:absolute;top:1.25em;left:2em;opacity:.05;transition:opacity .3s}
+.wf-burn:hover,.wf-burn:focus-within {opacity:1}
+@container(max-width:860px) {
+  .wf-page .wf-columns { grid-template-columns:minmax(0,1fr);grid-template-rows:10em minmax(30em,1fr);min-height:40em }
+  .wf-info {padding:2em}
+  .wf-page nav button {padding:.4em 1em}
+  .wf-page .wf-controls button {font-size:1em;padding:.68em .92em}
+}

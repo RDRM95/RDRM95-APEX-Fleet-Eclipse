@@ -199,6 +199,7 @@ export function createArrivalSequence(host: HTMLElement, light=false) {
   const transform = new T.Object3D();
   let width = 0, height = 0, previous = NaN;
   return {
+    renderer,
     update(frame: ArrivalFrame) {
       if (frame.time === previous && host.clientWidth === width && host.clientHeight === height) return;
       previous = frame.time;

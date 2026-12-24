@@ -2,7 +2,7 @@ name: Eclipse regression suite
 on:
   workflow_dispatch:
   push:
-    branches: [feature/eclipse-cinematic, feature/eclipse-channel, feature/eclipse-showcase, main]
+    branches: [feature/eclipse-cinematic, feature/eclipse-channel, feature/eclipse-showcase, feature/eclipse-refuse, main]
   pull_request:
     branches: [main]
 permissions:

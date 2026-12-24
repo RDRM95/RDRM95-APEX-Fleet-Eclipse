@@ -1,5 +1,6 @@
 import { configureEclipse, eclipseEnabled } from '@/rendering/eclipse';
 import { cycle, GRADES, LENSES, gradeOf, lensOf } from '@/rendering/optics';
+import { renderWarFilms, type FilmPage } from '@/films/library';
 import { renderApexWar } from './screens/apexWar';
 import { renderArrival } from './screens/arrival';
 import { APEX_CAMPAIGN } from '@/scenarios/apexCampaign';
@@ -73,7 +74,7 @@ import { DirectorStudio } from './director/studio';
 import { Theatre } from './screens/theatre';
 import { primaryGunneryMount,isMainGunShot } from '@/rendering/gunnery';
 
-export type ScreenName = 'apex_war' | 'arrival' | 'convergence' | 'menu' | 'briefing' | 'battle' | 'results' | 'comparison' | 'codex' | 'database' | 'custom' | 'timelines' | 'settings' | 'campaign' | 'campaign_setup' | 'postwar' | 'saves' | 'au_hub' | 'civilization';
+export type ScreenName = 'war_films' | 'apex_war' | 'arrival' | 'convergence' | 'menu' | 'briefing' | 'battle' | 'results' | 'comparison' | 'codex' | 'database' | 'custom' | 'timelines' | 'settings' | 'campaign' | 'campaign_setup' | 'postwar' | 'saves' | 'au_hub' | 'civilization';
 
 export interface CivilizationBattleLink { civilizationId: string; }
 
@@ -1136,6 +1137,7 @@ export class BattleController {
       drawCalls: this.view.drawCalls, triangles: this.view.triangles, camera, tick: this.sim.tick,
     });
     if (this.disposed) return;
+    if (this.studio.finishChapter()) return;
     if (this.ended && this.sim.result) {
       this.ended = false;
       // The result is part of the interface: the theatre gives way to it.
@@ -1816,6 +1818,9 @@ export class App {
         break;
       case 'saves':
         node = renderSaves(this, params as { saveCurrent?: 'campaign' | 'postwar' } | undefined);
+        break;
+      case 'war_films':
+        node = renderWarFilms(this,params as FilmPage|undefined);
         break;
       case 'apex_war':
         node = renderApexWar(this, typeof params === 'string' ? params : undefined);

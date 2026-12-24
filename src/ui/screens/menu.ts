@@ -124,6 +124,7 @@ export function renderMenu(app: App): HTMLElement {
         app.startBattle(config,{replay:true});
         app.battle?.studio.open(1);
       },'campaign ops-studio','edit'),
+      menuButton('War films',()=>app.show('war_films'),'campaign ops-films','timeline'),
     ]),
     el('div', { class: 'menu-info ops-rule' }, [
       el('span', {}, 'Timeline'),

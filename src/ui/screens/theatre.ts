@@ -22,7 +22,7 @@ export interface TheatreHost {
   setSpeed(index: number): void;
   setCamera(mode: CameraMode): void;
   leaveTheatre(): void;
-  readonly studio?: { readonly shuffling?:boolean; shuffle?():void; readonly recording:boolean; readonly elapsed:number; readonly supported:boolean; open():void; toggleRecording():void };
+  readonly studio?: { readonly shuffling?:boolean; readonly chapter?:{name:string}; finishChapter?(early:boolean):boolean; shuffle?():void; readonly recording:boolean; readonly elapsed:number; readonly supported:boolean; open():void; toggleRecording():void };
 }
 
 /** The cameras offered in the theatre, in the order shown. */
@@ -53,6 +53,8 @@ export class Theatre {
   private idle = false;
   private readonly look = el('button',{class:'btn small','data-theatre':'look',title:'Image treatment (,)',onclick:()=>this.host.cycleOptics?.(false)});
   private readonly lens = el('button',{class:'btn small','data-theatre':'lens',title:'Exterior lens (.)',onclick:()=>this.host.cycleOptics?.(true)});
+  private readonly library = el('button',{class:'btn small','data-theatre':'films',hidden:true,
+    title:'End the current take and return to War Films',onclick:()=>this.host.studio?.finishChapter?.(true)},'War films');
   private readonly record = el('button',{class:'btn small','data-theatre':'record',title:'Record clean video or finish and save (Shift + I)',onclick:()=>this.host.studio?.toggleRecording()}, 'Record');
   private readonly shuffle = el('button',{ class:'btn small', 'data-theatre':'shuffle',
     title:'Shuffle live shots (Shift + T). Pick a camera to stop.', onclick:()=>this.host.studio?.shuffle?.() },'Shuffle');
@@ -84,7 +86,7 @@ export class Theatre {
       el('span', { class: 'theatre-gap' }),
       this.tactical, this.barsButton, host.cycleOptics && this.look, host.cycleOptics && this.lens,
       host.studio && el('button',{class:'btn small','data-theatre':'studio',title:'Edit shots (I)',onclick:()=>host.studio?.open()},'Studio'),
-      host.studio?.supported && this.record,
+      this.library, host.studio?.supported && this.record,
       el('button', { class: 'btn small', 'data-theatre': 'leave', title: 'Leave theatre mode (T or Esc)', onclick: () => host.leaveTheatre() }, 'Leave'),
     ]);
     this.hint = el('div', { class: 'theatre-hint' }, 'THEATRE MODE · move the mouse for controls · T or Esc to leave');
@@ -149,6 +151,7 @@ export class Theatre {
   refresh(): void {
     if (!this.active) return;
     this.root.classList.toggle('bars', this.bars);
+    this.library.hidden=!this.host.studio?.chapter;
     const shuffling=!!this.host.studio?.shuffling;
     this.shuffle.classList.toggle('active',shuffling);
     this.shuffle.textContent=shuffling ? 'Reshuffle' : 'Shuffle';

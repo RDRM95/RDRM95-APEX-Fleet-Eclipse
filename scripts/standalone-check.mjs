@@ -25,6 +25,21 @@ for (const thread of ['worker', 'main']) {
   await page.goto(pathToFileURL(file).href);
   await page.waitForSelector('[data-menu="quick-battle"]');
   await page.waitForFunction(() => getComputedStyle(document.getElementById('boot')).opacity === '0');
+  // Exercise the chapter registry in the offline bundle. A missing asset
+  // or a stale operation ID should fail before the next player is shipped.
+  await page.locator('[data-menu="war-films"]').click();
+  const films = await page.evaluate(() => {
+    const items = [...document.querySelectorAll('[data-film-id]')];
+    const opening = document.querySelector('[data-film-id][aria-current="true"]')?.dataset.filmId;
+    for (const item of items) {
+      item.click();
+      if (!document.querySelector('.wf-timeline time') || item.getAttribute('aria-current') !== 'true')
+        throw Error('Broken chapter ' + item.dataset.filmId);
+    }
+    window.reaperwar.show('menu');
+    return { count:items.length, opening };
+  });
+  if (films.count !== 19 || films.opening !== 'muster') throw Error('Incomplete War films library');
   // Exercise a separate worker from the offline formation editor before
   // deploying. A simulation-only bundle used to lose this second script.
   await page.evaluate(() => new Promise((resolve, reject) => {

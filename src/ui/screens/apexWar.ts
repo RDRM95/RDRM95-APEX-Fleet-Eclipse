@@ -76,7 +76,7 @@ export function renderApexWar(app: App, selected?:string) {
     };
   }
   const go=(id:string)=>{choose(id);buttons.find(b=>b.dataset.operation===id)?.scrollIntoView({block:'nearest'});};
-  tabs.append(el('button',{onclick:()=>go('citadel')},'War record'),el('button',{onclick:()=>go('second-earth')},'Final stand'),
+  tabs.append(el('button',{onclick:()=>app.show('war_films',{id:buttons.find(b=>b.getAttribute('aria-current')==='true')?.dataset.operation})},'War films'),el('button',{onclick:()=>go('citadel')},'War record'),el('button',{onclick:()=>go('second-earth')},'Final stand'),
     el('button',{onclick:()=>go('sol_system')},'Sol system'));
   const root=el('section',{class:'screen aw-room yard-database'},[
     el('header',{},[el('button',{onclick:()=>app.show('menu')},'‹   Operations'),el('b',{},'APEX   /   2183 – 2195'),tabs]),

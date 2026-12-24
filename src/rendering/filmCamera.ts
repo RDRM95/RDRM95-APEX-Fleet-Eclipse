@@ -11,7 +11,7 @@ const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 
 /** World positions are resolved at draw time. No camera decision changes a
  * pilot's AI target, heading, orders, time step or random number stream. */
-export type FilmMove = 'standard' | 'crane' | 'crossing' | 'outrigger' | 'steady' | 'limb';
+export type FilmMove = 'standard' | 'crane' | 'crossing' | 'outrigger' | 'steady' | 'limb' | 'bow' | 'landmark' | 'approach';
 export interface FilmShot {
   frame: FilmFrame & { move?: FilmMove };
   attention?: Vector3;
@@ -257,7 +257,7 @@ export class FilmCamera {
     const side = frame.serial % 2 === 0 ? 1 : -1;
     const size = Math.max(.01, s.size), fit = Math.min(1, Math.max(.25, aspect));
     const axis = this.target.copy(s.heading);
-    if ((frame.view === 'reverse' || frame.view === 'wide') && attention) {
+    if ((frame.view === 'reverse' || frame.move === 'landmark' || frame.view === 'wide' && frame.move!=='approach') && attention) {
       axis.subVectors(attention, s.position);
       if (axis.lengthSq() < 1e-8) axis.copy(s.heading);
       else axis.normalize();
@@ -312,6 +312,11 @@ export class FilmCamera {
           this.up.copy(down).negate().addScaledVector(outward,down.dot(outward)).normalize();
         }
       }
+      if(frame.move==='approach'){
+        // From just inside the exit lane, watch a formation unstack in depth.
+        outward.copy(f).multiplyScalar(.83).addScaledVector(right,side*(.54-.21*travel))
+          .addScaledVector(up,-.16+.29*travel).normalize();
+      }
       // Fit spheres to the actual lens edges. Using a sphere around the
       // whole formation makes a horizontal line tiny on wide screens.
       const x = this.horizontal.crossVectors(up, outward).normalize();
@@ -326,6 +331,20 @@ export class FilmCamera {
       }
       this.radius = MathUtils.lerp(this.radius, back, response);
       this.position.copy(this.look).addScaledVector(outward, this.radius * (1.18 - .15 * travel));
+    } else if (frame.view==='track' && frame.move==='bow') {
+      // Keep the wake behind the ship as the camera passes under its bow.
+      // A shallow crane across the waterline reveals the illuminated spine.
+      this.position.addScaledVector(f,size*(1.96-.78*travel)/fit)
+        .addScaledVector(right,side*size*(.52+.54*travel)/fit)
+        .addScaledVector(up,size*(-.23+.48*travel));
+      this.look.addScaledVector(f,size*.07).addScaledVector(right,-side*.09*size);
+    } else if (frame.view==='track' && frame.move==='landmark') {
+      // Frame a real, world-anchored landmark above the foreground hull.
+      this.position.addScaledVector(f,-size*(3.85-.7*travel)/fit)
+        .addScaledVector(right,side*size*(.65+.5*travel))
+        .addScaledVector(up,.24*size);
+      this.look.addScaledVector(f,size*1.1).addScaledVector(up,.45*size)
+        .addScaledVector(right,-side*.25*size);
     } else if (frame.view === 'track' && frame.move==='crane') {
       // Clear the upper decks while the nose turns through the foreground.
       // Keep the lateral component non-zero even at the top of the crane.

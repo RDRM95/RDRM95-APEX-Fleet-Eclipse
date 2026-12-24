@@ -1,3 +1,6 @@
+import { ChronicleDirector } from '@/films/direction';
+import { FilmTitles } from '@/films/titles';
+import { numberOf, type Chapter } from '@/films/chronicle';
 import type { BattleEvent } from '@/simulation/types';
 import type { CameraMode } from '@/rendering/cameras';
 import { filmMode } from '@/rendering/filmCamera';
@@ -23,11 +26,45 @@ export class DirectorStudio {
   private draft?: FilmPlan;
   private last?: FilmFrame;
   private dialog?: HTMLDialogElement;
-  private history?: LiveDirector | ShuffleDirector;
+  private history?: LiveDirector | ShuffleDirector | ChronicleDirector;
   private compositing = false;
   private withCanopy = false;
-  run?: LiveDirector | ShuffleDirector;
+  run?: LiveDirector | ShuffleDirector | ChronicleDirector;
+  private titles?:FilmTitles;
+  private showTitles=false;
+  private returnToFilms?:(run:ChronicleDirector,complete:boolean)=>void;
+  private recordingLabel?:string;
   private gradeShots=false;
+  get chapter(){return this.run instanceof ChronicleDirector ? this.run.chapter : undefined;}
+  playChapter(c:Chapter,record:boolean,titles:boolean,done:(run:ChronicleDirector,complete:boolean)=>void) {
+    const b=this.host;
+    this.stop(true);
+    const restore={mode:b.cameraMode,follow:b.view.followId,speed:b.speedIndex,bars:b.theatre.bars,autoGun:b.autoGunCam};
+    b.setTheatre(true);
+    this.restore=restore;
+    b.autoGunCam=false;
+    b.theatre.bars=true;
+    this.gradeShots=!b.view.settings.grade||b.view.settings.grade==='clean';
+    this.showTitles=titles;
+    this.returnToFilms=done;
+    this.run=new ChronicleDirector(c,b.sim,!!b.view.settings.reducedFlash||window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    this.update([]);
+    if(b.paused)b.togglePause();
+    b.theatre.refresh();b.theatre.poke();
+    // Wait for the first resolved frame. Shader compilation and scene setup
+    // should not become several seconds of black in a recording.
+    if(record)this.recordingLabel=numberOf(c.id)+'-'+c.id+'-s'+b.config.seed;
+  }
+  finishChapter(early=false) {
+    const run=this.run;
+    if(!(run instanceof ChronicleDirector)||!this.returnToFilms)return false;
+    if(!early&&run.elapsed<run.chapter.seconds&&!this.host.sim.finished)return false;
+    const done=this.returnToFilms;
+    this.returnToFilms=undefined;
+    this.recorder.stop();
+    done(run,!early);
+    return true;
+  }
   get shuffling() { return this.run instanceof ShuffleDirector; }
   manualGrade() {
     this.gradeShots=false;
@@ -155,7 +192,7 @@ export class DirectorStudio {
       b.view.followId=frame.subjectId || undefined;
       b.setCamera(filmMode(frame.view),true);
     }
-    if (this.run instanceof ShuffleDirector) {
+    if (this.run instanceof ShuffleDirector || this.run instanceof ChronicleDirector) {
       b.view.shotGrade=this.gradeShots ? this.run.frame?.grade : undefined;
     } else {
       const speed=SPEEDS.indexOf(this.run.rate);
@@ -183,6 +220,13 @@ export class DirectorStudio {
     }
     const bars=theatre.active && theatre.bars;
     if (bars || fighter) (this.matte??=new FilmMatte()).draw(view.renderer,bars,fighter);
+    if (this.showTitles && this.run instanceof ChronicleDirector)
+      (this.titles??=new FilmTitles()).draw(view.renderer,this.run,bars);
+    if(this.recordingLabel) {
+      this.recorder.start(this.recordingLabel,this.chapter?.seconds);
+      this.recordingLabel=undefined;
+    }
+    if (this.recorder.recording) this.recorder.present();
   }
   private clearMatte() {
     document.body.classList.remove('film-composite','film-canopy');
@@ -192,6 +236,7 @@ export class DirectorStudio {
     if (!this.run || !this.restore) return;
     const b=this.host, old=this.restore;
     const autoRate=!this.shuffling;
+    this.returnToFilms=undefined; this.recordingLabel=undefined;
     this.manualGrade();
     this.history=this.run;
     this.run=this.restore=this.last=b.view.filmFrame=undefined;
@@ -217,5 +262,6 @@ export class DirectorStudio {
     this.recorder.dispose();
     this.clearMatte();
     this.matte?.dispose();
+    this.titles?.dispose();
   }
 }

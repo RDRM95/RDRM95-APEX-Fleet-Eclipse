@@ -1,5 +1,5 @@
 APEX FLEET   /   ECLIPSE
-1.2.0   •   Build 03   •   Preview   •   {revision}
+1.3.0   •   Build 04   •   Preview   •   {revision}
 
 PLAY
 Extract into a separate folder. Close any running Eclipse launcher.
@@ -8,6 +8,25 @@ This preview runs the verified bundled player only. For automatic updates
 double-click PLAY_ECLIPSE.cmd in the Eclipse live folder instead.
 Both use the same browser storage at http://127.0.0.1:5196/
 Export your saves in Settings before switching. Press F11 for full screen.
+
+WAR FILMS
+Select War films on the opening screen. The Fleets Arrive is selected.
+Choose Watch chapter or Record chapter. For the full run, use Play all 19.
+The 1800s prologue explains the alternate timeline. Every chapter can also
+be played. Take command starts the battle or the timed Bahak intercept.
+Choose War films in the theatre strip to leave early and save the cut list.
+
+RECORD
+Click Record once to start and Stop to download. Shift+I does the same.
+Record chapter stops at the end of one film. Keep the tab visible. You can
+turn Film titles off. Only the 3D picture and game mix go into a recording.
+Keep your own soundtrack separate for editing. No microphone is used.
+The browser chooses MP4 or WebM. Oversize capture fits inside 4K while
+the game keeps its own resolution. If the encoder fails at startup it can
+retry at 30 fps, then up to 1080p. A restart can lose the opening moment.
+Automatic limits are 5 minutes or about 512 MiB per take. A slow simulation,
+pausing or hiding the tab can end a take before the chapter finishes.
+Test a short recording on your device before filming the whole sequence.
 
 SHUFFLE
 While watching a battle, press Shift+T or choose Shuffle. Press Shift+T
