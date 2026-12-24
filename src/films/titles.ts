@@ -30,13 +30,13 @@ export class FilmTitles {
       banner={since:5.6,heading:'APEX RECORD  /  EDEN PRIME  /  1800s CE',line:'Javik woke three centuries early'};
     if(chapter.id==='second-earth'&&elapsed>=chapter.seconds-5)
       banner={since:chapter.seconds-5,heading:'APEX EPILOGUE  /  EARTH  /  2195 CE',line:'Sol held. The cycle ended here.'};
-    const arrival=banner&&elapsed>=banner.since;
-    const time=arrival?elapsed-banner.since:elapsed;
-    const card=arrival&&banner.heading.startsWith('APEX');
+    const arrival=banner&&elapsed>=banner.since?banner:undefined;
+    const time=arrival?elapsed-arrival.since:elapsed;
+    const card=arrival&&arrival.heading.startsWith('APEX');
     const hold=arrival&&!card?2.95:4.6;
     if(time<0||time>=hold)return;
-    const label=arrival?banner.heading:chapter.year+' CE   /   '+chapter.sector;
-    const title=arrival?banner.line:chapter.name;
+    const label=arrival?arrival.heading:chapter.year+' CE   /   '+chapter.sector;
+    const title=arrival?arrival.line:chapter.name;
     const key=label+'|'+title;
     if(this.key!==key){
       const ctx=this.canvas.getContext('2d')!;
