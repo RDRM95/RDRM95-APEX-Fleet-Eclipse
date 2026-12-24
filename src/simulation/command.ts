@@ -1,3 +1,4 @@
+import { callFor, type Call } from './commandCalls';
 import { add, distance, dot, normalize, scale, sub, v3, type Vec3 } from '@/core/vec3';
 import { BATTLESPACE_SCALE as S } from './constants';
 import { isFixedDefence } from './defence';
@@ -69,39 +70,6 @@ export const FACTION_TEMPERAMENT: Partial<Record<string, Temperament>> = {
 };
 export const temperamentOf = (faction: string, asked?: string): Temperament =>
   (TEMPERAMENTS as readonly string[]).includes(asked ?? '') ? asked as Temperament : FACTION_TEMPERAMENT[faction] ?? 'methodical';
-
-type Call = 'flank' | 'turn_in' | 'commit' | 'regroup' | 'reinforce' | 'arrival' | 'handover';
-/** What a side says when it sees the other side's commander move. Officers on a fleet net report a bearing and an
- * order. A Reaper reports nothing to anyone: it speaks to the fleet in front of it. The geth state what changed. */
-const CALLS: Record<string, Record<Call, string>> = {
-  navy: {
-    flank: 'Contacts breaking off to {side}. They are going wide for the flank.',
-    turn_in: 'The flanking force is turning in. Guns to bear on the new threat.',
-    commit: 'Their second line is moving up. Stand by for a fresh attack.',
-    regroup: 'One of their formations is falling back. Keep the pressure on.',
-    reinforce: 'More signatures behind their line. They are reinforcing.',
-    arrival: 'Jump signatures to {side}. More of them, and close.',
-    handover: 'Fleet command has the line. Give any fleet an order and it is yours.',
-  },
-  reaper: {
-    flank: 'You divide what little you have. Go where you will.',
-    turn_in: 'You come at us from the side. Every cycle before you tried the same.',
-    commit: 'You send the last of what you held back.',
-    regroup: 'You pull away. There is nowhere that is not ours.',
-    reinforce: 'More of you arrive. You only spare us the search.',
-    arrival: 'More vessels. You bring the harvest to us.',
-    handover: 'We move as one will. Command any of us and it answers to you.',
-  },
-  geth: {
-    flank: 'Hostile formation detaching to {side}. Flanking vector projected.',
-    turn_in: 'Flanking formation has turned inward. Reallocating fire.',
-    commit: 'Hostile reserve advancing. Threat estimate revised.',
-    regroup: 'Hostile formation withdrawing. Pursuit solutions available.',
-    reinforce: 'New signatures behind the hostile line. Count updated.',
-    arrival: 'Transit signatures to {side}. Proximity: close.',
-    handover: 'Consensus holds the line. Order any fleet and it is yours.',
-  },
-};
 
 /** Seconds between the commander's looks at the field. */
 export const COMMAND_INTERVAL = 2;
@@ -212,8 +180,7 @@ export class SideCommand {
   private warn(host: CommandHost, call: Call, side = ''): void {
     const other = this.side === 'A' ? 'B' : 'A';
     for (const fleet of host.fleets.values()) if (fleet.spec.side === other) {
-      const text = (CALLS[fleet.spec.faction] ?? CALLS.navy)[call].replace('{side}', side);
-      host.emit({ t: host.time, type: 'comms', faction: fleet.spec.faction, side: other, text });
+      host.emit({ t: host.time, type: 'comms', faction: fleet.spec.faction, side: other, text: callFor(fleet.spec.faction, call, side) });
       return;
     }
   }
@@ -262,7 +229,7 @@ export class SideCommand {
       this.greeted = true;
       const fleet = free.find(g => g.fleet!.spec.playerControlled)!.fleet!;
       host.emit({ t: host.time, type: 'comms', faction: fleet.spec.faction, side: this.side,
-        text: (CALLS[fleet.spec.faction] ?? CALLS.navy).handover });
+        text: callFor(fleet.spec.faction, 'handover') });
     }
     this.assign(host, free, enemy, target, axis, right, half, weaker, foe, bearing);
     this.conduct(host, free, enemy, here, target, axis, right, half, foe);

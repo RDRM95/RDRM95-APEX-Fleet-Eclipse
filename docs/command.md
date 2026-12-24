@@ -33,13 +33,29 @@ A side takes the temperament of its first fleet's faction. The custom battle scr
 
 ## What the other side says
 
-The side watching a move calls it in its own voice.
+The side watching a move calls it in its own voice. Twenty factions have their own wording; the rest speak as a navy does.
 
-- **Navies** report a bearing and an order: "Contacts breaking off to port. They are going wide for the flank."
-- **Geth** state what changed: "Hostile formation detaching to port. Flanking vector projected."
-- **Reapers** report nothing to anyone. They speak to the fleet in front of them: "You divide what little you have. Go where you will."
+| Faction | A flank going wide, as they call it |
+| --- | --- |
+| Alliance | "Contacts breaking off to port. They are going wide for the flank." |
+| Turian | "Enemy element detaching to port. Outer files, refuse that wing." |
+| Asari | "They are sending ships wide to port. Watch that wing, sisters." |
+| Salarian | "Enemy group breaking to port. Flanking move, as modelled." |
+| Quarian | "They’re sending ships around to port. Keep them off the liveships." |
+| Geth | "Hostile formation detaching to port. Flanking vector projected." |
+| Reaper | "You divide what little you have. Go where you will." |
 
-Reaper battle lines follow the same rule. They are rare, they are never surprised, and they never count kills, call targets or announce launches.
+Reapers report nothing to anyone. They speak to the fleet in front of them, and they never give a bearing.
+
+## Faction voices
+
+Every faction has its own lines for all twelve kinds of radio call: battle start, first contact, focus fire, a ship lost, a capital lost, an enemy capital destroyed, a kill, a withdrawal, heavy losses, victory, defeat and a fighter launch. They are in `src/ui/radioVoices.ts`, with a one-line note on each faction's attitude.
+
+- Each faction has at least two lines per call, so it does not repeat itself.
+- No line names an enemy or a place, so each is right in any battle.
+- No two factions share a line.
+- The speaker shown is the faction's own: Hierarchy command, Admiralty, Control, Consensus and so on.
+- Reapers have no line for a kill, a target call or a launch. Geth, Reaper, Skynet and Axiom Guard hulls do not report damage like a crew.
 
 ## Your side
 
