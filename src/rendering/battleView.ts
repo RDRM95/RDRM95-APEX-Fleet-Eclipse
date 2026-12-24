@@ -1530,7 +1530,7 @@ export class BattleView {
           if (e.type === 'ftl_arrival' && !this.transit?.traversed(e.fleetId)) (jumps ??= []).push(e);
           // Snapshots have already populated the mirror by the time its arrival event reaches this queue.
           if (!this.arrivals) {
-            this.arrivals = new ConvergenceArrival(this.settings.quality, !!this.bloom);
+            this.arrivals = new ConvergenceArrival(this.settings.quality, !!this.bloom, !!this.sim.config.worldState?.refuseChapter);
             this.scene.add(this.arrivals.group);
           }
           const reserve = e.type === 'reinforcement_arrival';

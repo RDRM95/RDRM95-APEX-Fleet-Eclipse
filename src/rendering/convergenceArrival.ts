@@ -3,6 +3,7 @@ import { isFixedDefence } from '@/simulation/defence';
 import type { BattleEvent, ShipState } from '@/simulation/types';
 import { cinematicWing } from './director';
 import { KM } from './geometry';
+import { rankExit, REFUSE_VERTEX, REFUSE_FRAGMENT, REFUSE_WAKE_SECONDS } from './refuseArrival';
 import { departureTrails } from './systemDeparture';
 import { SCENE_COLOUR_GLSL, sceneDefines } from './sceneColour';
 
@@ -24,6 +25,17 @@ const COLOURS: Record<string, [number, number]> = {
   sangheili: [0xc473ff, 0xff5fb9],
   reaper: [0xff3658, 0xff8b3b],
 };
+// Variations in drive emission leave the same cold blue-white coalition
+// signature. The red field is reserved for Reaper crossings.
+const EXIT_COLOURS: Record<string, [number, number]> = {
+  alliance: [0x439bff, 0x78eaff],
+  cerberus: [0x4186ff, 0xa5bfff],
+  turian: [0x697dff, 0x77cbff],
+  asari: [0x597bff, 0xca9aff],
+  quarian: [0x28bcff, 0x67ffec],
+  geth: [0x56baff, 0x8affdd],
+  reaper: [0xff2c20, 0xff6046],
+};
 interface Mark {
   origin: THREE.Vector3;
   axis: THREE.Vector3;
@@ -35,6 +47,7 @@ interface Mark {
 interface Wave {
   id: string;
   drive: boolean;
+  duration: number;
   front: Mark;
   trails: Mark[];
   colours: [number, number];
@@ -100,20 +113,31 @@ const VERTEX = /* glsl */ `
   attribute vec4 aOrigin, aAxis, aCore, aEdge;
   varying vec3 vCore, vEdge, vShape;
   varying float vAge, vSeed, vDrive;
+  ${REFUSE_VERTEX}
   void main() {
     vCore = aCore.rgb; vEdge = aEdge.rgb;
     vAge = uClock - aOrigin.w; vSeed = aCore.w;
     vShape = position;
     // Sign selects a local drive while keeping the same two GPU buffers.
     vDrive = aAxis.w < 0. ? 1. : 0.;
-    vAge *= mix(1., 3.8, vDrive);
-    float age = max(0., vAge);
     vec3 axis = aAxis.xyz;
     float size = abs(aAxis.w);
     float t = position.x;
     vec4 eye = modelViewMatrix * vec4(aOrigin.xyz, 1.);
     // A faint, narrow line must survive at map zoom. Cap the projected width near the camera.
     float scale = max(.001, -eye.z / projectionMatrix[1][1]);
+    #ifdef REFUSE_EXITS
+      if (vDrive > .5 && aEdge.w > 0.) {
+        vDrive = vSeed < 0. ? 3. : 2.;
+        vSeed = abs(vSeed)-1.;
+        eye = exitEye(eye, mat3(modelViewMatrix)*axis, size, aEdge.w, scale);
+        gl_Position = projectionMatrix * eye;
+        #include <logdepthbuf_vertex>
+        return;
+      }
+    #endif
+    vAge *= mix(1., 3.8, vDrive);
+    float age = max(0., vAge);
     if (position.z < .5) {
       vec3 direction = mat3(modelViewMatrix) * axis;
       vec3 across = cross(direction, eye.xyz);
@@ -166,8 +190,15 @@ const FRAGMENT = /* glsl */ `
   varying vec3 vCore, vEdge, vShape;
   varying float vAge, vSeed, vDrive;
   float gauss(float d, float k) { return exp(-k*d*d); }
+  ${REFUSE_FRAGMENT}
   void main() {
     #include <logdepthbuf_fragment>
+    #ifdef REFUSE_EXITS
+      if (vDrive > 1.5) {
+        gl_FragColor = exitLight();
+        return;
+      }
+    #endif
     if (vAge < -.05) discard;
     float x = vShape.x, y = vShape.y, age = vAge;
     vec3 rgb;
@@ -223,10 +254,10 @@ export class ConvergenceArrival {
   private dirty = false;
   private afterBattle = 0;
 
-  constructor(quality: keyof typeof CAPACITY, hdr: boolean) {
+  constructor(quality: keyof typeof CAPACITY, hdr: boolean, private readonly refuse = false) {
     this.capacity = CAPACITY[quality];
     this.material = new THREE.ShaderMaterial({
-      vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: sceneDefines(hdr),
+      vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { ...sceneDefines(hdr), ...(refuse ? { REFUSE_EXITS: '' } : {}) },
       uniforms: { uClock: { value: 0 }, uFlash: { value: 1 } },
       transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
       depthTest: true, depthWrite: false, forceSinglePass: true,
@@ -250,7 +281,7 @@ export class ConvergenceArrival {
       if (!trails.length) return;
       const front = trails.reduce((a, b) => b.size > a.size ? b : a);
       if (this.waves.length >= MAX_WAVES) this.waves.shift();
-      this.waves.push({ id, drive: true, front, trails, colours: COLOURS[event.faction] ?? COLOURS.alliance });
+      this.waves.push({ id, drive: true, duration: DRIVE_WAKE_SECONDS, front, trails, colours: COLOURS[event.faction] ?? COLOURS.alliance });
       this.dirty = true;
       return;
     }
@@ -265,14 +296,16 @@ export class ConvergenceArrival {
         size, start: event.t, phase: -1, reach: -size * 32,
       };
       if (this.waves.length >= MAX_WAVES) this.waves.shift();
-      this.waves.push({ id, drive: true, front, trails: [front], colours: COLOURS.alliance });
+      this.waves.push({ id, drive: true, duration: DRIVE_WAKE_SECONDS, front, trails: [front], colours: COLOURS.alliance });
       this.dirty = true;
       return;
     }
     const jump = event.type === 'ftl_arrival' ? event : undefined;
     const id = jump ? `transit:${jump.t}:${jump.fleetId}` : `reserve:${event.fleetId}`;
     const drive = !!jump || !convergence;
-    if (now - event.t >= (drive ? DRIVE_WAKE_SECONDS : ARRIVAL_SECONDS) || this.waves.some(w => w.id === id)) return;
+    const cinematic = drive && this.refuse;
+    const duration = cinematic ? REFUSE_WAKE_SECONDS : drive ? DRIVE_WAKE_SECONDS : ARRIVAL_SECONDS;
+    if (now - event.t >= duration || this.waves.some(w => w.id === id)) return;
     // A reserve is a new fleet. A tactical jump can leave ships behind, carry a launched wing
     // and exit in a different direction from the hulls' current facing.
     const roster = jump && new Set(jump.shipIds);
@@ -283,7 +316,11 @@ export class ConvergenceArrival {
     const arrivals = ships.filter(s => s.fleetId === event.fleetId && s.side === event.side &&
       s.alive && !s.escaped && !isFixedDefence(s.classId) && (roster ? roster.has(s.id) : !s.carrierId));
     if (!arrivals.length) return;
-    const leader = arrivals.reduce((a, b) => b.pointValue > a.pointValue ||
+    // The Normandy heads the Sword and Mars courier shots, even though the
+    // cruisers in her escort have a higher point value. Only the hero SR-2
+    // can claim this entrance. The standard camera keeps its old leader.
+    const hero = cinematic ? arrivals.find(s => s.isNormandy) : undefined;
+    const leader = hero ?? arrivals.reduce((a, b) => b.pointValue > a.pointValue ||
       (b.pointValue === a.pointValue && b.lengthKm > a.lengthKm) ? b : a);
     const front = mark(leader, event.t, 0, travel);
     if (drive) {
@@ -316,7 +353,10 @@ export class ConvergenceArrival {
       trails.push(lane);
     }
     if (this.waves.length >= MAX_WAVES) this.waves.shift();
-    this.waves.push({ id, drive, front, trails, colours: jump ? COLOURS.alliance : COLOURS[leader.faction] ?? COLOURS.alliance });
+    if (cinematic) rankExit(front, trails, leader.faction === 'reaper');
+    const colours = cinematic ? EXIT_COLOURS[leader.faction] ?? EXIT_COLOURS.alliance :
+      jump ? COLOURS.alliance : COLOURS[leader.faction] ?? COLOURS.alliance;
+    this.waves.push({ id, drive, duration, front, trails, colours });
     this.dirty = true;
     if (!direct) return;
     const wing = cinematicWing(arrivals, leader.id);
@@ -334,7 +374,7 @@ export class ConvergenceArrival {
     this.material.uniforms.uFlash.value = flashScale;
     for (let i = this.waves.length - 1; i >= 0; i--) {
       const wave = this.waves[i];
-      if (clock - wave.front.start >= (wave.drive ? DRIVE_WAKE_SECONDS : ARRIVAL_SECONDS)) {
+      if (clock - wave.front.start >= wave.duration) {
         this.waves.splice(i, 1);
         this.dirty = true;
       }
