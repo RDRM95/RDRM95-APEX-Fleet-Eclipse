@@ -1895,6 +1895,8 @@ export class App {
     try {
       // A replay is the battle that was fought: it keeps the Oculus that battle had.
       if (!opts.replay && !opts.system && !config.scenarioId.startsWith('apex-')) config = withOculus(config, this.prefs.reaperOculus ?? OCULUS_DEFAULT);
+      // No clock on a battle unless its setup asked for one. A replay keeps whatever the battle it records had.
+      if (!opts.replay && !config.worldState?.timeLimit) config = { ...config, worldState: { ...config.worldState, timeLimit: 'none' } };
       clear(this.ui);
       this.screen = 'battle';
       this.canvas.style.visibility = 'visible';

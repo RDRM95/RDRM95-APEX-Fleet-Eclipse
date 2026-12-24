@@ -77,6 +77,9 @@ const DEFAULT_INPUT: CustomBattleInput = {
   maxDuration: 420,
 };
 
+/** A custom battle has no clock unless one is asked for here. Not kept between visits. */
+const limit = { seconds: 0 };
+
 const newFleet = (fac: CustomFaction): CustomFleetInput => ({ faction: fac, name: FACTION_DEFAULTS[fac].name, formation: FACTION_DEFAULTS[fac].formation, counts: { ...FACTION_DEFAULTS[fac].counts }, arrivalTime: 0 });
 
 // Practice the four arrivals individually or together, on the selected map.
@@ -618,7 +621,11 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
             ]), el('small',{class:'dim'},'Places stations and platforms ahead of each fleet. Curved arcs change opening distances.')]),
             approachControls(input),
             seedControls(),
-            el('label', { class: 'field' }, ['Time limit (s)', el('input', { type: 'number', value: input.maxDuration ?? 420, min: 60, onchange: (e: Event) => (input.maxDuration = Math.max(60, Number((e.target as HTMLInputElement).value) || 420)) })]),
+            el('label', { class: 'field' }, ['Time limit (s)  ·  0 for none', el('input', { type: 'number', value: limit.seconds, min: 0, onchange: (e: Event) => {
+              const seconds = Number((e.target as HTMLInputElement).value) || 0;
+              limit.seconds = seconds > 0 ? Math.max(60, seconds) : 0;
+              (e.target as HTMLInputElement).value = String(limit.seconds);
+            } })]),
           ]),
           el('div', { class: 'panel red' }, [
             el('div', { class: 'panel-title' }, 'SIDE B REINFORCEMENTS'),
@@ -705,7 +712,8 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
     if (sideHulls('A') === 0 || sideHulls('B') === 0) return app.toast('BOTH SIDES NEED AT LEAST ONE SHIP');
     void saveSetup();
     app.selectTimeline(input.rulesId);
-    const config = buildCustomBattle({ ...input, ftlTransit: true }, app.getTimeline(input.rulesId));
+    const config = buildCustomBattle({ ...input, ftlTransit: true, ...(limit.seconds ? { maxDuration: limit.seconds } : {}) }, app.getTimeline(input.rulesId));
+    (config.worldState ??= {}).timeLimit = limit.seconds ? 'on' : 'none';
     if (isLocation(input.location)) config.worldState = { ...config.worldState, orbitalLocation: input.location };
     app.startBattle(config);
     if (direct) app.battle?.studio.open();

@@ -445,6 +445,8 @@ export type BattleEvent =
   | { t: number; type: 'normandy_jump'; shipId: string; side: Side; origin: Vec3; direction: Vec3; lengthKm: number }
   | { t: number; type: 'ftl_arrival'; fleetId: string; side: Side; shipIds: string[]; origin: Vec3; delta: Vec3 }
   | { t: number; type: 'order_issued'; fleetId: string; order: string }
+  /** A move made by a side's own commander: see command.ts. */
+  | { t: number; type: 'manoeuvre'; fleetId: string; side: Side; kind: 'flank' | 'turn_in' | 'reserve' | 'commit' | 'regroup' | 'return' | 'arrival' }
   | { t: number; type: 'comms'; faction: FactionId; side: Side; text: string }
   | { t: number; type: 'objective_completed'; side: Side; text: string }
   | { t: number; type: 'battle_end'; winner: Side | 'draw'; reason: string };

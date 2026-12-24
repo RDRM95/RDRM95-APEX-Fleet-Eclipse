@@ -31,7 +31,7 @@ import type { FactionId } from '@/data/types';
 import { WEAPONS, getWeapon, isReaperStream } from '@/data/weapons';
 import { applyRulesToShip, applyRulesToWeapon, cloneRules, codexDestroyers, CODEX_DESTROYER, type EffectiveWeapon, type RuleSet } from '@/timelines/rules';
 import { assertLoreCompatible } from '@/timelines/lore';
-import { CLOSING_SPRINT, fighterController, fireOn, fleetDecision, formationLineZ, holdsFormation, movementGoal, shipEngagementRange, openingSlot, shipDecision, type AiContext, type MovementGoal } from './ai';
+import { ALTITUDE_LANE_STEP, altitudeLane, CLOSING_SPRINT, fighterController, fireOn, fleetDecision, formationLineZ, holdsFormation, movementGoal, shipEngagementRange, openingSlot, shipDecision, type AiContext, type MovementGoal } from './ai';
 import { hardcoreReaperBeamDamage } from './reaperHardcore';
 import { applyDamage, applyProjectileDamage, hitProbability } from './damage';
 import { assignSlots, fleetSlotSeed, slotToWorld } from './formations';
@@ -42,6 +42,10 @@ import { guardLine } from './guard';
 import { formDefenceLine, isFixedDefence } from './defence';
 import { summarise } from './results';
 import { BATTLESPACE_SCALE as S } from './constants';
+import { SideCommand, type CommandHost } from './command';
+
+/** With no time limit, a battle in which nobody has fired for this long is judged as it stands. */
+export const SILENCE_ENDS_BATTLE = 240;
 import { NormandyWatch } from './normandy';
 import { advanceMotion } from './motion';
 import { mobileCapital, turnFighter, usesPilotControls } from './fighterFlight';
@@ -109,7 +113,7 @@ const DEFAULT_ORDERS: FleetOrders = {
  */
 const NO_SHIPS: readonly ShipState[] = [];
 
-export class BattleSimulation implements AiContext {
+export class BattleSimulation implements AiContext, CommandHost {
   readonly config: BattleConfig;
   readonly rng: Rng;
   readonly rules;
@@ -128,6 +132,11 @@ export class BattleSimulation implements AiContext {
   finished = false;
   result?: BattleResult;
   solDefence?: SolDefence;
+  /** Each side's own commander: see command.ts. worldState.command 'none' leaves every fleet on its first order,
+   * 'orders' keeps reinforcements where the scenario put them, and 'enemy' gives only side B one. */
+  readonly commanders: SideCommand[] = [];
+  private lastShot = 0;
+  private lastArrival = 0;
   /** See AiContext.fronts. worldState.engagement 'massed' asks for the older behaviour. */
   fronts = true;
   private readonly solObjective?: SolObjective;
@@ -142,7 +151,7 @@ export class BattleSimulation implements AiContext {
   private pendingFleets: FleetSpec[] = [];
   /** Fleets called in ahead of their timetable (see `step`). Kept apart from the config, which is not altered. */
   private readonly broughtForward = new Map<FleetSpec, number>();
-  private arrivalOf(f: FleetSpec): number { return this.broughtForward.get(f) ?? f.arrivalTime ?? 0; }
+  arrivalOf(f: FleetSpec): number { return this.broughtForward.get(f) ?? f.arrivalTime ?? 0; }
   private heavyLossesAnnounced = new Set<Side>();
   private engagementAnnounced = new Set<string>();
   private hadesVolleys = new HadesVolleyCoordinator();
@@ -179,6 +188,12 @@ export class BattleSimulation implements AiContext {
     this.shipNames = names ?? new ShipNameGenerator();
     this.shipNames.reserve(config.fleets.flatMap(fleet => fleet.ships.flatMap(group => group.names ?? [])));
     this.fronts = config.worldState?.engagement !== 'massed';
+    const command = config.worldState?.command;
+    if (command !== 'none') for (const side of ['B', 'A'] as const) {
+      if (side === 'A' && command === 'enemy') continue;
+      if (config.fleets.filter(f => f.side === side).length >= 2)
+        this.commanders.push(new SideCommand(side, config.seed + (side === 'A' ? 7 : 0), command !== 'orders'));
+    }
     this.emit({ t: 0, type: 'battle_start', name: config.name });
     for (const f of config.fleets) {
       if ((f.arrivalTime ?? 0) <= 0) this.deployFleet(f);
@@ -648,8 +663,27 @@ export class BattleSimulation implements AiContext {
 
   // ----------------------------------------------------------------- orders
 
+  private takeFleet(fleetId: string | undefined): void {
+    const side = fleetId && this.fleets.get(fleetId)?.spec.side;
+    if (side) for (const commander of this.commanders) if (commander.side === side) commander.release(fleetId);
+  }
+  laneHeight(fleet: FleetState): number {
+    const { lane, base } = altitudeLane(this, fleet);
+    return lane === 0 ? fleet.anchor.y : base + lane * (fleet.engagementRange ?? 0) * ALTITUDE_LANE_STEP;
+  }
+  waiting(): readonly FleetSpec[] { return this.pendingFleets; }
+  place(spec: FleetSpec, position: Vec3, heading: Vec3): void {
+    const i = this.pendingFleets.indexOf(spec);
+    if (i < 0) return;
+    const moved = { ...spec, position, heading };
+    const early = this.broughtForward.get(spec);
+    if (early !== undefined) { this.broughtForward.delete(spec); this.broughtForward.set(moved, early); }
+    this.pendingFleets[i] = moved;
+  }
+  command(fleetId: string, patch: Partial<FleetOrders>): void { this.issueOrders(fleetId, patch, false); }
+
   /** Issue orders to a fleet (player command). */
-  issueOrders(fleetId: string, patch: Partial<FleetOrders>): void {
+  issueOrders(fleetId: string, patch: Partial<FleetOrders>, announced = true): void {
     const fleet = this.fleets.get(fleetId);
     if (!fleet) return;
     if (fleet.spec.faction === 'reaper') {
@@ -692,6 +726,9 @@ export class BattleSimulation implements AiContext {
     if (patch.order === 'withdraw' || patch.order === 'retreat') {
       this.comms(fleet.spec.side, 'withdraw', undefined, fleet);
     }
+    if (!announced) return;
+    // A navigation order from the player takes the fleet from its side's commander for good.
+    if (patch.order) this.takeFleet(fleetId);
     if (patch.focusFire === true || patch.order === 'attack_target') this.comms(fleet.spec.side, 'focus_fire', undefined, fleet);
     if (patch.fightersDeployed === true) this.comms(fleet.spec.side, 'fighters_launch', undefined, fleet);
     const label = Object.entries(patch)
@@ -807,6 +844,7 @@ export class BattleSimulation implements AiContext {
   orderShipsAttack(shipIds: string[], targetId: string): void {
     const target = this.shipById.get(targetId);
     if (!target || !target.alive || target.escaped) return;
+    for (const id of shipIds) this.takeFleet(this.shipById.get(id)?.fleetId);
     for (const id of shipIds) {
       const s = this.shipById.get(id);
       if (s && s.alive && !s.escaped && target.side !== s.side) {
@@ -824,6 +862,7 @@ export class BattleSimulation implements AiContext {
    * or it is cleared; a fleet's orders do not clear it. Dead and departed ships are passed over.
    */
   orderShips(shipIds: string[], order: ShipOrder | null): void {
+    if (order) for (const id of shipIds) this.takeFleet(this.shipById.get(id)?.fleetId);
     let ordered = 0;
     let fleetId: string | undefined;
     for (const id of shipIds) {
@@ -887,6 +926,7 @@ export class BattleSimulation implements AiContext {
         this.pendingFleets.sort((a, b) => this.arrivalOf(a) - this.arrivalOf(b));
       }
     }
+    for (const commander of this.commanders) commander.step(this);
     const firstArrival = this.ships.length;
     while (this.pendingFleets.length > 0 && this.arrivalOf(this.pendingFleets[0]) <= this.time) {
       const f = this.pendingFleets.shift()!;
@@ -1818,12 +1858,16 @@ export class BattleSimulation implements AiContext {
       return this.end(escape.side === 'A' ? 'B' : 'A', 'Normandy escaped by FTL. Side ' + escape.side + ' withdrew.');
     }
 
-    if (this.time >= this.config.maxDuration) {
+    // A battle with no time limit still ends when it has stopped being one: four minutes without a shot.
+    const unlimited = this.config.worldState?.timeLimit === 'none';
+    const silent = unlimited && this.time - Math.max(this.lastShot, this.lastArrival) >= SILENCE_ENDS_BATTLE;
+    if (silent || (!unlimited && this.time >= this.config.maxDuration)) {
       const a = this.sidePoints('A'), b = this.sidePoints('B');
       const fa = a.remaining / Math.max(1, a.start);
       const fb = b.remaining / Math.max(1, b.start);
-      if (Math.abs(fa - fb) < 0.08) return this.end('draw', 'Time limit: forces remain evenly matched');
-      return this.end(fa > fb ? 'A' : 'B', 'Time limit: attrition judgement');
+      const why = silent ? 'No shot fired for four minutes' : 'Time limit';
+      if (Math.abs(fa - fb) < 0.08) return this.end('draw', why + ': forces remain evenly matched');
+      return this.end(fa > fb ? 'A' : 'B', why + ': attrition judgement');
     }
   }
 
@@ -1856,7 +1900,9 @@ export class BattleSimulation implements AiContext {
     }
   }
 
-  private emit(e: BattleEvent): void {
+  emit(e: BattleEvent): void {
+    if (e.type === 'weapon_fired') this.lastShot = e.t;
+    else if (e.type === 'reinforcement_arrival') this.lastArrival = e.t;
     this.events.push(e);
     this.onEvent?.(e);
   }

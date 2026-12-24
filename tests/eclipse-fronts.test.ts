@@ -75,7 +75,8 @@ describe('Fronts / a whole battlefield', () => {
     for(const fleet of config.fleets.filter(f=>f.side==='A')){
       const hulls=sim.ships.filter(s=>s.fleetId===fleet.id&&s.role!=='fighter');
       const fought=hulls.filter(s=>firstShot.has(s.id)).length;
-      expect(fought/hulls.length,fleet.id).toBeGreaterThanOrEqual(.8);
+      // A fleet its commander holds in reserve or sends round a flank joins later than the rest.
+      expect(fought/hulls.length,fleet.id).toBeGreaterThanOrEqual(.7);
     }
   },240000);
   it('scores the reveal, keeps the shots long before the first gun and cuts to each arrival', () => {

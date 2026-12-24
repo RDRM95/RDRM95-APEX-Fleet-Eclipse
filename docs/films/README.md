@@ -57,6 +57,8 @@ This is the project's own staging of the muster, built for a long take. Nobody f
 
 A battle can ask for the older behaviour by setting `engagement` to `massed` in its world state.
 
+Each side also has a commander of its own that assigns flanks and reserves and places the enemy's reinforcements. See [Fleet command](../command.md).
+
 Measured on seed 52, by the share of each fleet's hulls that fired during its film:
 
 | Film | Fleet | Before | Now |

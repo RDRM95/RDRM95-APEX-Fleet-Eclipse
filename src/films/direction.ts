@@ -99,6 +99,11 @@ export class ChronicleDirector {
           special={beat:'volley',id:s.id,angle:'over',look:e.targetId,hold:5.2};
         }
       }
+      // A commander's move is worth a look: the flank turning in, the reserve going forward.
+      if(e.type==='manoeuvre'&&(e.kind==='turn_in'||e.kind==='commit')&&!special&&sim.time-e.t<=1){
+        const take=this.pick(sim,e.kind==='turn_in'?'wing':'approach',undefined,e.fleetId);
+        if(take)special={...take,beat:'charge',hold:5};
+      }
       if(e.type==='reinforcement_arrival'){
         const spec=sim.config.fleets.find(f=>f.id===e.fleetId);
         const arranged=scored||this.chapter.id==='muster'||this.chapter.id==='second-earth'?arrivals[e.fleetId]:undefined;

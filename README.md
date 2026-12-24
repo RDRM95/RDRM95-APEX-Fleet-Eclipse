@@ -1,6 +1,6 @@
 # APEX Fleet · Eclipse
 
-**Build 04 preview · 1.3.0**   [War films guide and stills](docs/films/README.md) ·  [Play guide](docs/ECLIPSE.txt) · [War assets](docs/war-assets.md) · [Gallery and timings](docs/showcase/README.md)
+**Build 04 preview · 1.3.0**   [War films guide and stills](docs/films/README.md) ·  [Play guide](docs/ECLIPSE.txt) · [War assets](docs/war-assets.md) · [Fleet command](docs/command.md) · [Gallery and timings](docs/showcase/README.md)
 
 ![The Asari Second Fleet arrives over Earth](docs/films/ascension.jpg)
 
