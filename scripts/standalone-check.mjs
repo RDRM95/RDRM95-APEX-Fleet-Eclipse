@@ -39,7 +39,8 @@ for (const thread of ['worker', 'main']) {
     window.reaperwar.show('menu');
     return { count:items.length, opening };
   });
-  if (films.count !== 19 || films.opening !== 'muster') throw Error('Incomplete War films library');
+  // Nineteen chapters and one long cut.
+  if (films.count !== 20 || films.opening !== 'muster') throw Error('Incomplete War films library');
   // Exercise a separate worker from the offline formation editor before
   // deploying. A simulation-only bundle used to lose this second script.
   await page.evaluate(() => new Promise((resolve, reject) => {
