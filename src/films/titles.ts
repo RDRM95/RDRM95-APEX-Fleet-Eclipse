@@ -33,6 +33,9 @@ export class FilmTitles {
     const arrival=banner&&elapsed>=banner.since?banner:undefined;
     const time=arrival?elapsed-arrival.since:elapsed;
     const card=arrival&&arrival.heading.startsWith('APEX');
+    // A commander's move carries its own heading: whose order it is, and what.
+    const staff=arrival&&/^(FLEET COMMAND|HOSTILE MOVEMENT)/.test(arrival.heading);
+    const hostile=arrival&&arrival.heading.startsWith('HOSTILE');
     const hold=arrival&&!card?2.95:4.6;
     if(time<0||time>=hold)return;
     const label=arrival?arrival.heading:chapter.year+' CE   /   '+chapter.sector;
@@ -45,10 +48,10 @@ export class FilmTitles {
       const shade=ctx.createLinearGradient(0,0,w,0);
       shade.addColorStop(0,'#021022ba');shade.addColorStop(.6,'#03101a70');shade.addColorStop(1,'#04172a00');
       ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
-      const accent=arrival&&!card?'#9cdeff':'#ffbf69';
+      const accent=hostile?'#ff8f6b':arrival&&!card?'#9cdeff':'#ffbf69';
       ctx.fillStyle=accent;ctx.fillRect(0,24,6,163);
       ctx.font='500 33px "IBM Plex Mono", monospace';
-      ctx.fillText((card?'':(arrival?'CONTACT':('APEX  '+numberOf(chapter.id)))+'   /   ')+label.toUpperCase(),44,69,w-100);
+      ctx.fillText((card||staff?'':(arrival?'CONTACT':('APEX  '+numberOf(chapter.id)))+'   /   ')+label.toUpperCase(),44,69,w-100);
       ctx.font='600 77px "Barlow Condensed", sans-serif';ctx.fillStyle='#f2faff';
       ctx.fillText(title.toUpperCase(),42,158,w-125);
       this.ink.map!.needsUpdate=true;this.key=key;

@@ -9,7 +9,8 @@ import type { Chapter } from './chronicle';
 type Battle=Pick<BattleLike,'ships'|'getShip'|'config'|'time'>;
 type Shot=FilmFrame & {move:FilmMove;grade:Grade};
 type Angle='wing'|'horizon'|'over'|'passing'|'fighter'|'bridge'|'trail'|'profile'|'bow'|'crane'|'landmark'|'approach'|'reveal';
-type Detail={id:string;angle:Angle;beat:FilmBeat;look?:string;name?:string;hold?:number};
+type Detail={id:string;angle:Angle;beat:FilmBeat;look?:string;name?:string;hold?:number;
+  /** A commander's move, named on screen. */ staff?:[heading:string,line:string]};
 const active=(s?:ShipState):s is ShipState=>!!s?.alive&&!s.rearming&&!s.escaped;
 const poses:Record<Angle,[FilmView,FilmMove]>={
   wing:['wide','standard'],horizon:['wide','limb'],over:['reverse','standard'],passing:['track','crossing'],
@@ -29,6 +30,15 @@ const arrivals:Record<string,[string,Angle]>={
   ascension:['destiny_ascension','crane'],shield:['alliance_titan','bow'],claw:['reaper_capital','approach'],
   harbinger:['harbinger','bow'],'black-fleet':['cerberus_klendagon','passing'],
   wings:['alliance_carrier','crane'],probe:['reaper_capital','approach'],maw:['reaper_capital','approach'],
+  eighth:['alliance_dreadnought','bow'],patrol:['quarian_heavy','passing'],
+  'second-wave':['reaper_capital','approach'],'third-wave':['reaper_capital','approach'],'fourth-wave':['reaper_capital','approach'],
+};
+// What each side's commander does, as a film of its manoeuvres names it and frames it.
+type Move=Extract<BattleEvent,{type:'manoeuvre'}>;
+const moves:Partial<Record<Move['kind'],[label:string,hostile:string,angle:Angle]>>={
+  flank:['Going wide','Force going wide','passing'],turn_in:['Turning in','Flank turning in','wing'],
+  reserve:['Held in reserve','Second line holding','crane'],commit:['Reserve committed','Second line committed','approach'],
+  regroup:['Falling back to re-form','Formation falling back','trail'],
 };
 const coverage:Angle[]=['passing','over','bridge','wing','trail','fighter','crane','horizon','profile','over','bow','fighter'];
 const muster:Angle[]=['fighter','over','trail','passing','bridge','wing','crane','horizon'];
@@ -61,6 +71,8 @@ export class ChronicleDirector {
   private opened=false;
   private follow?:string;
   private arrived=0;
+  private readonly staff:Move[]=[];
+  private order=false;
   banner?:{since:number; heading:string; line:string};
   get elapsed(){return this.time;}
   constructor(readonly chapter:Chapter, sim:Battle, private calm=false){
@@ -86,7 +98,7 @@ export class ChronicleDirector {
     return {id:s.id,angle,beat:this.cuts.length?'time':'open',look:s.targetId};
   }
   private accent(sim:Battle,events:readonly BattleEvent[],next:number):Detail|undefined{
-    if(!events.length)return;
+    if(!events.length&&!this.staff.length)return;
     let special:Detail|undefined;
     const scored=!!this.chapter.score;
     for(const e of events){
@@ -100,9 +112,11 @@ export class ChronicleDirector {
         }
       }
       // A commander's move is worth a look: the flank turning in, the reserve going forward.
-      if(e.type==='manoeuvre'&&(e.kind==='turn_in'||e.kind==='commit')&&!special&&sim.time-e.t<=1){
-        const take=this.pick(sim,e.kind==='turn_in'?'wing':'approach',undefined,e.fleetId);
-        if(take)special={...take,beat:'charge',hold:5};
+      if(e.type==='manoeuvre'&&this.chapter.manoeuvres){
+        // The plan itself, in a film about the plan. It waits its turn: several orders go out in the same moment.
+        if(sim.time-e.t<=1&&moves[e.kind]&&(e.kind!=='reserve'||e.side==='A'))this.staff.push(e);
+      }else if(e.type==='manoeuvre'&&(e.kind==='turn_in'||e.kind==='commit')&&!special&&sim.time-e.t<=1){
+        special=this.move(sim,e);
       }
       if(e.type==='reinforcement_arrival'){
         const spec=sim.config.fleets.find(f=>f.id===e.fleetId);
@@ -119,7 +133,7 @@ export class ChronicleDirector {
       if(next<2.1||sim.time-e.t>.5)continue;
       if(e.type==='weapon_fired'&&e.weaponId==='klendagon_rift'&&this.time-this.lastRift>10){
         if(active(sim.getShip(e.shipId)))special={beat:'rift',id:e.shipId,angle:'over',look:e.targetId};
-      }else if(!special&&this.time-this.since>=3.2&&this.time-this.lastAccent>=9&&!this.calm){
+      }else if(!special&&this.time-this.since>=3.2&&this.time-this.lastAccent>=9&&!this.calm&&this.chapter.seconds-this.time>=3){
         if(e.type==='ship_destroyed'&&(e.role==='dreadnought'||e.role==='reaper_capital')&&sim.getShip(e.shipId)){
           special={beat:'loss',id:e.shipId,angle:'crane'};
         } else if(e.type==='weapon_fired'&&e.kind==='reaper_beam'&&active(sim.getShip(e.shipId))){
@@ -127,7 +141,21 @@ export class ChronicleDirector {
         }
       }
     }
+    // One held order at a time, once the shot before it has had its look. An order's own shot runs its length.
+    while(!special&&this.staff.length&&this.time>=5.5&&next>=2.1&&
+        (this.order?this.time>=this.target:this.time-this.since>=3.2)){
+      const e=this.staff.shift()!;
+      if(sim.time-e.t<=(e.kind==='flank'||e.kind==='reserve'?30:e.kind==='regroup'?9:14))special=this.move(sim,e);
+    }
     return special;
+  }
+  private move(sim:Battle,e:Move):Detail|undefined{
+    const [label,hostile,angle]=moves[e.kind]!;
+    const take=this.pick(sim,angle,undefined,e.fleetId);
+    if(!take)return;
+    const name=sim.config.fleets.find(f=>f.id===e.fleetId)?.name;
+    return {...take,beat:'charge',hold:5,staff:this.chapter.manoeuvres&&name?
+      [e.side==='A'?'FLEET COMMAND  /  '+label:'HOSTILE MOVEMENT  /  '+hostile,name]:undefined};
   }
   update(sim:Battle,events:readonly BattleEvent[]):Shot|undefined{
     this.time=sim.time-this.offset;
@@ -147,6 +175,7 @@ export class ChronicleDirector {
     if(detail){
       this.lastAccent=this.time;
       if(detail.beat==='rift')this.lastRift=this.time;
+      if(detail.staff)this.banner={since:this.time,heading:detail.staff[0],line:detail.staff[1]};
       if(detail.name)this.banner={since:this.time,heading:'FTL  /  '+(sim.getShip(detail.id)?.side==='B'?'Hostile contact':'Friendly arrival'),line:detail.name};
     }else if(frame&&(this.death||active(sim.getShip(frame.subjectId)))&&(this.time<this.target||next<1.75||(due>0&&due<1.75))){
       return frame;
@@ -179,6 +208,7 @@ export class ChronicleDirector {
     this.since=this.time;
     this.target=this.time+duration;
     this.death=detail.beat==='loss';
+    this.order=!!detail.staff;
     this.recent.push(s.id);if(this.recent.length>3)this.recent.shift();
     this.cuts.push({time:sim.time,beat:detail.beat,view,id:s.id,name:s.name,rate:1});
     const target=detail.angle==='landmark'?landmark[this.chapter.id]:undefined;

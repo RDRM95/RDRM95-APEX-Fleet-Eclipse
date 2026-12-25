@@ -37,6 +37,7 @@
 .wf-cover[data-place=arcturus] { background-image:url('../../docs/films/arcturus.jpg') }
 .wf-cover[data-place=mars_orbit] { background-image:url('../../docs/films/mars.jpg') }
 .wf-cover[data-place=menae_orbit] { background-image:url('../../docs/films/menae.jpg') }
+.wf-cover[data-place=surkesh_orbit] { background-image:url('../../docs/films/surkesh.jpg') }
 .wf-cover[data-chapter=muster] { background-image:url('../../docs/films/relief.jpg');background-size: auto 147%; background-position:center 43% }
 .wf-cover::after { content:'';background:linear-gradient(0deg,#040f1e 0%,#04101fdb 31%,#03112033 75%,#04152800),linear-gradient(100deg,#00101dab,transparent 85%) }
 .wf-info { height:100%; padding:4.5cqh 4.2cqw; display:flex;flex-direction:column;overflow:auto;align-items:flex-start;scrollbar-width:thin }

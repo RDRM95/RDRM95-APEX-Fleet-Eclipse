@@ -9,7 +9,7 @@ A side needs two or more fleets for any of this. With one fleet a side there is 
 | Move | When | What you see |
 | --- | --- | --- |
 | **Line** | Always | The strongest fleet goes straight at the enemy. |
-| **Flank** | Two or more fleets, and the line can stand without it | One fast fleet marches out to the side beyond the enemy's gun range, then round the end of his line, and turns in. It marches at approach pace, not at its own speed. Carrier groups are never sent. A march longer than 50 seconds is not begun. |
+| **Flank** | Two or more fleets, and the line can stand without it. See *How the odds are judged*. | One fast fleet marches out to the side beyond the enemy's gun range, then round the end of his line, and turns in. It marches at approach pace, not at its own speed. Carrier groups are never sent. A march longer than 50 seconds is not begun. |
 | **Reserve** | Three or more fleets | The rearmost fleet waits on its own altitude level. |
 | **Commit** | A line fleet is under 55% strength, the enemy is under 60% of his peak, 14 seconds after a flank turns in, the enemy reaches it, or 40 seconds have passed | The reserve goes forward. It is never left out of a battle. |
 | **Fall back** | A fleet is under 35% strength and another line fleet is still fighting. Once per fleet. Never Reapers. | The fleet pulls back behind the line for 24 seconds, then returns. |
@@ -18,6 +18,16 @@ A side needs two or more fleets for any of this. With one fleet a side there is 
 The decisions come from the state of the battle and its seed. The same battle gives the same decisions.
 
 The figures in the table are the methodical commander's. The others weigh the same moves differently.
+
+## How the odds are judged
+
+A commander sends a fleet round only when what is left can hold the line. It weighs its side against the enemy's by what each hull is worth in a fight under the battle's rules: the damage it does in a second, times the damage it takes to kill, and the root of that.
+
+It used to weigh them by point value, which is a build cost. By point value one Reaper capital outweighs nearly eight dreadnoughts, so no commander ever went round a Reaper fleet. In a fight it is worth fewer than two.
+
+- **What changed:** commanders now flank Reapers when their temperament allows it.
+- **What did not:** a fleet is still judged against its own starting strength by point value, for falling back and for a broken line.
+- **Measured:** the sixteen films measured before this change give the same numbers after it.
 
 ## Temperaments
 
@@ -84,6 +94,8 @@ A fleet the commander leaves alone, such as a garrison holding with its platform
 
 The film director cuts to a flank as it turns in and to a reserve as it is committed. The Line Over Earth sets every fleet's place itself, so its commanders give orders and leave the arrivals alone.
 
+**Both Wings at Sur’Kesh** is the film of the commanders themselves: eight allied fleets against seven, 4:55, under Features. Only the opening positions are set. Every order is named on screen with a banner and given its own shot, one at a time. See the [films guide](films/README.md).
+
 ## Time limit
 
 A battle started from the game has no clock. It ends when one side is beaten or withdraws, or after four minutes in which nobody has fired, when it is judged as it stands.
@@ -112,5 +124,6 @@ Share of hulls that fired during each film, seed 52, before and after the comman
 | Citadel | 99% | 97% | 100% | 100% |
 | The Fleets Arrive | 72% | 79% | 97% | 93% |
 | The Line Over Earth | 99% | 97% | 90% | 92% |
+| Both Wings at Sur’Kesh | 92% | 99% | 100% | 100% |
 
-The other thirteen films with three or more fleets measured the same before and after: they are short, and in most of them a side has one fleet on the field at a time. A longer battle with several fleets a side is where the commanders show. The Second Defence of Earth, at 12,351 ships, was not measured.
+The other thirteen films with three or more fleets measured the same before and after: they are short, and in most of them a side has one fleet on the field at a time. A longer battle with several fleets a side is where the commanders show: Both Wings at Sur’Kesh is that battle. With no commanders only 61% of its last allied wave fires before the cut. That straight fight also costs the allies fewer ships: on seed 52 it stands at 118 allied hulls to 16 at the 4:55 cut, where the commanders' plan stands at 55 to 38. The plan is what commanders of those temperaments would do. It is not the cheapest way to win. The Second Defence of Earth, at 12,351 ships, was not measured.

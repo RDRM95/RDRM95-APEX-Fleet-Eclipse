@@ -102,7 +102,29 @@ export interface CommandHost {
   laneHeight(fleet: FleetState): number;
 }
 
-interface Group { id: string; fleet?: FleetState; centre: Vec3; strength: number; speed: number; reach: number; hulls: number; fixed: number; carriers: number }
+interface Group { id: string; fleet?: FleetState; centre: Vec3; strength: number; speed: number; reach: number; hulls: number; fixed: number; carriers: number;
+  /** What its hulls are worth in a fight under this battle's rules. See `worth`. */ power: number }
+
+const worths = new WeakMap<ShipState, number>();
+/**
+ * What a hull is worth in a fight: the root of the damage it does in a second times the damage it takes to kill.
+ * Read from the ship as the battle's rules built it. Point value is a build cost and says little about a fight:
+ * by it a Reaper capital outweighs eight dreadnoughts, and a commander who believed that would never leave his line.
+ * This is what one side is weighed against the other by. A fleet is still weighed against itself by point value.
+ */
+export function worth(s: ShipState): number {
+  let w = worths.get(s);
+  if (w === undefined) {
+    let dps = 0;
+    for (const mount of s.weapons) {
+      const def = mount.def;
+      const hit = def.antiSmall ? 0.22 * 0.2 : Math.min(0.95, Math.max(0.12, def.accuracy));
+      dps += def.damage * (def.beamDuration ?? 1) / Math.max(0.1, def.cooldown) * hit;
+    }
+    worths.set(s, w = Math.sqrt(Math.max(1, dps) * Math.max(1, s.maxHull + s.maxArmour * 5 + s.maxBarriers * 0.82)));
+  }
+  return w;
+}
 
 const fighting = (s: ShipState): boolean => s.alive && !s.escaped && !s.withdrawing && s.role !== 'fighter';
 
@@ -114,8 +136,9 @@ function groups(host: CommandHost, side: Side, own: boolean): Group[] {
     if (!g) {
       const fleet = host.fleets.get(s.fleetId);
       found.set(s.fleetId, g = { id: s.fleetId, fleet, centre: v3(), strength: 0, speed: Infinity, reach: fleet?.engagementRange ?? 0,
-        hulls: 0, fixed: 0, carriers: 0, x: 0, y: 0, z: 0 });
+        hulls: 0, fixed: 0, carriers: 0, power: 0, x: 0, y: 0, z: 0 });
     }
+    g.power += worth(s);
     const w = Math.max(1, s.pointValue);
     g.x += s.pos.x * w; g.y += s.pos.y * w; g.z += s.pos.z * w; g.strength += w; g.hulls++;
     if (s.role === 'carrier') g.carriers++;
@@ -264,7 +287,8 @@ export class SideCommand {
     const idle = free.filter(g => !this.tasks.has(g.id)).sort((a, b) => b.strength - a.strength || (a.id < b.id ? -1 : 1));
     if (!idle.length) return;
     const has = (task: Task): boolean => [...this.tasks.values()].some(a => a.task === task);
-    const mine = free.reduce((n, g) => n + g.strength, 0);
+    // One side against the other, by what the hulls are worth in a fight and not by what they cost.
+    const mine = free.reduce((n, g) => n + g.power, 0), theirs = enemy.reduce((n, g) => n + g.power, 0);
     const give = (g: Group, a: Assignment): void => { this.tasks.set(g.id, a); idle.splice(idle.indexOf(g), 1); };
     // A fleet this commander brought in where it wanted it goes straight at the enemy.
     for (const g of [...idle]) if (this.placed.has(g.id) || this.late.has(g.id)) give(g, { task: 'line', since: host.time });
@@ -274,7 +298,7 @@ export class SideCommand {
     // Fast fleets round the wings, when the line they leave can stand without them. The first takes the weaker
     // wing and a second the other.
     for (let sent = this.flanked; idle.length && fleets >= 2 + sent && sent < d.flanks && this.flankTurned < 0 &&
-        mine >= foe * d.flankOdds[fleets >= 3 ? 0 : 1]; sent++) {
+        mine >= theirs * d.flankOdds[fleets >= 3 ? 0 : 1]; sent++) {
       // Not a carrier group, whose place is behind the line, and not a march too long to matter.
       const lateral = (g: Group): number => dot(sub(g.centre, target), right);
       const able = idle.filter(g => g.carriers * 4 < g.hulls);

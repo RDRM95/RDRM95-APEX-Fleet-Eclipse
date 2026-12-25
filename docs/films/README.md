@@ -31,7 +31,7 @@ The camera follows ships as they actually enter the simulation. The opening look
 
 ### The Line Over Earth · long cut
 
-Find it under **Features** at the foot of the War films list. It runs 4:22 and stands apart from the nineteen chapters, so **Play all** never enters it. Use **Record film** for one file.
+Find it under **Features** at the foot of the War films list. It runs 4:22. The two films there stand apart from the nineteen chapters, so **Play all** never enters them. Use **Record film** for one file.
 
 This is the project's own staging of the muster, built for a long take. Nobody fires for the first 1:50. Seven allied fleets come in one at a time and each takes its own sector of a front about 280 km wide. The opposing screen then arrives opposite all of them at once, and a second wave follows on three axes.
 
@@ -45,6 +45,36 @@ This is the project's own staging of the muster, built for a long take. Nobody f
 | 01:53 | First heavy gun of the allied line | Over the firing ship |
 | 02:58 | The second wave | Three axes |
 | 04:15 | The line still fighting | Back to the limb |
+
+### Both Wings at Sur’Kesh · manoeuvre film
+
+The second film under **Features**. It runs 4:55, so one recording holds all of it. Eight allied fleets fight seven Reaper fleets over the salarian homeworld, 2189 CE.
+
+Only the opening positions are set. After that each side's [commander](../command.md) fights the battle, and the film names every order on screen as it is given.
+
+![A wing turns in](surkesh-wing.jpg)
+![The Reapers send their second line in](surkesh-second-line.jpg)
+
+| Clock | What happens | Camera |
+| --- | --- | --- |
+| 00:00 | The Union line in front of Sur’Kesh | Past the planet's limb |
+| 00:05 | The Special Tasks Group goes wide, then the Huntress wing on the other side | A crossing pass on each |
+| 00:14 | First heavy gun of the allied line | Over the firing ship |
+| 00:18 | The Republic guard squadron is held in reserve | Crane |
+| 00:23 | The Reapers commit their second line | Reverse the approach |
+| 00:54 | Both wings turn in and the reserve goes forward | Wide on each formation |
+| 01:32 | The Third Fleet falls back to re-form | From behind, as it pulls out |
+| 01:40 | Second harvest wave, then the Eighth Fleet at 01:52 | Arrival, then a second wider look |
+| 02:50 | Third harvest wave, then the Consensus at 03:00 | The same |
+| 03:45 | Last harvest wave, then the Patrol Fleet at 04:00 | The same |
+| 04:48 | The battle still being fought | Back to the limb |
+
+Arrival times are fixed. The times of the orders are the commanders' own and shift a little with the seed. On seed 52 they are as above.
+
+- **Blue banner, FLEET COMMAND:** an allied order. Going wide, Held in reserve, Turning in, Reserve committed, Falling back to re-form.
+- **Orange banner, HOSTILE MOVEMENT:** a Reaper order. They hold a second line and send it in. They never go round and never fall back.
+- **The Reapers' commander places its own waves.** Each leaves FTL off the outer side of the strongest allied formation. Allied waves arrive behind their own line.
+- **The film ends with the battle undecided.** On five seeds the allies had more hulls left at the cut every time, and the Reapers were not yet beaten.
 
 #### Fronts
 

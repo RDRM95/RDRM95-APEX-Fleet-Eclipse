@@ -13,6 +13,8 @@ export interface Chapter {
   sector:string; line:string; focus:string[]; opening:'limb'|'bow'|'crane'|'trail'|'landmark';
   /** Timed shots, in order. With a score the film also holds its shots longer until the first gun fires. */
   score?:readonly Cue[];
+  /** A film of the commanders' plan: each move they order is named on screen and given a shot. */
+  manoeuvres?:boolean;
 }
 // A sector is where a formation enters, in nominal kilometres: across the
 // front, above the plane and along the axis between the two sides. The last
@@ -23,7 +25,8 @@ function force(id:string, name:string, faction:Group['faction'], formation:Group
   return {id,name,faction,formation,counts,arrivalTime,at};
 }
 interface Engagement { id:string; name:string; year:string; place:LocationId; km:number; allies:Group[]; opposition:Group[]; objective:string;
-  /** Allied formations close up, so a frame holds a squadron and not one hull. */ tight?:boolean }
+  /** Allied formations close up, so a frame holds a squadron and not one hull. */ tight?:boolean;
+  /** The sectors only open the battle. After that the commanders have it, later waves included. */ free?:boolean }
 
 // Three new engagements between the chapters of the existing war. These are
 // live deployments. No cinematic duplicates, unkillable extras or fake kills.
@@ -78,6 +81,29 @@ const additional:Engagement[]=[
       force('maw','Counterstroke · centre','reaper','capital_column',{reaper_capital:12,reaper_destroyer:36},178,[8,12,70]),
       force('claw','Counterstroke · west','reaper','capital_column',{reaper_capital:10,reaper_destroyer:38},178,[-150,42,30,1,-.6]),
       force('talon','Counterstroke · east','reaper','capital_column',{reaper_capital:10,reaper_destroyer:38},178,[152,-40,30,-1,-.6])]},
+  // The manoeuvre film: eight allied fleets against seven. Only the opening sectors are set. After that each side's
+  // commander fights it: wings sent wide and turned in, a fleet held back and committed, spent fleets pulled out to
+  // re-form. The Reapers' commander brings each of its waves out of FTL where it wants it. Allied waves arrive
+  // behind their own line, as a player's do.
+  {id:'surkesh',name:'Both Wings at Sur’Kesh',year:'2189',place:'surkesh_orbit',km:130,free:true,
+    objective:'Fix the harvest fleet in front of Sur’Kesh and go round both ends of it. Keep a fleet back until the Reapers have used theirs.',
+    allies:[
+      force('third','Third Fleet · Union line','salarian','line_abreast',{salarian_dreadnought:5,salarian_cruiser:18,salarian_frigate:20},0,[-36,0,-65]),
+      force('sixth','Sixth Fleet · Hierarchy','turian','echelon',{turian_dreadnought:6,turian_cruiser:18,turian_frigate:20},0,[44,-18,-65]),
+      force('stg','Special Tasks Group','salarian','strike_wedge',{salarian_frigate:30},0,[-112,26,-68]),
+      force('huntress','Huntress wing','asari','strike_wedge',{asari_frigate:28},0,[118,22,-68]),
+      force('republics','Republic guard squadron','asari','defensive_screen',{asari_dreadnought:4,asari_cruiser:14,asari_frigate:10},0,[4,30,-102]),
+      force('eighth','Eighth Fleet · Alliance','alliance','line_abreast',{alliance_dreadnought:8,alliance_cruiser:20,alliance_frigate:26},112),
+      force('consensus','Consensus','geth','line_abreast',{geth_dreadnought:5,geth_cruiser:20,geth_frigate:30},180),
+      force('patrol','Patrol Fleet','quarian','strike_wedge',{quarian_heavy:6,quarian_cruiser:16,quarian_frigate:24},240)],
+    opposition:[
+      force('harvest','Harvest fleet · centre','reaper','line_abreast',{reaper_capital:8,reaper_destroyer:24},0,[0,0,65]),
+      force('harvest-east','Harvest fleet · east','reaper','line_abreast',{reaper_capital:6,reaper_destroyer:20},0,[78,-20,67]),
+      force('harvest-west','Harvest fleet · west','reaper','line_abreast',{reaper_capital:6,reaper_destroyer:20},0,[-76,22,67]),
+      force('harvest-rear','Harvest fleet · second line','reaper','capital_column',{reaper_capital:7,reaper_destroyer:20},0,[6,-28,110]),
+      force('second-wave','Second harvest wave','reaper','capital_column',{reaper_capital:10,reaper_destroyer:26},100),
+      force('third-wave','Third harvest wave','reaper','capital_column',{reaper_capital:13,reaper_destroyer:32},170),
+      force('fourth-wave','Last harvest wave','reaper','capital_column',{reaper_capital:7,reaper_destroyer:20},225)]},
 ];
 
 function chapter(id:string, seconds:number, opening:Chapter['opening'], line:string, ...focus:string[]):Chapter {
@@ -123,6 +149,8 @@ export const FEATURES:readonly Chapter[]=[
     {at:116.4,angle:'fighter',hold:4.2,fleet:'wings'},
     {at:255,angle:'horizon',hold:7,hero:'alliance_orbital_station',fleet:'picket'},
   ],'armada',262,'limb','No one fires for two minutes. Seven fleets take their places over Earth, sector by sector, until the line runs from one horizon to the other. Then the screen arrives opposite all of them at once.','alliance_orbital_station','normandy_sr2','destiny_ascension','alliance_titan','alliance_carrier'),
+  // 4:55, so that one recording holds all of it: a take ends at five minutes.
+  {...scored([],'surkesh',295,'limb','Sur’Kesh has no wall to stand behind, so the Union does not plan to stand. Three fleets hold the harvest fleet in front of the planet. Two frigate groups go wide to come round both ends of it. Each side keeps a fleet back. Neither knows when the other will send it in.','salarian_dreadnought','turian_dreadnought','asari_frigate','reaper_capital'),manoeuvres:true},
 ];
 const featured=(id:string)=>FEATURES.findIndex(c=>c.id===id);
 
@@ -154,6 +182,6 @@ export function buildChapter(chapter:Chapter, seed:number):BattleConfig {
   config.worldState={...config.worldState,orbitalLocation:place,refuseChapter:id};
   if(['muster','arcturus','mars','second-earth','armada'].includes(id))config.worldState.defence_grid='orbital';
   // Where a film sets every fleet's place itself, the commanders give orders but leave the arrivals alone.
-  if(e?.allies.some(f=>f.at)||e?.opposition.some(f=>f.at))config.worldState.command='orders';
+  if(!e?.free&&(e?.allies.some(f=>f.at)||e?.opposition.some(f=>f.at)))config.worldState.command='orders';
   return config;
 }
