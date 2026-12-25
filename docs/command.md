@@ -187,4 +187,13 @@ Share of hulls that fired during each film, seed 52, before and after the comman
 | The Line Over Earth | 99% | 97% | 90% | 92% |
 | Both Wings at Sur’Kesh | 92% | 99% | 100% | 100% |
 
-The other thirteen films with three or more fleets measured the same before and after: they are short, and in most of them a side has one fleet on the field at a time. A longer battle with several fleets a side is where the commanders show: Both Wings at Sur’Kesh is that battle. With no commanders only 61% of its last allied wave fires before the cut. That straight fight also costs the allies fewer ships: on seed 52 it stands at 118 allied hulls to 16 at the 4:55 cut, where the commanders' plan stands at 55 to 38. The plan is what commanders of those temperaments would do. It is not the cheapest way to win. The Second Defence of Earth, at 12,351 ships, was not measured.
+The other thirteen films with three or more fleets measured the same before and after: they are short, and in most of them a side has one fleet on the field at a time. A longer battle with several fleets a side is where the commanders show: Both Wings at Sur’Kesh is that battle. With no commanders only 61% of its last allied wave fires before the cut. That straight fight also costs the allies fewer ships: on seed 52 it stands at 118 allied hulls to 16 at the 4:55 cut, where the commanders' plan stands at 55 to 38. The plan is what commanders of those temperaments would do. It is not the cheapest way to win.
+
+**The Second Defence of Earth**, 12,351 ships, seed 52, over the film's 148 seconds:
+
+| | Allied hulls that fired | Reaper hulls that fired | Hulls left, allied / Reaper |
+| --- | --- | --- | --- |
+| No commanders | 36% | 58% | 8,304 / 2,007 |
+| Both commanders | 49% | 96% | 7,851 / 1,981 |
+
+The Reaper commander brings Harbinger's wave in at gun range at 1:54. The allied commander gives no order and does not stand on the grid. Until this was measured the battle stopped at that moment with an error, in the film and from the campaign: placing the wave lost it to the battle's own count of its waiting fleets. That is fixed, and a test fights the battle at a tenth of its size through that moment.
