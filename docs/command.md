@@ -68,11 +68,17 @@ A single ship, or a fleet as it arrives, also speaks for itself: barriers down, 
 
 ## Your side
 
-Your side has a commander too. It fights your fleets until you give one a movement order: attack, defend, hold, advance, withdraw, escort, intercept, or an order to single ships. From that order on the fleet is yours and the commander does not touch it again. Formation and fire settings do not take a fleet.
+Your side has a commander too. It fights every fleet you have not ordered.
 
-Your own reinforcements are not moved. They arrive behind your line where the plan put them, and so does any fleet with fixed defences in it.
+- **Give a fleet any movement order and it is yours.** Formation and fire settings do not take a fleet.
+- **The Fleet Command strip shows who has each fleet.** It sits at the top of the Allied Fleet panel.
+- **A blue badge means fleet command has it,** with what it is doing: Line, Flank, Reserve or Regroup.
+- **An orange badge, Yours, means it is under your orders.** Fleet command will not move it.
+- **Take** takes a fleet without changing its orders. **Hand back** returns it, and fleet command gives it a task at its next look, within two seconds.
+- **Click a fleet's name to select it.** Shift adds it to the selection.
+- **Your own reinforcements are not moved.** They arrive where the scenario put them.
 
-The radio tells you once that fleet command has the line. After that your officers call what the enemy does: a force going wide, a flank turning in, a second line moving up, jump signatures on a bearing.
+A fleet the commander leaves alone, such as a garrison holding with its platforms, is not listed. The strip is hidden in a battle where your side has no commander. In a replay it shows the badges without the buttons.
 
 ## Films
 

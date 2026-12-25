@@ -151,6 +151,7 @@ export class SideCommand {
   private readonly taken = new Set<string>();
   private greeted = false;
   private contact = false;
+  private mine: ReadonlySet<string> = new Set();
   private flanked = 0;
   private flankWing = 0;
   private reserved = false;
@@ -163,6 +164,12 @@ export class SideCommand {
   /** The player has given this fleet an order. Leave it alone, and leave the side's arrivals where they were set. */
   release(fleetId: string): void {
     this.taken.add(fleetId);
+    this.tasks.delete(fleetId);
+  }
+
+  /** The player has handed this fleet back. It is given a task at the next look, like any other. */
+  reclaim(fleetId: string): void {
+    this.taken.delete(fleetId);
     this.tasks.delete(fleetId);
   }
 
@@ -188,6 +195,16 @@ export class SideCommand {
   step(host: CommandHost): void {
     if (host.time < this.next) return;
     this.next = host.time + COMMAND_INTERVAL;
+    this.look(host);
+    // Say on each fleet who has it and what it is doing, for the interface to show.
+    for (const fleet of host.fleets.values()) if (fleet.spec.side === this.side) {
+      const id = fleet.spec.id;
+      fleet.commandedBy = this.taken.has(id) ? 'player' : this.mine.has(id) ? 'command' : undefined;
+      fleet.commandTask = fleet.commandedBy === 'command' ? this.tasks.get(id)?.task : undefined;
+    }
+  }
+
+  private look(host: CommandHost): void {
     const enemy = groups(host, this.side, false);
     const all = groups(host, this.side, true);
     for (const g of all) if (!this.began.has(g.id)) {
@@ -204,6 +221,7 @@ export class SideCommand {
     const free = all.filter(g => g.fleet && !this.taken.has(g.id) && g.speed > 0 && g.reach > 0 && g.fixed * 4 < g.hulls &&
       (this.tasks.has(g.id) || g.fleet.orders.order === 'attack') &&
       !host.ships.some(s => s.fleetId === g.id && s.alive && harvestAuxiliary(s)));
+    this.mine = new Set(free.map(g => g.id));
     const here = free.length ? middle(free) : all.length ? middle(all) : undefined;
     if (!here) return;
     let axis = normalize(v3(target.x - here.x, 0, target.z - here.z));

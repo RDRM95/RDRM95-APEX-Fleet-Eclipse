@@ -10,7 +10,8 @@ export type ToWorker =
   | { type: 'issueOrders'; fleetId: string; patch: Partial<FleetOrders> }
   | { type: 'releasePrimaryVolley'; fleetId: string }
   | { type: 'orderShipsAttack'; shipIds: string[]; targetId: string }
-  | { type: 'orderShips'; shipIds: string[]; order: ShipOrder | null };
+  | { type: 'orderShips'; shipIds: string[]; order: ShipOrder | null }
+  | { type: 'assignFleet'; fleetId: string; to: 'command' | 'player' };
 
 /** The worker's answer to every message after `start`: the battle's state now. */
 export interface FromWorker {
@@ -61,6 +62,7 @@ export class SimWorkerCore {
       case 'releasePrimaryVolley': sim.releasePrimaryVolley(message.fleetId); break;
       case 'orderShipsAttack': sim.orderShipsAttack(message.shipIds, message.targetId); break;
       case 'orderShips': sim.orderShips(message.shipIds, message.order); break;
+      case 'assignFleet': sim.assignFleet(message.fleetId, message.to); break;
     }
     if (deferSnapshot) return;
     return {

@@ -833,6 +833,13 @@ export class BattleController {
   }
 
   /** Fleet-summary rows select one deployed group with one HUD refresh. */
+  /** Take a fleet from fleet command, or hand it back. */
+  assignFleet(fleetId: string, to: 'command' | 'player'): void {
+    if (this.isReplay || !this.playerFleetIds.includes(fleetId)) return;
+    this.sim.assignFleet(fleetId, to);
+    this.hud.refresh();
+  }
+
   selectBattleFleet(fleetId: string, additive = false): void {
     const ships = this.sim.ships.filter(s => s.fleetId === fleetId && s.alive && !s.escaped && s.role !== 'fighter');
     const remove = additive && ships.length > 0 && ships.every(s => this.view.selectedIds.has(s.id));

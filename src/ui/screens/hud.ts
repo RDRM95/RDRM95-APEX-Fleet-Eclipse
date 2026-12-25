@@ -1,3 +1,4 @@
+import { createCommandStrip } from './commandStrip';
 import { getSite } from '@/system/sol';
 import { CONVERGENCE } from '@/scenarios/convergence';
 import { ConvergenceSignal } from '../convergenceSignal';
@@ -144,6 +145,12 @@ export function createHud(app: App, ctrl: BattleController): Hud {
   const theatreBtn = el('button', { class: 'btn small', 'data-action': 'theatre', title: 'Theatre (T) · Auto camera (2) · Tactical overlay (O)', onclick: () => ctrl.setTheatre(true) }, 'Theatre (T)');
   const overlayBtn = el('button', { class: 'btn small', 'data-action': 'toggle-overlay', title: 'Toggle tactical overlay (O)', onclick: () => ctrl.toggleOverlay() }, 'Overlay: on (O)');
   const shipList = el('div', { class: 'ship-list scroll' });
+  const commandStrip = createCommandStrip({
+    sim: () => ctrl.sim, side: ctrl.config.perspectiveSide, playerFleetIds: () => ctrl.playerFleetIds,
+    locked: () => ctrl.isReplay || ctrl.sim.finished,
+    select: (fleetId, additive) => { ctrl.selectBattleFleet(fleetId, additive); app.playUi('ui_click'); },
+    assign: (fleetId, to) => { ctrl.assignFleet(fleetId, to); app.playUi('ui_click'); },
+  });
   const enemyList = el('div', { class: 'ship-list scroll' });
   const shipActions = el('div', { class: 'row ship-actions' });
   const targetPanel = el('div', { class: 'target-panel' });
@@ -288,7 +295,7 @@ export function createHud(app: App, ctrl: BattleController): Hud {
   const banner = el('div', { class: 'faction-banner', 'data-hud': 'faction-banner' }, [el('b', {}, theme.name), el('small', {}, theme.net)]);
   const left = el('div', { class: 'hud-left' }, [
     banner,
-    el('div', { class: 'panel', style: { flex: '1', display: 'flex', flexDirection: 'column', minHeight: '0' } }, [el('div', { class: 'panel-title' }, [title('allied'), el('button', { class: 'btn small', onclick: () => ctrl.selectFleet() }, 'Select all')]), shipList]),
+    el('div', { class: 'panel', style: { flex: '1', display: 'flex', flexDirection: 'column', minHeight: '0' } }, [el('div', { class: 'panel-title' }, [title('allied'), el('button', { class: 'btn small', onclick: () => ctrl.selectFleet() }, 'Select all')]), commandStrip.root, shipList]),
     el('div', { class: 'panel red', style: { flex: '1', display: 'flex', flexDirection: 'column', minHeight: '0' } }, [el('div', { class: 'panel-title' }, title('hostile')), enemyList]),
     killScorePanel,
   ]);
@@ -581,6 +588,7 @@ export function createHud(app: App, ctrl: BattleController): Hud {
       const members = currentFleetMembers.get(ship.fleetId) ?? []; members.push(ship); currentFleetMembers.set(ship.fleetId, members);
     }
     listDetail = resolveOverlayDetail(app.prefs.overlayDetail, listDetail, liveCount);
+    commandStrip.refresh(new Set(currentFleetMembers.keys()));
     if (listDetail === 'fleets') {
       const mine: Node[] = [], theirs: Node[] = [];
       for (const [id, members] of currentFleetMembers) {

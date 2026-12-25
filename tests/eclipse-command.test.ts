@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { distance } from '@/core/vec3';
 import { buildCustomBattle, type CustomBattleInput, type CustomFleetInput } from '@/scenarios';
-import { BattleSimulation, SILENCE_ENDS_BATTLE } from '@/simulation/battle';
+import { BattleSimulation, SILENCE_ENDS_BATTLE, SIM_DT } from '@/simulation/battle';
 import { BATTLESPACE_SCALE as S } from '@/simulation/constants';
 import { DOCTRINES, TEMPERAMENTS, temperamentOf } from '@/simulation/command';
+import { RemoteBattle } from '@/simulation/remoteBattle';
+import { SimWorkerCore, transferables, type FromWorker } from '@/simulation/simWorkerCore';
 import type { BattleConfig } from '@/simulation/types';
+import { commandBadge } from '@/ui/screens/commandStrip';
 
 const wing = (counts: Record<string, number>, faction: CustomFleetInput['faction'] = 'alliance', arrivalTime = 0): CustomFleetInput =>
   ({ name: faction, faction, formation: 'line_abreast', counts, arrivalTime, oculus: 0 });
@@ -168,4 +171,89 @@ describe('Commander temperaments', () => {
     // The march is the commander's. An order from the player ends it.
     expect(sim.fleets.get(sent.fleetId)!.orders.order).toBe('attack');
   }, 240000);
+});
+
+describe('Who commands a fleet', () => {
+  const who = (sim: BattleSimulation, side: 'A' | 'B') => [...sim.fleets.values()].filter(f => f.spec.side === side).map(f => f.commandedBy);
+  it('is written on each fleet, with what the commander has it doing', () => {
+    const sim = new BattleSimulation(setup());
+    run(sim, 6);
+    expect(who(sim, 'A')).toEqual(['command', 'command', 'command']);
+    expect(who(sim, 'B')).toEqual(['command', 'command', 'command']);
+    const tasks = [...sim.fleets.values()].filter(f => f.spec.side === 'A').map(f => f.commandTask);
+    expect(tasks).toContain('line');
+    expect(tasks).toContain('reserve');
+    const held = moves(sim, 'A').find(m => m.kind === 'reserve')!;
+    expect(sim.fleets.get(held.fleetId)!.commandTask).toBe('reserve');
+    expect(commandBadge(sim.fleets.get(held.fleetId)!)).toMatchObject({ by: 'command', label: 'Command · Reserve' });
+    // A battle with no commanders marks nothing, and so shows no badge.
+    const plain = new BattleSimulation(setup({}, { command: 'none' }));
+    run(plain, 6);
+    expect(who(plain, 'A')).toEqual([undefined, undefined, undefined]);
+    expect(commandBadge([...plain.fleets.values()][0])).toBeUndefined();
+  });
+  it('changes to the player the moment a fleet is ordered or taken', () => {
+    const sim = new BattleSimulation(setup());
+    run(sim, 6);
+    const [first, second] = [...sim.fleets.values()].filter(f => f.spec.side === 'A');
+    sim.issueOrders(first.spec.id, { order: 'hold_formation' });
+    expect(first.commandedBy).toBe('player');
+    expect(commandBadge(first)).toMatchObject({ by: 'player', label: 'Yours' });
+    // Taking a fleet changes who has it and nothing else.
+    const order = second.orders.order, position = second.orders.position;
+    sim.assignFleet(second.spec.id, 'player');
+    expect(second.commandedBy).toBe('player');
+    expect(second.commandTask).toBeUndefined();
+    expect(second.orders.order).toBe(order);
+    expect(second.orders.position).toEqual(position);
+    const before = moves(sim, 'A').filter(m => m.fleetId === second.spec.id).length;
+    run(sim, 60);
+    expect(second.commandedBy).toBe('player');
+    expect(moves(sim, 'A').filter(m => m.fleetId === second.spec.id)).toHaveLength(before);
+  }, 120000);
+  it('goes back to the commander when the player hands the fleet back', () => {
+    const sim = new BattleSimulation(setup());
+    run(sim, 6);
+    const held = moves(sim, 'A').find(m => m.kind === 'reserve')!, fleet = sim.fleets.get(held.fleetId)!;
+    sim.issueOrders(fleet.spec.id, { order: 'hold_formation' });
+    run(sim, 20);
+    expect(fleet.orders.order).toBe('hold_formation');
+    sim.assignFleet(fleet.spec.id, 'command');
+    expect(fleet.commandedBy).toBe('command');
+    expect(fleet.orders.order).toBe('attack');
+    expect(sim.events.some(e => e.type === 'order_issued' && e.fleetId === fleet.spec.id && e.order === 'returned to fleet command')).toBe(true);
+    run(sim, 24);
+    // The commander has it again and has given it something to do.
+    expect(fleet.commandedBy).toBe('command');
+    expect(fleet.commandTask).toBeDefined();
+    // A side with no commander has nobody to hand a fleet to.
+    const plain = new BattleSimulation(setup({}, { command: 'none' }));
+    const lone = [...plain.fleets.values()][0];
+    plain.issueOrders(lone.spec.id, { order: 'hold_formation' });
+    plain.assignFleet(lone.spec.id, 'command');
+    expect(lone.orders.order).toBe('hold_formation');
+    expect(lone.commandedBy).toBeUndefined();
+  }, 120000);
+  it('crosses to a battle simulated in a worker, and shows at once on the drawing thread', () => {
+    const core = new SimWorkerCore();
+    const outbox: FromWorker[] = [];
+    const remote = new RemoteBattle(setup(), message => {
+      const answer = core.handle(structuredClone(message));
+      if (answer) outbox.push(structuredClone(answer, { transfer: transferables(answer) }));
+    }, SIM_DT);
+    const frames = (n: number) => { for (let i = 0; i < n; i++) { remote.advance(1 / 60, 0.25); for (const answer of outbox.splice(0)) remote.receive(answer); } };
+    frames(400);
+    const fleet = [...remote.fleets.values()].find(f => f.spec.side === 'A')!;
+    expect(fleet.commandedBy).toBe('command');
+    remote.assignFleet(fleet.spec.id, 'player');
+    expect(fleet.commandedBy).toBe('player');
+    frames(200);
+    expect(fleet.commandedBy).toBe('player');
+    const inner = (core as unknown as { sim: BattleSimulation }).sim;
+    expect(inner.fleets.get(fleet.spec.id)!.commandedBy).toBe('player');
+    remote.assignFleet(fleet.spec.id, 'command');
+    frames(200);
+    expect(fleet.commandedBy).toBe('command');
+    expect(inner.fleets.get(fleet.spec.id)!.commandedBy).toBe('command');
+  }, 120000);
 });

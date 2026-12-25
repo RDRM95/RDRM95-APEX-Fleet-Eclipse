@@ -360,6 +360,11 @@ export interface BeamVisual {
 
 export interface FleetState {
   guarding?: boolean;
+  /** Who is fighting this fleet, where its side has a commander: the commander, or the player who took it.
+   * Unset for a fleet the commander leaves alone, such as a garrison or a convoy. See command.ts. */
+  commandedBy?: 'command' | 'player';
+  /** What the commander has it doing. */
+  commandTask?: 'line' | 'flank' | 'reserve' | 'regroup';
   /** A march its side's commander ordered: it covers ground at the pace of an approach. See command.ts. */
   marching?: boolean;
   marchSpeed?: number;

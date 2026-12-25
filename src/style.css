@@ -150,6 +150,18 @@ body.hud-none:not(.theatre-on) #battle-canvas { cursor: none !important; }
 .ship-row.selected { border-left-color: var(--orange); background: rgba(255, 138, 31, 0.12); }
 .ship-row.dead { opacity: 0.35; text-decoration: line-through; }
 .ship-row .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Who is fighting each of your fleets: fleet command, or you. */
+.command-strip { margin: 0 0 8px; padding: 6px 6px 4px; border: 1px solid rgba(79, 163, 255, 0.22); background: rgba(8, 18, 32, 0.55); }
+.command-strip[hidden] { display: none; }
+.command-strip-title { font-size: 9px; letter-spacing: 0.28em; text-transform: uppercase; color: var(--blue); opacity: 0.85; margin-bottom: 4px; }
+.command-chips { display: flex; flex-direction: column; gap: 3px; max-height: 132px; overflow-y: auto; }
+.command-chip { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px; padding: 2px 0 2px 6px; border-left: 2px solid var(--blue-dim); }
+.command-chip[data-by="player"] { border-left-color: var(--orange); }
+.command-name { all: unset; cursor: pointer; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.command-name:hover, .command-name:focus-visible { color: var(--blue); text-decoration: underline; }
+.command-badge { font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; padding: 2px 5px; white-space: nowrap; color: var(--blue); border: 1px solid var(--blue-dim); }
+.command-chip[data-by="player"] .command-badge { color: var(--orange); border-color: var(--orange-dim); }
+.command-chip .btn.small { padding: 1px 6px; font-size: 10px; }
 .fleet-row { display: grid; grid-template-columns: minmax(0, 1fr) 62px; gap: 6px; padding: 6px; cursor: pointer; border-left: 2px solid transparent; }
 .fleet-row:hover, .fleet-row:focus-visible { background: rgba(79, 163, 255, 0.12); }
 .fleet-row.selected { border-left-color: var(--orange); background: rgba(255, 138, 31, 0.12); }

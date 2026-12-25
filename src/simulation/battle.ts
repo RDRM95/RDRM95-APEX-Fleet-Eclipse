@@ -667,9 +667,29 @@ export class BattleSimulation implements AiContext, CommandHost {
   // ----------------------------------------------------------------- orders
 
   private takeFleet(fleetId: string | undefined): void {
-    const side = fleetId && this.fleets.get(fleetId)?.spec.side;
-    if (side) this.fleets.get(fleetId!)!.marching = false;
-    if (side) for (const commander of this.commanders) if (commander.side === side) commander.release(fleetId);
+    const fleet = fleetId ? this.fleets.get(fleetId) : undefined;
+    if (!fleet) return;
+    fleet.marching = false;
+    for (const commander of this.commanders) if (commander.side === fleet.spec.side) {
+      commander.release(fleet.spec.id);
+      fleet.commandedBy = 'player';
+      fleet.commandTask = undefined;
+    }
+  }
+
+  /** Take a fleet from its side's commander without changing its orders, or hand it back. Handed back, it goes at
+   * the enemy until the commander's next look gives it a task. Nothing happens on a side with no commander. */
+  assignFleet(fleetId: string, to: 'command' | 'player'): void {
+    const fleet = this.fleets.get(fleetId);
+    const commander = fleet && this.commanders.find(c => c.side === fleet.spec.side);
+    if (!fleet || !commander || this.finished) return;
+    if (to === 'player') { this.takeFleet(fleetId); return; }
+    commander.reclaim(fleetId);
+    fleet.commandedBy = 'command';
+    fleet.commandTask = undefined;
+    for (const ship of this.ships) if (ship.fleetId === fleetId && ship.forcedTargetId) ship.forcedTargetId = undefined;
+    this.command(fleetId, { order: 'attack' });
+    this.emit({ t: this.time, type: 'order_issued', fleetId, order: 'returned to fleet command' });
   }
   laneHeight(fleet: FleetState): number {
     const { lane, base } = altitudeLane(this, fleet);

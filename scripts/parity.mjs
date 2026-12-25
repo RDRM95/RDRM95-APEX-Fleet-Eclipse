@@ -125,9 +125,12 @@ const eclipse = new Map([['src/core/storage.ts', 'cebe4ca44430a3ad4fc2541f1290bc
 const overrides = new Map([
   ['src/scenarios/index.ts', '514ca6dfddaa45ce29db828804dc346612507b21a9edc4a95fd6ede8b2ec6e30'],
   ['src/simulation/ai.ts', 'e20450d8d2cd28686218cdc487966204b6b861e3a55578bde4afa941a6b1f40a'],
-  ['src/simulation/battle.ts', '37d9c1228fb75bc9bf050fc2cd5b17d982e8cc5272bfbf3bc0f48312b0e2a2c7'],
+  ['src/simulation/battle.ts', '7d0416daeaddb9d8b3e2b1336ffa9ad499ede9cf9b0fbc302312ec56c3934bab'],
   ['src/simulation/separation.ts', 'c439a8053cdb2cd3183705b1273f07b567fd0666060b570180f25ca62bf76175'],
-  ['src/simulation/types.ts', '4d42afcf44d0887787868747b8ed4311f63425ba1965e477a9dbe44c0f7ce480'],
+  ['src/simulation/types.ts', '3561593061394cb9aab2cdd3442ac6ec9d95f8bf4f9bea851b3dfac2389da167'],
+  ['src/simulation/battleLike.ts', '9ba24dd4c95ac88ad53313197a0561d5332c7e32fc77827f0138cf24b9166108'],
+  ['src/simulation/remoteBattle.ts', '7ad1779d4840f23a9e495c6bfd50fdee9a60fcd3d14db111b8c921b8b3e0dd73'],
+  ['src/simulation/simWorkerCore.ts', '596302d0f97321a8c4d5d3857dee039971a19d66d89098f48ec33847315a25b9'],
 ])
 const origins = JSON.parse(read('./eclipse-atlas.json')).files
 let replacements = 0

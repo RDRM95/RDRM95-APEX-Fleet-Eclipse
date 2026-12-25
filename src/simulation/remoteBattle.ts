@@ -109,6 +109,13 @@ export class RemoteBattle extends SimMirror {
 
   orderShips(shipIds: string[], order: ShipOrder | null): void { this.post({ type: 'orderShips', shipIds, order }); }
 
+  assignFleet(fleetId: string, to: 'command' | 'player'): void {
+    // Shown at once, as an order is; the worker's answer then says what the simulation made of it.
+    const fleet = this.fleets.get(fleetId);
+    if (fleet?.commandedBy) { fleet.commandedBy = to; fleet.commandTask = undefined; }
+    this.post({ type: 'assignFleet', fleetId, to });
+  }
+
   /** The watched ship's main battery as of the last answer; asking for a ship makes it the watched one. */
   primaryBatteryStatus(shipId: string): PrimaryBatteryStatus | undefined {
     this.watchShipId = shipId;
