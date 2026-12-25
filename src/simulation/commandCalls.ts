@@ -5,7 +5,7 @@
  * Officers on a fleet net report a bearing and an order. A Reaper reports nothing to anyone: it speaks to the fleet
  * in front of it. A machine states what changed. A faction not listed speaks as a navy does.
  */
-export type Call = 'flank' | 'turn_in' | 'commit' | 'regroup' | 'reinforce' | 'arrival' | 'handover';
+export type Call = 'flank' | 'turn_in' | 'commit' | 'regroup' | 'reinforce' | 'arrival' | 'handover' | 'stand' | 'sortie';
 
 const NAVY: Record<Call, string> = {
   flank: 'Contacts breaking off to {side}. They are going wide for the flank.',
@@ -15,6 +15,8 @@ const NAVY: Record<Call, string> = {
   reinforce: 'More signatures behind their line. They are reinforcing.',
   arrival: 'Jump signatures to {side}. More of them, and close.',
   handover: 'Fleet command has the line. Give any fleet an order and it is yours.',
+  stand: 'They are forming on their platforms. Do not go into those guns after them.',
+  sortie: 'They are coming out from behind their platforms. Stand by to receive them.',
 };
 
 const CALLS: Partial<Record<string, Record<Call, string>>> = {
@@ -26,6 +28,8 @@ const CALLS: Partial<Record<string, Record<Call, string>>> = {
     reinforce: 'Fresh ships forming behind their line. Note them and hold.',
     arrival: 'New contacts to {side}, close. Nearest file, engage.',
     handover: 'Hierarchy command has the fleet. Order any wing and it answers to you.',
+    stand: 'Enemy line forming on its platforms. Hold range. Do not enter their arcs.',
+    sortie: 'Enemy line advancing from its platforms. Files, receive them.',
   },
   asari: {
     flank: 'They are sending ships wide to {side}. Watch that wing, sisters.',
@@ -35,6 +39,8 @@ const CALLS: Partial<Record<string, Record<Call, string>>> = {
     reinforce: 'More ships are gathering behind their line.',
     arrival: 'Ships arriving to {side}, very close. Turn to meet them.',
     handover: 'Republic command is guiding the fleet. Give any group an order and it is yours.',
+    stand: 'They are keeping to their platforms. Patience. Let them wait.',
+    sortie: 'They are leaving their platforms. Meet them in the open.',
   },
   salarian: {
     flank: 'Enemy group breaking to {side}. Flanking move, as modelled.',
@@ -44,6 +50,8 @@ const CALLS: Partial<Record<string, Record<Call, string>>> = {
     reinforce: 'New signatures behind their line. Updating the count.',
     arrival: 'Jump signatures to {side}, close range. Not in the model.',
     handover: 'Union command is running the fleet. Order any group and it is yours.',
+    stand: 'Enemy consolidating on fixed defences. Predicted. Do not oblige them.',
+    sortie: 'Enemy leaving its fixed defences. Sooner than modelled.',
   },
   quarian: {
     flank: 'They’re sending ships around to {side}. Keep them off the liveships.',
@@ -53,6 +61,8 @@ const CALLS: Partial<Record<string, Record<Call, string>>> = {
     reinforce: 'More signatures behind their line.',
     arrival: 'Jump signatures to {side}, and close. Watch the civilian ships.',
     handover: 'The Admiralty has the fleet. Give any group an order and it is yours.',
+    stand: 'They’re holding on their platforms. Don’t take the ships in there.',
+    sortie: 'They’re coming out from their platforms. Here they come.',
   },
   cerberus: {
     flank: 'Hostile element detaching to {side}. Flanking move.',
@@ -62,6 +72,8 @@ const CALLS: Partial<Record<string, Record<Call, string>>> = {
     reinforce: 'Additional hostiles forming behind their line.',
     arrival: 'Unscheduled arrivals to {side}, close. Engage.',
     handover: 'Control is directing the fleet. Order any cell and it reports to you.',
+    stand: 'Hostile line is holding on its platforms. Do not spend assets on those guns.',
+    sortie: 'Hostile line is leaving its platforms. Engage in the open.',
   },
   geth: {
     flank: 'Hostile formation detaching to {side}. Flanking vector projected.',
@@ -71,6 +83,8 @@ const CALLS: Partial<Record<string, Record<Call, string>>> = {
     reinforce: 'New signatures behind the hostile line. Count updated.',
     arrival: 'Transit signatures to {side}. Proximity: close.',
     handover: 'Consensus holds the line. Order any fleet and it is yours.',
+    stand: 'Hostile formations holding on fixed defences. Approach cost exceeds gain.',
+    sortie: 'Hostile formations leaving fixed defences. Engagement solutions updating.',
   },
   reaper: {
     flank: 'You divide what little you have. Go where you will.',
@@ -80,6 +94,8 @@ const CALLS: Partial<Record<string, Record<Call, string>>> = {
     reinforce: 'More of you arrive. You only spare us the search.',
     arrival: 'More vessels. You bring the harvest to us.',
     handover: 'We move as one will. Command any of us and it answers to you.',
+    stand: 'You shelter behind what you have built. It was built to fall.',
+    sortie: 'You come out. It changes nothing.',
   },
   unsc: {
     flank: 'Enemy group breaking to {side}. They’re going for the flank.',
@@ -89,6 +105,8 @@ const CALLS: Partial<Record<string, Record<Call, string>>> = {
     reinforce: 'More contacts behind their line.',
     arrival: 'New contacts to {side}, danger close.',
     handover: 'Battlegroup command has the fleet. Order any group and it’s yours.',
+    stand: 'They’re holding on their platforms. Watch those guns.',
+    sortie: 'They’re coming out from their platforms. All ships, engage.',
   },
   covenant: {
     flank: 'They creep around to {side}. Cowards’ work.',
@@ -98,6 +116,8 @@ const CALLS: Partial<Record<string, Record<Call, string>>> = {
     reinforce: 'More of them gather behind their line.',
     arrival: 'Ships appear to {side}, close. Turn and cleanse them.',
     handover: 'The Fleetmaster directs the fleet. Command any ship and it obeys you.',
+    stand: 'They cower behind their platforms. Drag them out.',
+    sortie: 'They come out from their platforms at last. Burn them.',
   },
   sangheili: {
     flank: 'They send ships around to {side}. A sound move.',
@@ -107,6 +127,8 @@ const CALLS: Partial<Record<string, Record<Call, string>>> = {
     reinforce: 'More ships form behind their line.',
     arrival: 'Ships arrive to {side}, close. Turn and face them.',
     handover: 'The Fleetmaster leads the keeps. Command any of them and it follows you.',
+    stand: 'They hold to their platforms. We will not be baited.',
+    sortie: 'They come out to face us. Good.',
   },
   imperium: {
     flank: 'Enemy squadron standing out to {side}. They mean to cross our line.',
@@ -116,6 +138,8 @@ const CALLS: Partial<Record<string, Record<Call, string>>> = {
     reinforce: 'More ships mustering behind their line.',
     arrival: 'Ships arriving to {side}, at close range. Engage.',
     handover: 'The flag commands the battlefleet. Order any squadron and it is yours.',
+    stand: 'The enemy keeps to his platforms. Hold station. Let him sit.',
+    sortie: 'The enemy leaves his platforms. All batteries, stand to.',
   },
   chaos: {
     flank: 'They are slinking round to {side}. Let them think it clever.',
@@ -125,6 +149,8 @@ const CALLS: Partial<Record<string, Record<Call, string>>> = {
     reinforce: 'More of them behind their line. More plunder.',
     arrival: 'New prey to {side}, and close.',
     handover: 'The warlord commands. Order any ship and it is yours.',
+    stand: 'They hide behind their platforms. Tear the platforms down.',
+    sortie: 'They come out. More to kill.',
   },
   skynet: {
     flank: 'Hostile group diverging to {side}. Flanking manoeuvre identified.',
@@ -134,6 +160,8 @@ const CALLS: Partial<Record<string, Record<Call, string>>> = {
     reinforce: 'Additional hostiles detected behind the hostile line.',
     arrival: 'Hostile arrivals to {side}. Range: close.',
     handover: 'Central control active. Order any group and control transfers.',
+    stand: 'Hostile units holding on fixed defences. Advance not authorised.',
+    sortie: 'Hostile units leaving fixed defences. Intercept authorised.',
   },
   galactic_empire: {
     flank: 'Enemy ships breaking off to {side}. A flanking attempt.',
@@ -143,6 +171,8 @@ const CALLS: Partial<Record<string, Record<Call, string>>> = {
     reinforce: 'More ships assembling behind their line.',
     arrival: 'Ships arriving to {side}, close. All batteries on that bearing.',
     handover: 'Fleet command has the line. Order any division and it is yours.',
+    stand: 'The enemy is keeping to his platforms. Maintain the line. He cannot stay there.',
+    sortie: 'The enemy is leaving his platforms. As expected.',
   },
   super_earth: {
     flank: 'They’re going wide to {side}. Somebody watch that side.',
@@ -152,6 +182,8 @@ const CALLS: Partial<Record<string, Record<Call, string>>> = {
     reinforce: 'More ships stacking up behind their line.',
     arrival: 'New ships to {side}, right on top of us.',
     handover: 'The charter flag is running the fleet. Order any squadron and it’s yours.',
+    stand: 'They’re hiding behind their platforms. Don’t rush those guns.',
+    sortie: 'They’re coming out. Light them up.',
   },
   starfleet: {
     flank: 'They are moving ships around to {side}. Keep them away from the convoy.',
@@ -161,6 +193,8 @@ const CALLS: Partial<Record<string, Record<Call, string>>> = {
     reinforce: 'More ships gathering behind their line.',
     arrival: 'Ships arriving to {side}, at close range. Red alert.',
     handover: 'Survey command is coordinating the fleet. Order any group and it is yours.',
+    stand: 'They are holding on their platforms. Hold position.',
+    sortie: 'They are leaving their platforms. All hands, stand by.',
   },
   prothean: {
     flank: 'They send ships wide to {side}. Kill them when they turn.',
@@ -170,6 +204,8 @@ const CALLS: Partial<Record<string, Record<Call, string>>> = {
     reinforce: 'More of them form behind their line.',
     arrival: 'Ships arriving to {side}, close. Engage at once.',
     handover: 'Imperial command directs the line. Order any fleet and it obeys.',
+    stand: 'They keep to their platforms. A wall delays. It does not save.',
+    sortie: 'They leave their platforms. Now they are within reach.',
   },
   axiom_guard: {
     flank: 'Hostile group moving wide to {side}. It is reaching for the flotilla.',
@@ -179,6 +215,8 @@ const CALLS: Partial<Record<string, Record<Call, string>>> = {
     reinforce: 'More hostiles forming behind their line.',
     arrival: 'Arrivals to {side}, close. Shield the flotilla.',
     handover: 'Axiom directs the guard. Order any escort group and it is yours.',
+    stand: 'Hostile line holding on its platforms. Do not close. Stay between.',
+    sortie: 'Hostile line advancing from its platforms. Hold between.',
   },
   exile_hegemony: {
     flank: 'They send ships wide to {side}. A young power’s trick.',
@@ -188,6 +226,8 @@ const CALLS: Partial<Record<string, Record<Call, string>>> = {
     reinforce: 'More of the younger powers arrive behind their line.',
     arrival: 'Ships arriving to {side}, close. Trespassers.',
     handover: 'Ark command directs the return. Order any ark group and it is yours.',
+    stand: 'They keep to their platforms. They always build walls.',
+    sortie: 'They come out from behind their walls.',
   },
   terminus_compact: {
     flank: 'They’re swinging round to {side}. Old trick. Watch it.',
@@ -197,6 +237,8 @@ const CALLS: Partial<Record<string, Record<Call, string>>> = {
     reinforce: 'More ships piling up behind their line.',
     arrival: 'Jump-ins to {side}, close. Where did they come from?',
     handover: 'The Compact’s calling the shots. Order any task group and it’s yours.',
+    stand: 'They’re holed up behind their platforms. Nobody goes in there.',
+    sortie: 'They’re coming out. Hit them in the open.',
   },
 };
 

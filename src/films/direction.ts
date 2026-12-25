@@ -39,6 +39,7 @@ const moves:Partial<Record<Move['kind'],[label:string,hostile:string,angle:Angle
   flank:['Going wide','Force going wide','passing'],turn_in:['Turning in','Flank turning in','wing'],
   reserve:['Held in reserve','Second line holding','crane'],commit:['Reserve committed','Second line committed','approach'],
   regroup:['Falling back to re-form','Formation falling back','trail'],
+  stand:['Standing on the defences','Line holding on its platforms','crane'],sortie:['Going out from the defences','Line leaving its platforms','approach'],
 };
 const coverage:Angle[]=['passing','over','bridge','wing','trail','fighter','crane','horizon','profile','over','bow','fighter'];
 const muster:Angle[]=['fighter','over','trail','passing','bridge','wing','crane','horizon'];
@@ -145,7 +146,7 @@ export class ChronicleDirector {
     while(!special&&this.staff.length&&this.time>=5.5&&next>=2.1&&
         (this.order?this.time>=this.target:this.time-this.since>=3.2)){
       const e=this.staff.shift()!;
-      if(sim.time-e.t<=(e.kind==='flank'||e.kind==='reserve'?30:e.kind==='regroup'?9:14))special=this.move(sim,e);
+      if(sim.time-e.t<=(e.kind==='flank'||e.kind==='reserve'||e.kind==='stand'?30:e.kind==='regroup'?9:14))special=this.move(sim,e);
     }
     return special;
   }

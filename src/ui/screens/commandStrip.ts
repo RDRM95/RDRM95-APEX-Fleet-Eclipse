@@ -12,13 +12,14 @@ import { el } from '../dom';
 export interface CommandBadge { by: 'command' | 'player'; label: string; hint: string }
 
 const TASKS: Record<NonNullable<FleetState['commandTask']>, string> = {
-  line: 'Line', flank: 'Flank', reserve: 'Reserve', regroup: 'Regroup',
+  line: 'Line', flank: 'Flank', reserve: 'Reserve', regroup: 'Regroup', stand: 'On the defences',
 };
 const HINTS: Record<NonNullable<FleetState['commandTask']>, string> = {
   line: 'Fleet command has it attacking in the line.',
   flank: 'Fleet command is marching it round the enemy’s flank.',
   reserve: 'Fleet command is holding it back as the reserve.',
   regroup: 'Fleet command has pulled it back to recover.',
+  stand: 'Fleet command has it standing on the platforms, to make the enemy come into their guns.',
 };
 
 /** The badge for one fleet, or none if its side's commander has nothing to do with it. */

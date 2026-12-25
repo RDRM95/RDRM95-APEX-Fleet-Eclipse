@@ -12,7 +12,9 @@ A side needs two or more fleets for any of this. With one fleet a side there is 
 | **Flank** | Two or more fleets, and the line can stand without it. See *How the odds are judged*. | One fast fleet marches out to the side beyond the enemy's gun range, then round the end of his line, and turns in. It marches at approach pace, not at its own speed. Carrier groups are never sent. A march longer than 50 seconds is not begun. |
 | **Reserve** | Three or more fleets | The rearmost fleet waits on its own altitude level. |
 | **Commit** | A line fleet is under 55% strength, the enemy is under 60% of his peak, 14 seconds after a flank turns in, the enemy reaches it, or 40 seconds have passed | The reserve goes forward. It is never left out of a battle. |
-| **Fall back** | A fleet is under 35% strength and another line fleet is still fighting. Once per fleet. Never Reapers. | The fleet pulls back behind the line for 24 seconds, then returns. |
+| **Fall back** | A fleet is under 35% strength, and either another line fleet is still fighting or its own platforms are within a short march. Once per fleet. Never Reapers. | The fleet pulls back for 24 seconds, then returns. It goes behind its own platforms when they are near, and behind the line when they are not. |
+| **Stand on the defences** | Its fleets are worth less than the enemy's, and its side has two or more armed platforms. See *Standing on fixed defences*. | The line fleets form on the platforms, one off each end of the platform line. |
+| **Go out** | The odds turn, the enemy stops coming, he fights from where the fleets cannot answer, or the platforms are lost | The fleets standing there attack together. |
 | **Arrival** | An enemy wave is two seconds from arriving | The wave leaves FTL at gun range of the enemy's strongest formation, off its outer side. If one of its own line fleets is breaking it comes in behind that fleet instead. |
 
 The decisions come from the state of the battle and its seed. The same battle gives the same decisions.
@@ -29,15 +31,69 @@ It used to weigh them by point value, which is a build cost. By point value one 
 - **What did not:** a fleet is still judged against its own starting strength by point value, for falling back and for a broken line.
 - **Measured:** the sixteen films measured before this change give the same numbers after it.
 
+## Standing on fixed defences
+
+A side with platforms does not have to go out and meet a stronger enemy. Its commander can form its fleets on the platforms and make him come into their guns.
+
+**Where the fleets stand**
+
+- The outer two line fleets stand off either end of the platform line, level with it. The platforms hold the middle of one front.
+- Any more stand behind the platforms.
+- Nothing stands in front of a platform's guns.
+- A flank already sent and a reserve keep their own tasks.
+
+**When it begins**
+
+- The side has two or more platforms that can still fire.
+- Its fleets are worth less than the share of the enemy's mobile hulls its temperament sets. The enemy's own platforms are not counted: they cannot come.
+- A fleet goes only if its post is within a 15-second march.
+- Not when one of its own fleets is due within 20 seconds. Help is close, and it holds where it is.
+- Not a fleet that arrived after the first shot. It came to fight.
+- Never Reapers. Never a bold or a relentless commander.
+
+**When it ends**
+
+| Reason | Rule |
+| --- | --- |
+| The odds turn | Its fleets are worth 25% more than the share it stood at. Usually a wave has arrived. |
+| He will not come | No enemy fleet has arrived or come nearer for as long as the temperament waits. |
+| He fights from a distance | An enemy fleet has stopped within its own gun range, and for 6 seconds under half of what stands there has had its guns in action. |
+| The platforms are lost | Under 30% of what they were worth when the side stood on them. |
+
+The fleets then go out together. A side stands once in a battle.
+
+**What you see**
+
+- The fleet's badge reads **Command · On the defences**.
+- In Both Wings at Sur’Kesh-style films the order is named on screen: **Standing on the defences**, then **Going out from the defences**.
+- The other side calls it. Alliance: "They are forming on their platforms. Do not go into those guns after them." Reaper: "You shelter behind what you have built. It was built to fall."
+- A wave that arrives while its side stands comes in on the defences and stands with it, where the commander places arrivals.
+
+**Measured**
+
+One battle fought both ways: a garrison of ten platforms and four frigates with two fleets of 25 hulls, against three turian fleets of 53.
+
+| Seed | Attacker's hulls left, defender stands | Attacker's hulls left, defender goes out | Length, stands | Length, goes out |
+| --- | --- | --- | --- | --- |
+| 52 | 13 | 20 | 175 s | 125 s |
+| 7 | 17 | 18 | 157 s | 132 s |
+| 99 | 17 | 18 | 153 s | 139 s |
+| 3 | 15 | 20 | 163 s | 130 s |
+| 1234 | 17 | 19 | 160 s | 135 s |
+
+The defender loses either way, and costs the attacker more by standing. Every hull on both sides fired in all ten battles but one, where 98% of the attacker's did.
+
+A stand slows a battle down: the attacker has to cross the whole distance himself. That suits a long battle and not a one-minute film. See *Films*.
+
 ## Temperaments
 
 | Temperament | How it fights | Factions |
 | --- | --- | --- |
-| **Methodical** | A line, one flank, a reserve committed on a clear signal. | Turian, Alliance, UNSC, Starfleet, Galactic Empire, and any faction not listed |
-| **Bold** | Everything forward. Both wings if it has the fleets, on thinner odds. No reserve. Nobody falls back. | Covenant, Sangheili, Super Earth, Exile Hegemony |
-| **Guarded** | Keeps its fleets together. Flanks only when clearly stronger. Holds a reserve up to 60 seconds, pulls a fleet out at 50% strength, and brings new waves in behind its own line. | Asari, Quarian, Imperium, Axiom Guard |
-| **Cunning** | Both wings, wider, and the reserve follows the flank in after 8 seconds. | Salarian, Cerberus, Geth, Prothean, Terminus Compact |
-| **Relentless** | No flank and no retreat. Straight at the enemy, and the second line goes in after 20 seconds. | Reaper, Skynet, Chaos |
+| **Methodical** | A line, one flank, a reserve committed on a clear signal. Stands on its platforms when its fleets are worth under 70% of the enemy's, and waits 40 seconds for him. | Turian, Alliance, UNSC, Starfleet, Galactic Empire, and any faction not listed |
+| **Bold** | Everything forward. Both wings if it has the fleets, on thinner odds. No reserve. Nobody falls back, and it never stands on its platforms. | Covenant, Sangheili, Super Earth, Exile Hegemony |
+| **Guarded** | Keeps its fleets together. Flanks only when clearly stronger. Holds a reserve up to 60 seconds, pulls a fleet out at 50% strength, and brings new waves in behind its own line. Stands on its platforms unless it is the stronger, and waits 60 seconds. | Asari, Quarian, Imperium, Axiom Guard |
+| **Cunning** | Both wings, wider, and the reserve follows the flank in after 8 seconds. Stands on its platforms under 85% as a lure, and waits only 30 seconds. | Salarian, Cerberus, Geth, Prothean, Terminus Compact |
+| **Relentless** | No flank and no retreat. Straight at the enemy, and the second line goes in after 20 seconds. It never stands. | Reaper, Skynet, Chaos |
 
 A side takes the temperament of its first fleet's faction. The custom battle screen has a choice for each side, and a scenario can set `commanderA` or `commanderB` in its world state.
 
@@ -94,6 +150,8 @@ A fleet the commander leaves alone, such as a garrison holding with its platform
 
 The film director cuts to a flank as it turns in and to a reserve as it is committed. The Line Over Earth sets every fleet's place itself, so its commanders give orders and leave the arrivals alone.
 
+No film has a side standing on its defences yet. The films are short, and in the nineteen chapters and two features only Klendagon's commander would choose to: that film is about a prototype leaving its cradle, so its fleet is told to go out (`stand: never`). Every film measures the same as before this was added.
+
 **Both Wings at Sur’Kesh** is the film of the commanders themselves: eight allied fleets against seven, 4:55, under Features. Only the opening positions are set. Every order is named on screen with a banner and given its own shot, one at a time. See the [films guide](films/README.md).
 
 ## Time limit
@@ -112,6 +170,7 @@ These go in a battle's world state.
 | `command` | `enemy` | Only side B has one. |
 | `command` | `orders` | Commanders give orders but leave every arrival where the scenario put it. |
 | `commanderA`, `commanderB` | `methodical`, `bold`, `guarded`, `cunning`, `relentless` | That side's commander fights this way, whatever its faction. |
+| `stand` | `never` | Neither side stands on its fixed defences. For a battle staged to be fought forward. |
 | `timeLimit` | `none` | The battle ignores its time limit. |
 | `engagement` | `massed` | Fleets steer at one shared enemy centre, as they did before fronts. |
 

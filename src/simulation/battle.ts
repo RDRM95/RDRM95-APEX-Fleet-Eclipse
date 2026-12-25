@@ -195,7 +195,8 @@ export class BattleSimulation implements AiContext, CommandHost {
       const fleets = config.fleets.filter(f => f.side === side);
       // Its temperament is its faction's, the faction of the side's first fleet, unless the battle names one.
       if (fleets.length >= 2) this.commanders.push(new SideCommand(side, config.seed + (side === 'A' ? 7 : 0), command !== 'orders',
-        temperamentOf(fleets[0].faction, config.worldState?.[side === 'A' ? 'commanderA' : 'commanderB'])));
+        temperamentOf(fleets[0].faction, config.worldState?.[side === 'A' ? 'commanderA' : 'commanderB']),
+        config.worldState?.stand !== 'never'));
     }
     this.emit({ t: 0, type: 'battle_start', name: config.name });
     for (const f of config.fleets) {

@@ -110,7 +110,7 @@ describe('Faction voices on the battle radio', () => {
     expect(radio.log).toEqual([]);
   });
   it('words the commander call-outs per faction, with a bearing only where a crew would give one', () => {
-    const calls: Call[] = ['flank', 'turn_in', 'commit', 'regroup', 'reinforce', 'arrival', 'handover'];
+    const calls: Call[] = ['flank', 'turn_in', 'commit', 'regroup', 'reinforce', 'arrival', 'handover', 'stand', 'sortie'];
     expect(CALL_VOICES.length).toBeGreaterThanOrEqual(19);
     const seen = new Set<string>();
     for (const faction of ['alliance', ...CALL_VOICES]) for (const call of calls) {

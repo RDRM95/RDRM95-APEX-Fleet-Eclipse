@@ -20,16 +20,15 @@ const reviewed = {
   'src/audio/engine.ts': '18c48efb5fa0b8b028014cf23d51d5c4aef7daa19fcf2d7a033ea3c15753555b',
   'src/scenarios/index.ts': '514ca6dfddaa45ce29db828804dc346612507b21a9edc4a95fd6ede8b2ec6e30',
   'src/simulation/ai.ts': 'e20450d8d2cd28686218cdc487966204b6b861e3a55578bde4afa941a6b1f40a',
-  'src/simulation/command.ts': 'a7dd2cb2df8f65d2a6821f7decad291637932cf8fea5efdab4e5345dfb41f801',
-  'src/simulation/commandCalls.ts': '8a241c1a2f896c2a4e6969c10fc666d54be293c4c0b083e3ca2d6ff2cbf60880',
-  'src/simulation/battle.ts': '7d0416daeaddb9d8b3e2b1336ffa9ad499ede9cf9b0fbc302312ec56c3934bab',
+  'src/simulation/command.ts': 'c8ea39e69df1ebc1d91c825b74dcdf6f93dad3a6d5942b19c13cc84209d71d75',
+  'src/simulation/commandCalls.ts': '00f814569ead4c8e5d8f3068e49b32c32b84cf81bd1e54dbbb352db4ab98f9a5',
+  'src/simulation/battle.ts': '35fcec489443de9f9c2e683e9702233579d0662f0ff7ef8fb4364ebd4ccd7587',
   'src/simulation/battleLike.ts': '9ba24dd4c95ac88ad53313197a0561d5332c7e32fc77827f0138cf24b9166108',
   'src/simulation/remoteBattle.ts': '7ad1779d4840f23a9e495c6bfd50fdee9a60fcd3d14db111b8c921b8b3e0dd73',
   'src/simulation/simWorkerCore.ts': '596302d0f97321a8c4d5d3857dee039971a19d66d89098f48ec33847315a25b9',
   'src/simulation/defence.ts': 'da27fa0c1a98fdf6ec98c55673760bb759a7f3567e8c04ec88adf2b31efaaf04',
   'src/simulation/separation.ts': 'c439a8053cdb2cd3183705b1273f07b567fd0666060b570180f25ca62bf76175',
-
-  'src/simulation/types.ts': '3561593061394cb9aab2cdd3442ac6ec9d95f8bf4f9bea851b3dfac2389da167',
+  'src/simulation/types.ts': 'a7638eb2f22e674f1b1df244c1829f38931774ab9d90c1e55f2b8ff5ab96713e',
   'src/simulation/missileField.ts': 'a4b301248ebd1105e8daf7f7f1cd2e7024a154356e2d53193c9b9ac833200e1e',
 };
 assert.equal(manifest.files['src/simulation/missileField.ts'],'01202a8248322bdf0ae52710ccebfa7609fd201278c8ad239e4430fce4f62c8f');

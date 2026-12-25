@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { distance } from '@/core/vec3';
+import { distance, scale, sub, v3, type Vec3 } from '@/core/vec3';
 import { buildCustomBattle, type CustomBattleInput, type CustomFleetInput } from '@/scenarios';
 import { BattleSimulation, SILENCE_ENDS_BATTLE, SIM_DT } from '@/simulation/battle';
 import { BATTLESPACE_SCALE as S } from '@/simulation/constants';
 import { DOCTRINES, TEMPERAMENTS, temperamentOf } from '@/simulation/command';
+import { isFixedDefence } from '@/simulation/defence';
 import { RemoteBattle } from '@/simulation/remoteBattle';
 import { SimWorkerCore, transferables, type FromWorker } from '@/simulation/simWorkerCore';
 import type { BattleConfig } from '@/simulation/types';
+import { CHAPTERS, buildChapter } from '@/films/chronicle';
 import { commandBadge } from '@/ui/screens/commandStrip';
 
 const wing = (counts: Record<string, number>, faction: CustomFleetInput['faction'] = 'alliance', arrivalTime = 0): CustomFleetInput =>
@@ -255,5 +257,134 @@ describe('Who commands a fleet', () => {
     frames(200);
     expect(fleet.commandedBy).toBe('command');
     expect(inner.fleets.get(fleet.spec.id)!.commandedBy).toBe('command');
+  }, 120000);
+});
+
+describe('Standing on fixed defences', () => {
+  const works = { alliance_defence_platform: 6, alliance_torpedo_platform: 4, alliance_frigate: 4 };
+  const second = { alliance_dreadnought: 1, alliance_cruiser: 5, alliance_frigate: 6 }, third = { alliance_cruiser: 5, alliance_frigate: 8 };
+  // A garrison and two fleets against rather more than twice the two fleets.
+  const outmatched = (temper: string, options: Partial<CustomBattleInput> = {}, world: Record<string, string> = {}): BattleConfig => setup({
+    sideA: wing(works), extraA: [wing(second), wing(third)],
+    sideB: wing({ turian_dreadnought: 3, turian_cruiser: 8, turian_frigate: 8 }, 'turian'),
+    extraB: [wing({ turian_cruiser: 8, turian_frigate: 10 }, 'turian'), wing({ turian_dreadnought: 2, turian_cruiser: 6, turian_frigate: 8 }, 'turian')],
+    ...options }, { commanderA: temper, commanderB: 'methodical', ...world });
+  const hulls = (sim: BattleSimulation, pick: (s: BattleSimulation['ships'][number]) => boolean) =>
+    sim.ships.filter(s => s.alive && s.role !== 'fighter' && pick(s));
+  const centre = (list: readonly { pos: Vec3 }[]): Vec3 =>
+    scale(list.reduce((sum, s) => v3(sum.x + s.pos.x, sum.y + s.pos.y, sum.z + s.pos.z), v3()), 1 / list.length);
+  /** Where a point is from the middle of side A's platforms: how far towards the enemy, who began straight ahead
+   * of them up the z axis, and how far across. */
+  const from = (sim: BattleSimulation, point: Vec3): { ahead: number; across: number } => {
+    const off = sub(point, centre(hulls(sim, s => s.side === 'A' && isFixedDefence(s.classId))));
+    return { ahead: off.z, across: off.x };
+  };
+  const kinds = (sim: BattleSimulation) => moves(sim, 'A').map(m => m.kind);
+
+  it('forms an outmatched side on its platforms, one fleet off each end of them, and fights there', () => {
+    const sim = new BattleSimulation(outmatched('guarded'));
+    run(sim, 30);
+    const stand = moves(sim, 'A').find(m => m.kind === 'stand')!;
+    expect(stand.t).toBeLessThanOrEqual(4);
+    const standing = [...sim.fleets.values()].filter(f => f.commandTask === 'stand');
+    expect(standing.map(f => f.spec.side)).toEqual(['A', 'A']);
+    const posts = hulls(sim, s => s.side === 'A' && isFixedDefence(s.classId)).map(s => from(sim, s.pos));
+    const width = Math.max(...posts.map(p => Math.abs(p.across))), front = Math.max(...posts.map(p => p.ahead));
+    const sides: number[] = [];
+    for (const fleet of standing) {
+      expect(fleet.orders.order).toBe('defend_position');
+      const mine = hulls(sim, s => s.fleetId === fleet.spec.id), at = from(sim, centre(mine));
+      // Off the end of the platform line and no farther forward than its front: nothing masks a platform's guns.
+      expect(Math.abs(at.across), fleet.spec.id).toBeGreaterThan(width);
+      expect(at.ahead, fleet.spec.id).toBeLessThan(front + 1);
+      for (const s of mine) expect(Math.abs(from(sim, s.pos).across), s.id).toBeGreaterThan(width);
+      sides.push(Math.sign(at.across));
+      expect(commandBadge(fleet)).toMatchObject({ by: 'command', label: 'Command · On the defences' });
+    }
+    expect(sides.sort()).toEqual([-1, 1]);
+    // The enemy is told, once, and has to come to the platforms to get at them.
+    expect(sim.events.filter(e => e.type === 'manoeuvre' && e.kind === 'stand')).toHaveLength(1);
+    const before = hulls(sim, s => s.side === 'B').length;
+    run(sim, 80);
+    expect(kinds(sim)).not.toContain('sortie');
+    expect(hulls(sim, s => s.side === 'B').length).toBeLessThan(before);
+    expect(sim.ships.filter(s => s.side === 'A' && isFixedDefence(s.classId)).some(s => s.stats.shotsFired > 0)).toBe(true);
+    // Nobody standing there sat the battle out.
+    const line = sim.ships.filter(s => s.side === 'A' && s.role !== 'fighter' && !isFixedDefence(s.classId));
+    expect(line.filter(s => s.stats.shotsFired > 0).length).toBeGreaterThanOrEqual(line.length * 0.9);
+  }, 120000);
+
+  it('costs the attacker more than going out to meet him does', () => {
+    const left = (temper: string): number => {
+      const sim = new BattleSimulation(outmatched(temper));
+      run(sim, 400);
+      expect(sim.finished, temper).toBe(true);
+      return hulls(sim, s => s.side === 'B').length;
+    };
+    expect(left('guarded')).toBeLessThan(left('bold'));
+  }, 240000);
+
+  it('is a matter of temperament: the bold and the relentless go out, and the same battle is fought the same way twice', () => {
+    for (const temper of ['bold', 'relentless']) {
+      expect(DOCTRINES[temper as keyof typeof DOCTRINES].stands, temper).toBe(0);
+      const sim = new BattleSimulation(outmatched(temper));
+      run(sim, 30);
+      expect(kinds(sim), temper).not.toContain('stand');
+      expect([...sim.fleets.values()].filter(f => f.spec.side === 'A' && f.commandTask === 'stand'), temper).toEqual([]);
+    }
+    for (const temper of ['guarded', 'methodical', 'cunning']) {
+      expect(DOCTRINES[temper as keyof typeof DOCTRINES].stands, temper).toBeGreaterThan(0);
+      const a = new BattleSimulation(outmatched(temper)), b = new BattleSimulation(outmatched(temper));
+      run(a, 40); run(b, 40);
+      expect(kinds(a), temper).toContain('stand');
+      expect(moves(a, 'A')).toEqual(moves(b, 'A'));
+    }
+    // A side that is not outmatched has no reason to, and a battle can ask that nobody does.
+    const even = new BattleSimulation(outmatched('methodical', { sideB: wing({ turian_cruiser: 5, turian_frigate: 6 }, 'turian'),
+      extraB: [wing({ turian_cruiser: 5, turian_frigate: 8 }, 'turian')] }));
+    run(even, 30);
+    expect(kinds(even)).not.toContain('stand');
+    const forward = new BattleSimulation(outmatched('guarded', {}, { stand: 'never' }));
+    run(forward, 30);
+    expect(kinds(forward)).not.toContain('stand');
+    // The prototype at Klendagon leaves its cradle, whatever the odds.
+    expect(buildChapter(CHAPTERS.find(c => c.id === 'klendagon')!, 52).worldState?.stand).toBe('never');
+    expect(buildChapter(CHAPTERS.find(c => c.id === 'arcturus')!, 52).worldState?.stand).toBeUndefined();
+  }, 240000);
+
+  it('goes out again when the enemy will not come', () => {
+    // Far enough apart that no gun on either side reaches the other.
+    const sim = new BattleSimulation(outmatched('guarded', { startingDistanceKm: 240 }));
+    // The other side is told to stay where it is. Its commander leaves an ordered fleet alone.
+    for (const fleet of sim.fleets.values()) if (fleet.spec.side === 'B')
+      sim.issueOrders(fleet.spec.id, { order: 'defend_position', position: scale(fleet.anchor, 1 / S) });
+    run(sim, 90);
+    const log = moves(sim, 'A'), stand = log.find(m => m.kind === 'stand')!, sortie = log.find(m => m.kind === 'sortie')!;
+    expect(sortie.t - stand.t).toBeGreaterThanOrEqual(DOCTRINES.guarded.waits - 2);
+    expect(sortie.t - stand.t).toBeLessThanOrEqual(DOCTRINES.guarded.waits + 10);
+    for (const fleet of sim.fleets.values()) if (fleet.spec.side === 'A' && fleet.commandedBy === 'command') {
+      expect(fleet.commandTask, fleet.spec.id).not.toBe('stand');
+      expect(fleet.orders.order, fleet.spec.id).toBe('attack');
+    }
+    // Once is all: it does not go back to them as a side.
+    run(sim, 150);
+    expect(kinds(sim).filter(k => k === 'stand')).toHaveLength(1);
+  }, 180000);
+
+  it('goes out when the odds turn, and does not begin with help about to arrive', () => {
+    const relief = (at: number): Partial<CustomBattleInput> => ({ startingDistanceKm: 240,
+      extraA: [wing(second), wing(third), wing({ alliance_dreadnought: 8, alliance_cruiser: 16, alliance_frigate: 16 }, 'alliance', at)] });
+    const sim = new BattleSimulation(outmatched('guarded', relief(45)));
+    run(sim, 44);
+    expect(kinds(sim)).toContain('stand');
+    expect(kinds(sim)).not.toContain('sortie');
+    run(sim, 52);
+    const sortie = moves(sim, 'A').find(m => m.kind === 'sortie')!;
+    expect(sortie.t).toBeGreaterThanOrEqual(45);
+    expect(sortie.t).toBeLessThanOrEqual(50);
+    // With the same fleet twelve seconds out, there is nothing to stand and wait for.
+    const soon = new BattleSimulation(outmatched('guarded', relief(12)));
+    run(soon, 30);
+    expect(kinds(soon)).not.toContain('stand');
   }, 120000);
 });

@@ -364,7 +364,7 @@ export interface FleetState {
    * Unset for a fleet the commander leaves alone, such as a garrison or a convoy. See command.ts. */
   commandedBy?: 'command' | 'player';
   /** What the commander has it doing. */
-  commandTask?: 'line' | 'flank' | 'reserve' | 'regroup';
+  commandTask?: 'line' | 'flank' | 'reserve' | 'regroup' | 'stand';
   /** A march its side's commander ordered: it covers ground at the pace of an approach. See command.ts. */
   marching?: boolean;
   marchSpeed?: number;
@@ -454,7 +454,7 @@ export type BattleEvent =
   | { t: number; type: 'ftl_arrival'; fleetId: string; side: Side; shipIds: string[]; origin: Vec3; delta: Vec3 }
   | { t: number; type: 'order_issued'; fleetId: string; order: string }
   /** A move made by a side's own commander: see command.ts. */
-  | { t: number; type: 'manoeuvre'; fleetId: string; side: Side; kind: 'flank' | 'turn_in' | 'reserve' | 'commit' | 'regroup' | 'return' | 'arrival' }
+  | { t: number; type: 'manoeuvre'; fleetId: string; side: Side; kind: 'flank' | 'turn_in' | 'reserve' | 'commit' | 'regroup' | 'return' | 'arrival' | 'stand' | 'sortie' }
   | { t: number; type: 'comms'; faction: FactionId; side: Side; text: string }
   | { t: number; type: 'objective_completed'; side: Side; text: string }
   | { t: number; type: 'battle_end'; winner: Side | 'draw'; reason: string };

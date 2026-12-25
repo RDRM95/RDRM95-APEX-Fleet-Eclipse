@@ -181,6 +181,8 @@ export function buildChapter(chapter:Chapter, seed:number):BattleConfig {
   } else config=buildApexOperation(id,seed);
   config.worldState={...config.worldState,orbitalLocation:place,refuseChapter:id};
   if(['muster','arcturus','mars','second-earth','armada'].includes(id))config.worldState.defence_grid='orbital';
+  // The prototype leaves its cradle: its fleet goes out to meet the pursuit and does not stand on the yard's guns.
+  if(id==='klendagon')config.worldState.stand='never';
   // Where a film sets every fleet's place itself, the commanders give orders but leave the arrivals alone.
   if(!e?.free&&(e?.allies.some(f=>f.at)||e?.opposition.some(f=>f.at)))config.worldState.command='orders';
   return config;
