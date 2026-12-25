@@ -12,7 +12,7 @@ import { el } from '../dom';
 export interface CommandBadge { by: 'command' | 'player'; label: string; hint: string }
 
 const TASKS: Record<NonNullable<FleetState['commandTask']>, string> = {
-  line: 'Line', flank: 'Flank', reserve: 'Reserve', regroup: 'Regroup', stand: 'On the defences',
+  line: 'Line', flank: 'Flank', reserve: 'Reserve', regroup: 'Regroup', stand: 'Defences',
 };
 const HINTS: Record<NonNullable<FleetState['commandTask']>, string> = {
   line: 'Fleet command has it attacking in the line.',

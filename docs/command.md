@@ -66,7 +66,7 @@ The fleets and the reserve then go out together. A side stands once in a battle.
 
 **What you see**
 
-- The fleet's badge reads **Command · On the defences**.
+- The fleet's badge reads **Command · Defences**.
 - In Both Wings at Sur’Kesh-style films the order is named on screen: **Standing on the defences**, then **Going out from the defences**.
 - The other side calls it. Alliance: "They are forming on their platforms. Do not go into those guns after them." Reaper: "You shelter behind what you have built. It was built to fall."
 - A wave that arrives while its side stands comes in on the defences and stands with it, where the commander places arrivals.

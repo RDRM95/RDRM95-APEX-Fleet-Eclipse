@@ -318,7 +318,7 @@ describe('Standing on fixed defences', () => {
       expect(at.ahead, fleet.spec.id).toBeLessThan(front + 1);
       for (const s of mine) expect(Math.abs(from(sim, s.pos).across), s.id).toBeGreaterThan(width);
       sides.push(Math.sign(at.across));
-      expect(commandBadge(fleet)).toMatchObject({ by: 'command', label: 'Command · On the defences' });
+      expect(commandBadge(fleet)).toMatchObject({ by: 'command', label: 'Command · Defences' });
     }
     expect(sides.sort()).toEqual([-1, 1]);
     // The enemy is told, once, and has to come to the platforms to get at them.
