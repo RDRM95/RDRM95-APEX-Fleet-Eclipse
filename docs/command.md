@@ -40,7 +40,8 @@ A side with platforms does not have to go out and meet a stronger enemy. Its com
 - The outer two line fleets stand off either end of the platform line, level with it. The platforms hold the middle of one front.
 - Any more stand behind the platforms.
 - Nothing stands in front of a platform's guns.
-- A flank already sent and a reserve keep their own tasks.
+- A flank already sent keeps its task. A reserve waits behind while the side stands, and goes out with it.
+- A fleet that has platforms of its own stands where they are.
 
 **When it begins**
 
@@ -48,6 +49,7 @@ A side with platforms does not have to go out and meet a stronger enemy. Its com
 - Its fleets are worth less than the share of the enemy's mobile hulls its temperament sets. The enemy's own platforms are not counted: they cannot come.
 - A fleet goes only if its post is within a 15-second march.
 - Not when one of its own fleets is due within 20 seconds. Help is close, and it holds where it is.
+- Not before the first shot, in a battle where only one side has platforms and the other is closing. Those fleets are already held on their platforms until then. The commander decides within two seconds of the first shot.
 - Not a fleet that arrived after the first shot. It came to fight.
 - Never Reapers. Never a bold or a relentless commander.
 
@@ -60,7 +62,7 @@ A side with platforms does not have to go out and meet a stronger enemy. Its com
 | He fights from a distance | An enemy fleet has stopped within its own gun range, and for 6 seconds under half of what stands there has had its guns in action. |
 | The platforms are lost | Under 30% of what they were worth when the side stood on them. |
 
-The fleets then go out together. A side stands once in a battle.
+The fleets and the reserve then go out together. A side stands once in a battle.
 
 **What you see**
 

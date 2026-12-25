@@ -20,7 +20,7 @@ const reviewed = {
   'src/audio/engine.ts': '18c48efb5fa0b8b028014cf23d51d5c4aef7daa19fcf2d7a033ea3c15753555b',
   'src/scenarios/index.ts': '514ca6dfddaa45ce29db828804dc346612507b21a9edc4a95fd6ede8b2ec6e30',
   'src/simulation/ai.ts': 'e20450d8d2cd28686218cdc487966204b6b861e3a55578bde4afa941a6b1f40a',
-  'src/simulation/command.ts': 'c8ea39e69df1ebc1d91c825b74dcdf6f93dad3a6d5942b19c13cc84209d71d75',
+  'src/simulation/command.ts': '669e74bc6bb4cd291605d3ebc912201a1f3efa26504934a075fbeab15495d357',
   'src/simulation/commandCalls.ts': '00f814569ead4c8e5d8f3068e49b32c32b84cf81bd1e54dbbb352db4ab98f9a5',
   'src/simulation/battle.ts': '477c4d9732316846b2e028f6cb49ad38683b4703644e9e8b51a24f84ce35e464',
   'src/simulation/battleLike.ts': '9ba24dd4c95ac88ad53313197a0561d5332c7e32fc77827f0138cf24b9166108',

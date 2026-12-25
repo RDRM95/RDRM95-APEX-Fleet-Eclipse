@@ -4,7 +4,7 @@ import { buildCustomBattle, type CustomBattleInput, type CustomFleetInput } from
 import { buildApexOperation } from '@/scenarios/apexCampaign';
 import { BattleSimulation, SILENCE_ENDS_BATTLE, SIM_DT } from '@/simulation/battle';
 import { BATTLESPACE_SCALE as S } from '@/simulation/constants';
-import { DOCTRINES, TEMPERAMENTS, temperamentOf } from '@/simulation/command';
+import { COMMAND_INTERVAL, DOCTRINES, TEMPERAMENTS, temperamentOf } from '@/simulation/command';
 import { isFixedDefence } from '@/simulation/defence';
 import { RemoteBattle } from '@/simulation/remoteBattle';
 import { SimWorkerCore, transferables, type FromWorker } from '@/simulation/simWorkerCore';
@@ -390,8 +390,28 @@ describe('Standing on fixed defences', () => {
     expect(kinds(sim).filter(k => k === 'stand')).toHaveLength(1);
   }, 180000);
 
+  it('leaves the fleets to the guard on their fortification until the first shot, and stands them then', () => {
+    // Far apart and closing: until a platform fires or is hit, the guard on a fortification holds its fleets.
+    const sim = new BattleSimulation(outmatched('guarded', { startingDistanceKm: 240 }));
+    const guarded = () => [...sim.fleets.values()].filter(f => f.spec.side === 'A' && f.guarding).length;
+    run(sim, 6);
+    expect(guarded()).toBeGreaterThan(0);
+    expect(kinds(sim)).not.toContain('stand');
+    let released = -1;
+    while (!sim.finished && sim.time < 200 && !kinds(sim).includes('stand')) {
+      sim.step();
+      if (released < 0 && !guarded()) released = sim.time;
+      // An order from the commander would have ended the guard: it gives none while the guard holds.
+      if (released < 0) for (const f of sim.fleets.values()) if (f.spec.side === 'A') expect(f.orders.order, f.spec.id).toBe('attack');
+    }
+    const stand = moves(sim, 'A').find(m => m.kind === 'stand')!;
+    expect(released).toBeGreaterThan(6);
+    expect(stand.t).toBeGreaterThanOrEqual(released - 0.06);
+    expect(stand.t - released).toBeLessThanOrEqual(COMMAND_INTERVAL + 0.06);
+  }, 120000);
+
   it('goes out when the odds turn, and does not begin with help about to arrive', () => {
-    const relief = (at: number): Partial<CustomBattleInput> => ({ startingDistanceKm: 240,
+    const relief = (at: number): Partial<CustomBattleInput> => ({
       extraA: [wing(second), wing(third), wing({ alliance_dreadnought: 8, alliance_cruiser: 16, alliance_frigate: 16 }, 'alliance', at)] });
     const sim = new BattleSimulation(outmatched('guarded', relief(45)));
     run(sim, 44);

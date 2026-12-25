@@ -445,6 +445,9 @@ export class SideCommand {
     };
     if (!this.standing) {
       if (!works || !(mine < theirs * d.stands)) return;
+      // Until the first shot a fortification's own fleets are held on it already (see guardLine). The stand is
+      // decided when that hold ends: an order now would end it early, before the enemy has shown where he comes.
+      if (free.some(g => g.fleet!.guarding)) return;
       if (host.waiting().some(spec => spec.side === this.side && host.arrivalOf(spec) - host.time <= STAND_RELIEF)) return;
       const lines = free.filter(g => task(g) === 'line' && g.fleet!.spec.faction !== 'reaper' && !this.placed.has(g.id) &&
         !this.late.has(g.id) && !this.relief.has(g.id));
