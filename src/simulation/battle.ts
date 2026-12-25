@@ -152,6 +152,7 @@ export class BattleSimulation implements AiContext, CommandHost {
   private pendingFleets: FleetSpec[] = [];
   /** Fleets called in ahead of their timetable (see `step`). Kept apart from the config, which is not altered. */
   private readonly broughtForward = new Map<FleetSpec, number>();
+  private readonly placements = new Map<FleetSpec, { position: Vec3; heading: Vec3 }>();
   arrivalOf(f: FleetSpec): number { return this.broughtForward.get(f) ?? f.arrivalTime ?? 0; }
   private heavyLossesAnnounced = new Set<Side>();
   private engagementAnnounced = new Set<string>();
@@ -697,13 +698,14 @@ export class BattleSimulation implements AiContext, CommandHost {
     return lane === 0 ? fleet.anchor.y : base + lane * (fleet.engagementRange ?? 0) * ALTITUDE_LANE_STEP;
   }
   waiting(): readonly FleetSpec[] { return this.pendingFleets; }
+  /**
+   * Where a commander has chosen to bring a waiting fleet in. The fleet's own entry in the timetable is left as it
+   * is, and the new place is applied when it deploys. Replacing the entry lost the fleet to everything that knows
+   * a waiting fleet by its entry: the Second Defence of Earth counts its waiting fleets that way, and stopped with
+   * an error the moment the Reaper commander placed Harbinger's wave.
+   */
   place(spec: FleetSpec, position: Vec3, heading: Vec3): void {
-    const i = this.pendingFleets.indexOf(spec);
-    if (i < 0) return;
-    const moved = { ...spec, position, heading };
-    const early = this.broughtForward.get(spec);
-    if (early !== undefined) { this.broughtForward.delete(spec); this.broughtForward.set(moved, early); }
-    this.pendingFleets[i] = moved;
+    if (this.pendingFleets.includes(spec)) this.placements.set(spec, { position, heading });
   }
   command(fleetId: string, patch: Partial<FleetOrders>, march = false): void {
     const fleet = this.fleets.get(fleetId);
@@ -958,7 +960,8 @@ export class BattleSimulation implements AiContext, CommandHost {
     for (const commander of this.commanders) commander.step(this);
     const firstArrival = this.ships.length;
     while (this.pendingFleets.length > 0 && this.arrivalOf(this.pendingFleets[0]) <= this.time) {
-      const f = this.pendingFleets.shift()!;
+      const due = this.pendingFleets.shift()!, at = this.placements.get(due);
+      const f = at ? { ...due, ...at } : due;
       this.deployFleet(f);
       this.comms(f.side, 'battle_start', undefined, this.fleets.get(f.id));
     }

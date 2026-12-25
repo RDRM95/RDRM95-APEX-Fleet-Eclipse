@@ -125,7 +125,7 @@ const eclipse = new Map([['src/core/storage.ts', 'cebe4ca44430a3ad4fc2541f1290bc
 const overrides = new Map([
   ['src/scenarios/index.ts', '514ca6dfddaa45ce29db828804dc346612507b21a9edc4a95fd6ede8b2ec6e30'],
   ['src/simulation/ai.ts', 'e20450d8d2cd28686218cdc487966204b6b861e3a55578bde4afa941a6b1f40a'],
-  ['src/simulation/battle.ts', '35fcec489443de9f9c2e683e9702233579d0662f0ff7ef8fb4364ebd4ccd7587'],
+  ['src/simulation/battle.ts', '477c4d9732316846b2e028f6cb49ad38683b4703644e9e8b51a24f84ce35e464'],
   ['src/simulation/separation.ts', 'c439a8053cdb2cd3183705b1273f07b567fd0666060b570180f25ca62bf76175'],
   ['src/simulation/types.ts', 'a7638eb2f22e674f1b1df244c1829f38931774ab9d90c1e55f2b8ff5ab96713e'],
   ['src/simulation/battleLike.ts', '9ba24dd4c95ac88ad53313197a0561d5332c7e32fc77827f0138cf24b9166108'],

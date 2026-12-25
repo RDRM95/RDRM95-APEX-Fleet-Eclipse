@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { distance, scale, sub, v3, type Vec3 } from '@/core/vec3';
 import { buildCustomBattle, type CustomBattleInput, type CustomFleetInput } from '@/scenarios';
+import { buildApexOperation } from '@/scenarios/apexCampaign';
 import { BattleSimulation, SILENCE_ENDS_BATTLE, SIM_DT } from '@/simulation/battle';
 import { BATTLESPACE_SCALE as S } from '@/simulation/constants';
 import { DOCTRINES, TEMPERAMENTS, temperamentOf } from '@/simulation/command';
@@ -84,6 +85,24 @@ describe('Side commanders', () => {
     expect(nearest).toBeGreaterThan(2 * S);
     // Its own officers call it. The commander itself says nothing.
     expect(sim.events.some(e => e.type === 'comms' && e.side === 'A' && /Jump signatures|reinforcing/.test(e.text))).toBe(true);
+  }, 120000);
+  it('re-places a wave in the Second Defence of Earth, which counts its waiting fleets, without losing it', () => {
+    const config = buildApexOperation('second-earth', 95, 0.1);
+    const wave = config.fleets.find(f => f.side === 'B' && (f.arrivalTime ?? 0) > 0)!;
+    // Harbinger's wave, brought forward so that it is placed while the first is still fighting.
+    wave.arrivalTime = 12;
+    const planned = { ...wave.position };
+    const sim = new BattleSimulation(config);
+    expect(sim.commanders.map(c => c.side)).toContain('B');
+    // It stopped here with an error: the objective looked the re-placed fleet up by its entry and found nothing.
+    run(sim, 16);
+    expect(moves(sim, 'B').map(m => m.kind)).toContain('arrival');
+    const fleet = sim.fleets.get(wave.id)!;
+    expect(distance(fleet.spec.position, planned)).toBeGreaterThan(1);
+    // The battle's own plan is not written over: a second run from it starts from the same timetable.
+    expect(wave.position).toEqual(planned);
+    expect(sim.solDefence).toBeDefined();
+    expect(sim.ships.some(s => s.fleetId === wave.id)).toBe(true);
   }, 120000);
 });
 
