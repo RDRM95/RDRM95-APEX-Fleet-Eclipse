@@ -308,8 +308,11 @@ describe('what hulls spend a battle doing', () => {
     // 0.52 until conventional guns out-ranged the Reapers' (26 Nov 2026): measured 0.518 since. The dreadnoughts
     // now open from 74 km and the ten Reapers are destroyed in 80 s instead of 93, with more of the escorts still on
     // their way in when it is over.
-    expect(mean(r => hullTotals(r).share.firing)).toBeGreaterThan(0.48);
-    expect(mean(share('A frigate'))).toBeGreaterThan(0.66);
+    // 0.455 since fire discipline (fireDiscipline.ts): with ninety hulls on ten Reapers some hold their fire, by
+    // design, while enough others are on the target.
+    expect(mean(r => hullTotals(r).share.firing)).toBeGreaterThan(0.42);
+    // 0.57 since fire discipline, for the same reason.
+    expect(mean(share('A frigate'))).toBeGreaterThan(0.52);
     // Cruisers: 35 to 44 % until 26 Nov 2026, 23 % since. Under Prime/Apex a cruiser's main gun is the fleet-wide
     // Thanix, which reaches 26 km; the dreadnoughts now open from 76 km and the battle is over in 84 s, two thirds
     // of which a cruiser spends closing. Frigates and the fleet as a whole are where they were.

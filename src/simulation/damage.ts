@@ -34,6 +34,9 @@ export function throughArmour(amount: number, reduction: number): number {
   return Math.min(amount, Math.max(amount * ARMOUR_FLOOR, amount - reduction));
 }
 
+/** The hull Normandy keeps while she has a fleet around her. Alone, she can be lost like any ship. */
+export const NORMANDY_FLOOR = 0.4;
+
 /**
  * Resolve a quantity of incoming damage against a ship.
  *
@@ -71,8 +74,9 @@ export function applyDamage(target: ShipState, raw: number, weapon: EffectiveWea
   let hullDamage = throughArmour(amount, armourReduction(target.armour, weapon));
   // A close shave still spends the actual barrier and leaves a real scar.
   // Clamp before ablation, scoring and death. Never heal an almost-lost ship.
+  // She is battered, never a burning wreck still flying: the cover holds at NORMANDY_FLOOR.
   if (covered && target.isNormandy) {
-    const limit = Math.max(0, Math.min(target.maxHull * .065, target.hull * .14, target.hull - 1));
+    const limit = Math.max(0, Math.min(target.maxHull * .065, (target.hull - target.maxHull * NORMANDY_FLOOR) * .2, target.hull - 1));
     if (hullDamage > limit) { hullDamage = limit; out.heroGraze = true; }
   }
   // Ablation: armour wears down under sustained fire.

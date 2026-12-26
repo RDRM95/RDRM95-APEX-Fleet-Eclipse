@@ -19,10 +19,10 @@ const reviewed = {
   'src/audio/battle.ts': 'f4da540e5ff0170db7ecc3c213d247fa7530acdf4858d817c86e7b30ad9c662c',
   'src/audio/engine.ts': '18c48efb5fa0b8b028014cf23d51d5c4aef7daa19fcf2d7a033ea3c15753555b',
   'src/scenarios/index.ts': '766d45db13935468e2d44fba4c933b559c1bfabcf2ff9fcee8674a8949a712ff',
-  'src/simulation/ai.ts': 'dd6fe79ed3e9b8bfeb2dc18d6024ca32d69e99c864a5e1139efef1a84935bb3a',
+  'src/simulation/ai.ts': '366345591c75afd2d7eb60d275367859b6d238f596a5fb5feb08b1d917676172',
   'src/simulation/command.ts': '6f091abe7f54d787798fd274a9dae804c6544e0dfc6a0247c61c7d186afc5e86',
   'src/simulation/commandCalls.ts': '00f814569ead4c8e5d8f3068e49b32c32b84cf81bd1e54dbbb352db4ab98f9a5',
-  'src/simulation/battle.ts': 'e50d8368e907f694417d6bb7396a1ea17a7d6e9e26aae0aa60abdad8796cab59',
+  'src/simulation/battle.ts': 'f54629978330493c365dfe867bf791686b5b9134290589aa141ae55de149ce74',
   'src/simulation/battleLike.ts': '9ba24dd4c95ac88ad53313197a0561d5332c7e32fc77827f0138cf24b9166108',
   'src/simulation/remoteBattle.ts': '7ad1779d4840f23a9e495c6bfd50fdee9a60fcd3d14db111b8c921b8b3e0dd73',
   'src/simulation/simWorkerCore.ts': '596302d0f97321a8c4d5d3857dee039971a19d66d89098f48ec33847315a25b9',
@@ -39,7 +39,14 @@ const reviewed = {
   'src/scenarios/approaches.ts': '92e325e9b963755591d4ffc88d332511cb9dc26115b524955c106a542ecd14f3',
   'src/scenarios/theatre.ts': '5132de4b0e46bbf51254c750e60034c0a925900539654b2722b2d9c6e4be9b06',
   'src/simulation/reaperDoctrine.ts': '8abf85fc9872075ea0ecc29527e8e018ca9ed98c737254679a9e921a6324a09e',
+  'src/simulation/damage.ts': 'b1d4a3163578a699f4900a583a3f2e373c6f5a8524259852b9aacfb6d725fc4c',
+  'src/simulation/fireControl.ts': 'ba82542183c77f7adde001cca7de5c70c22592f812a20573f0f7a4ec3bf63e6b',
+  'src/simulation/fireDiscipline.ts': 'b232873a9eca8b3041eb94db3b24ef2988f9752d47a8d80d3ec5b3e77a1ef429',
+  'src/simulation/volleys.ts': 'a2abc3fa390f98d7cd69e52d20a37fcfa7f021465423b2f663d2452fee795b1f',
 };
+assert.equal(manifest.files['src/simulation/damage.ts'],'56c22fedef325c4fe1bbb1c2d220927b7290e85f5ecefbea9dd0be7dfe6faf34');
+assert.equal(manifest.files['src/simulation/fireControl.ts'],'9cb612c9b482db59b55fa2e5dda31a70347a79f463c7df53ddf19f2c75f5699f');
+assert.equal(manifest.files['src/simulation/volleys.ts'],'adb262e83d2f562346d345a11d5528c470e43b071f268cf49485c9efd07b104a');
 assert.equal(manifest.files['src/scenarios/theatre.ts'],'00db05564819fded0fa6c7be7d882e1de0db578a1b62c649e019ec10202a8fd7');
 assert.equal(manifest.files['src/simulation/reaperDoctrine.ts'],'748ce003aa48fce8d03246236921c42bcb8c8f328eef2776767f9d3a883f594a');
 assert.equal(manifest.files['src/data/allianceExpansion.ts'],'695799f769c11bd71fafa43ecef0491f088cf0ac2e0ffd821b749d62e57dda4e');

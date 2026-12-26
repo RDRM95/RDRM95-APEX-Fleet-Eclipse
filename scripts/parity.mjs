@@ -124,8 +124,8 @@ const eclipse = new Map([['src/core/storage.ts', 'cebe4ca44430a3ad4fc2541f1290bc
 // Only an explicitly listed Eclipse replacement may supersede a pin.
 const overrides = new Map([
   ['src/scenarios/index.ts', '766d45db13935468e2d44fba4c933b559c1bfabcf2ff9fcee8674a8949a712ff'],
-  ['src/simulation/ai.ts', 'dd6fe79ed3e9b8bfeb2dc18d6024ca32d69e99c864a5e1139efef1a84935bb3a'],
-  ['src/simulation/battle.ts', 'e50d8368e907f694417d6bb7396a1ea17a7d6e9e26aae0aa60abdad8796cab59'],
+  ['src/simulation/ai.ts', '366345591c75afd2d7eb60d275367859b6d238f596a5fb5feb08b1d917676172'],
+  ['src/simulation/battle.ts', 'f54629978330493c365dfe867bf791686b5b9134290589aa141ae55de149ce74'],
   ['src/simulation/separation.ts', 'c439a8053cdb2cd3183705b1273f07b567fd0666060b570180f25ca62bf76175'],
   ['src/simulation/types.ts', '65cf51bf4513cae1a1552e3b54ed3c19ce2b47ace8915e4a3dba144a79c49e92'],
   ['src/simulation/battleLike.ts', '9ba24dd4c95ac88ad53313197a0561d5332c7e32fc77827f0138cf24b9166108'],
@@ -134,9 +134,16 @@ const overrides = new Map([
   ['src/data/allianceExpansion.ts', '4dbec0a7f7bc4b9963e23661eec89ccd9fe2b883c1dc0cce5a5c4d67a01ed25d'],
   ['src/rendering/ships/allianceExpansion.ts', '1345942d7809e8d1dd04f2a1f833a0b788551dcc67aca65fc0730f2c2223d28d'],
   ['src/scenarios/theatre.ts', '5132de4b0e46bbf51254c750e60034c0a925900539654b2722b2d9c6e4be9b06'],
+  ['src/simulation/damage.ts', 'b1d4a3163578a699f4900a583a3f2e373c6f5a8524259852b9aacfb6d725fc4c'],
+  ['src/simulation/fireControl.ts', 'ba82542183c77f7adde001cca7de5c70c22592f812a20573f0f7a4ec3bf63e6b'],
+  ['src/simulation/volleys.ts', 'a2abc3fa390f98d7cd69e52d20a37fcfa7f021465423b2f663d2452fee795b1f'],
 ])
 // Tests changed with Luna, the Teraton gun and localised Reaper damage: path, earlier pin, reviewed pin.
 const reviewedTests = new Map([
+  ['tests/nuclear-battery.test.ts', 'c51bc50d74652efdd346ec7737f2595e8c98e9539a46837686bb9c2b8305d212', 'b48eb9ca92b7dbff87b9d3846a0262cd1994466fcd8d706dabbf1ea696062b9a'],
+  ['tests/engagement-3d.test.ts', '091b02dde32e2aa86d1a1c6b937e859006b7a21f233fd7bf53ac7cf49444ba52', '24b0c710cb04ef79437ccae453496a7539cf901dca3968ff52b720e1eb3f39e8'],
+  ['tests/combat-engagement.test.ts', 'f771159ff8ff47b9c61300943c9e71f8f93e163ede58b421709ba347dbc9a863', '3d6884868acd51139bf3409e0104b51f551846ea973951b8ac8df773f4798e5f'],
+  ['tests/carrier-station.test.ts', '143f128cfc0efb32e8823952ad2fdf5a86261a3876dd5c5b710d8e560158e171', '01e0d70daf769824d95f3d5b1dd0dd0ead9b4113b98f2c91715b9b0306f7e8b7'],
   ['tests/alliance-expansion.test.ts', '2681804e0b9370273763f0da48ad6aabe215f0529acdd5560e3d0907c1c71ea6', '44bcbaaebee26c6eec51a1d98a78756741c1907026d11ac5132e12f69416f246'],
   ['tests/artemis-rail.test.ts', '92ea4247bbb57c1f91243e6b2f7ca8f9cb64622cea598a4c3c25215e0ffb260e', 'f6c31d71282d9966195f197f51c707468deb599742eb0d0668d3f66fa1c7f753'],
   ['tests/damage-glow.test.ts', 'ee1a9e5e979800f2d7e80797c6548365c26bff58557708a6fa5e01ce93705144', '7bd35789d3eb4ee0984cc1f359fd19b601caf340cdac58247630f2dc60d14871'],

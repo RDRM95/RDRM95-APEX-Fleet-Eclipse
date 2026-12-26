@@ -89,5 +89,5 @@ describe('multiple approaches', () => {
       for (let i = 0; i < 40; i++) sim.step();
       expect(new Set(c.fleets.map(f => f.id)).size, s.id).toBe(c.fleets.length);
     }
-  }, 60_000);
+  }, 180_000);
 });

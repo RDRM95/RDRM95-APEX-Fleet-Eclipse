@@ -31,7 +31,7 @@ import type { FactionId } from '@/data/types';
 import { WEAPONS, getWeapon, isReaperStream } from '@/data/weapons';
 import { applyRulesToShip, applyRulesToWeapon, cloneRules, codexDestroyers, CODEX_DESTROYER, type EffectiveWeapon, type RuleSet } from '@/timelines/rules';
 import { assertLoreCompatible } from '@/timelines/lore';
-import { ALTITUDE_LANE_STEP, altitudeLane, CLOSING_SPRINT, fighterController, fireOn, fleetDecision, formationLineZ, holdsFormation, movementGoal, shipEngagementRange, openingSlot, shipDecision, type AiContext, type MovementGoal } from './ai';
+import { ALTITUDE_LANE_STEP, altitudeLane, CLOSING_SPRINT, fighterController, fireOn, secondsToDestroy, fleetDecision, formationLineZ, holdsFormation, movementGoal, shipEngagementRange, openingSlot, shipDecision, type AiContext, type MovementGoal } from './ai';
 import { hardcoreReaperBeamDamage } from './reaperHardcore';
 import { applyDamage, applyProjectileDamage, hitProbability } from './damage';
 import { assignSlots, fleetSlotSeed, slotToWorld } from './formations';
@@ -48,6 +48,7 @@ import { SideCommand, temperamentOf, type CommandHost } from './command';
 /** With no time limit, a battle in which nobody has fired for this long is judged as it stands. */
 export const SILENCE_ENDS_BATTLE = 240;
 import { NormandyWatch } from './normandy';
+import { FireDiscipline } from './fireDiscipline';
 import { advanceMotion } from './motion';
 import { mobileCapital, turnFighter, usesPilotControls } from './fighterFlight';
 import { engagementMultiplier, gridOptics } from './engagementRange';
@@ -162,6 +163,9 @@ export class BattleSimulation implements AiContext, CommandHost {
   private hadesVolleys = new HadesVolleyCoordinator();
   /** Each fleet's first volley, by kind of gun (volleys.ts). */
   readonly openingVolleys = new OpeningVolleyCoordinator();
+  /** How many ships fire on one target, and when a massed volley is right (fireDiscipline.ts). */
+  private readonly discipline = new FireDiscipline();
+  readonly massedFire: boolean;
   private separationField?: SeparationField;
   private weaponTargetField?: WeaponTargetField;
   private projectileField?: ProjectileBroadphase;
@@ -184,6 +188,7 @@ export class BattleSimulation implements AiContext, CommandHost {
     assertShipCounts(config);
     this.config = config;
     this.surface = battleSurface(config);
+    this.massedFire = config.worldState?.gunnery === 'massed';
     this.watch = new NormandyWatch(this.ships, (ship, text) =>
       this.emit({ t: this.time, type: 'comms', faction: ship.faction, side: ship.side, text }), config);
     if (config.ftlApproach && config.ftlApproach !== 'off') this.approach = new ApproachControl(config);
@@ -850,7 +855,7 @@ export class BattleSimulation implements AiContext, CommandHost {
           if (!this.primaryVolleys.allows(this.time, ship.fleetId, ship, w)) reason = 'coordinating';
         } else if (held) reason = 'held';
         else if (this.openingVolleys.holding(this.time, ship.fleetId, ship, w)) reason = 'coordinating';
-        else if (fleet.orders.focusFire && this.hadesVolleys.secondsUntilRelease(this.time, ship.fleetId, ship, w) > 1e-8) reason = 'coordinating';
+        else if (fleet.orders.focusFire && this.hadesVolleys.secondsUntilRelease(this.time, ship.fleetId, ship, w, this.salvoOrdered(fleet)) > 1e-8) reason = 'coordinating';
       }
       return { reason, cooldown, range: w.def.range, distance: targetDistance, targetId: intended?.id };
     });
@@ -1266,6 +1271,7 @@ export class BattleSimulation implements AiContext, CommandHost {
     ship.stats.damageDealt += out.hullDamage + out.barrierDamage;
     // A stream can end before the next displayed frame. Keep only its
     // rupture contact, independently of the pooled live stream geometry.
+    if (out.barriersCollapsed) this.discipline.exposed(target, this.time);
     if (out.barriersCollapsed) this.emit({ t: this.time, type: 'barriers_down', shipId: target.id,
       pos: pos && clone(pos), from: from && clone(from), damage: out.barrierDamage });
     if (out.subsystem) this.emit({ t: this.time, type: 'subsystem_disabled', shipId: target.id, subsystem: out.subsystem.name, level: out.subsystem.level });
@@ -1413,6 +1419,19 @@ export class BattleSimulation implements AiContext, CommandHost {
     });
   }
 
+  /** The fleet's heaviest guns go on firing as one only at a target the player has named (volleys.ts). */
+  private salvoOrdered(fleet: FleetState): boolean {
+    return this.massedFire || fleet.orders.order === 'attack_target';
+  }
+
+  /** Whether this gun should leave this target to those already on it. */
+  private hasEnough(ship: ShipState, fleet: FleetState, w: WeaponState, target: ShipState): boolean {
+    if (this.massedFire || ship.forcedTargetId === target.id || (fleet.orders.order === 'attack_target' && fleet.orders.targetId === target.id)) return false;
+    if (!target.isNormandy && this.openingVolleys.opening(this.time, fleet.spec.id, ship, w)) return false;
+    if (isCommandedBattery(ship, w) && this.primaryVolleys.remaining(this.time, fleet.spec.id) > 1e-8) return false;
+    return this.discipline.full(ship, target, this.time);
+  }
+
   /** Returns the mount only when no target was available for its geometry. */
   private tryFire(ship: ShipState, fleet: FleetState, w: WeaponState): WeaponState | undefined {
     const def = w.def;
@@ -1458,7 +1477,9 @@ export class BattleSimulation implements AiContext, CommandHost {
       }
       if (!missile && !target) return w;
     } else {
-      target = weaponTarget(ship, fleet, w, id => this.shipById.get(id), this.enemiesOf(ship.side), this.weaponTargetField, () => this.enemyCapitalOnField(ship.side), origin);
+      target = weaponTarget(ship, fleet, w, id => this.shipById.get(id), this.enemiesOf(ship.side), this.weaponTargetField, () => this.enemyCapitalOnField(ship.side), origin,
+        enemy => this.hasEnough(ship, fleet, w, enemy));
+      // Other mounts of this kind may still have a target of their own.
       if (!target) return w;
     }
 
@@ -1478,7 +1499,7 @@ export class BattleSimulation implements AiContext, CommandHost {
     if (manualWindow) this.openingVolleys.open(this.time, fleet.spec.id, w);
     // A gun on the ground is laid by itself, over a reload longer than most volleys: it waits for nobody.
     else if (!emplaced && !this.openingVolleys.canFire(this.time, fleet.spec.id, ship, w, !!fleet.underFire, () => this.openingGuns(fleet.spec.id, def.id))) return;
-    if (!manualWindow && !emplaced && fleet.orders.focusFire && !this.hadesVolleys.canFire(this.time, fleet.spec.id, ship, w)) return;
+    if (!manualWindow && !emplaced && fleet.orders.focusFire && !this.hadesVolleys.canFire(this.time, fleet.spec.id, ship, w, this.salvoOrdered(fleet))) return;
     if (manualWindow) this.primaryVolleys.fired(fleet.spec.id, ship, w);
 
     // Fire.
@@ -1535,6 +1556,8 @@ export class BattleSimulation implements AiContext, CommandHost {
     const baseChance = hitProbability(ship, target, def, dist, closing);
     const calibrated = ship.classId === 'utah_sr4' && def.kind === 'mass_accelerator' && def.arc <= 20;
     const p = (calibrated ? Math.min(.98, baseChance * this.watch.accuracy(ship, target.id, this.time)) : baseChance) * coordination;
+    if (!def.antiSmall && target.role !== 'fighter')
+      this.discipline.fired(ship, target, w, p, ship.targetId === target.id ? fireOn(ship, target) : 1 / secondsToDestroy(ship, target, w.facing), dist, this.time);
 
     switch (def.kind) {
       case 'mass_accelerator': {
@@ -1656,6 +1679,7 @@ export class BattleSimulation implements AiContext, CommandHost {
     });
     if (out.internalDetonated) this.emit({ t: this.time, type: 'hades_detonation', shipId: shooter.id, targetId: target.id, weaponId: weapon.id,
       internalDamage: out.internalWarheadDamage ?? 0, payloadDamage: out.payloadDamage ?? 0, pos: clone(target.pos), entry: clone(pos) });
+    if (out.barriersCollapsed) this.discipline.exposed(target, this.time);
     if (out.barriersCollapsed) this.emit({ t: this.time, type: 'barriers_down', shipId: target.id, located: true });
     if (out.subsystem) this.emit({ t: this.time, type: 'subsystem_disabled', shipId: target.id, subsystem: out.subsystem.name, level: out.subsystem.level });
     if (out.destroyed) this.destroyShip(target, shooter);
@@ -1796,6 +1820,7 @@ export class BattleSimulation implements AiContext, CommandHost {
 
   private destroyShip(ship: ShipState, killer?: ShipState): void {
     if (killer) killer.stats.kills++;
+    this.discipline.forget(ship.id);
     ship.alive = false;
     ship.destroyedAt = this.time;
     for (const w of ship.weapons) {

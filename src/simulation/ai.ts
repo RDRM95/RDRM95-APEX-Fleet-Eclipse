@@ -29,6 +29,8 @@ export interface AiContext {
   /** Each fleet takes the enemy formation opposite it, and a garrison stays with its platforms.
    * On unless a battle asks for the older massed engagement. */
   fronts?: boolean;
+  /** A film cut to a battle fought before fire discipline (fireDiscipline.ts) keeps that battle. */
+  massedFire?: boolean;
   time: number;
   rng: Rng;
   rules: RuleSet;
@@ -314,6 +316,8 @@ export function scoreTarget(ctx: AiContext, shooter: ShipState, fleet: FleetStat
 }
 
 const FIGHTER_WEIGHT = 0.05;
+/** A stealth frigate on her own errand. Nobody goes looking for Normandy while there is a fleet to fight. */
+export const NORMANDY_NOTICE = 0.25;
 
 function baseScore(d: FactionDoctrine, threat: number, wounded: number, exposed: boolean): number {
   return 0.4 + threat * d.threatPriority * 2 + wounded * d.finishWounded + (exposed ? 0.25 : 0);
@@ -356,6 +360,7 @@ function scoreAt(ctx: AiContext, shooter: ShipState, fleet: FleetState, target: 
   }
   // The fleet's focus draws only the hulls that can already hit it; a commanded target draws them all.
   const commandedFocus = fleet.orders.order === 'attack_target' && fleet.orders.targetId === target.id;
+  if (target.isNormandy && !commandedFocus && !ctx.massedFire) score *= NORMANDY_NOTICE;
   if (!intercepting && fleet.orders.focusFire && fleet.focusTargetId === target.id && (relativeRange <= 1 || commandedFocus)) score *= 1 + d.focusFire * 2;
   // Spread the fleet's fire: a target that already has its share of attackers is worth less to one more.
   // Piloted wings split between nearby dogfights. Reuse the fleet's
@@ -565,7 +570,9 @@ export function chooseTarget(ctx: AiContext, ship: ShipState, fleet: FleetState)
   // fighter has a torpedo, and an Oculus's weapon is a beam.
   const gunsOnly = ship.role === 'fighter' && ship.weapons.every(w => w.def.antiSmall && w.def.kind === 'mass_accelerator');
   const counts = (e: ShipState): boolean => gunsOnly ? e.role === 'fighter' : ship.role === 'fighter' || e.role !== 'fighter';
-  const currentInReach = currentValid && counts(current) && currentDistance <= range;
+  // Normandy in range is no reason to pass over the rest of the enemy: any other hull within reach comes first.
+  const engages = (e: ShipState): boolean => counts(e) && (!e.isNormandy || e.id === commanded || !!ctx.massedFire);
+  const currentInReach = currentValid && engages(current) && currentDistance <= range;
   const locked = currentValid && ctx.time < (ship.targetLockUntil ?? 0);
   // Loop invariant, hoisted: it does not depend on the candidate.
   const unarmedAgainstFighters = ship.role === 'fighter' && !ship.weapons.some(w => w.def.antiSmall);
@@ -586,6 +593,7 @@ export function chooseTarget(ctx: AiContext, ship: ShipState, fleet: FleetState)
   const sharing = attackOrder(fleet);
   let nearest: ShipState | undefined;
   let nearestAt = Infinity;
+  let unnoticed: ShipState | undefined;
   const enemies = ctx.enemiesOf(ship.side);
   const packed = ctx.enemyPositions?.(ship.side);
   // A lock permits *only* a promotion from out of reach to in reach.
@@ -646,12 +654,14 @@ export function chooseTarget(ctx: AiContext, ship: ShipState, fleet: FleetState)
       if (!validEnemy(ship, e)) continue;
       if (!packed) separation = distance(ship.pos, e.pos);
       if (spent && mobileCapital(e) && e.id !== commanded) continue;
-      if (sharing && !best && separation < nearestAt && counts(e)) { nearestAt = separation; nearest = e; }
+      if (sharing && !best && separation < nearestAt && counts(e)) {
+        if (engages(e)) { nearestAt = separation; nearest = e; } else unnoticed = e;
+      }
       if (e === current) continue;
       if (separation > sight) continue;
       if (unarmedAgainstFighters && e.role === 'fighter') continue;
       if (gunsOnly && e.role !== 'fighter') continue;
-      const inReach = separation <= reach && counts(e);
+      const inReach = separation <= reach && engages(e);
       // A target in reach always replaces one that is not; one out of reach never replaces one that is.
       const promotes = inReach && !bestInReach && best?.id !== commanded;
       if (bestInReach && !inReach && e.id !== commanded) continue;
@@ -665,7 +675,7 @@ export function chooseTarget(ctx: AiContext, ship: ShipState, fleet: FleetState)
       }
     }
   }
-  if (!best && sharing) best = nearest;
+  if (!best && sharing) best = nearest ?? unnoticed;
   if (best?.id !== ship.targetId) ship.targetLockUntil = ctx.time + 5;
   return best?.id;
 }

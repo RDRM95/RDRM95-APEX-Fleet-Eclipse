@@ -13,13 +13,16 @@ function heldFleet(seed: number) {
   const sim = new BattleSimulation(buildScenario('battle_of_earth', 'prime_apex', seed));
   const fleet = [...sim.fleets.values()].find(f => f.spec.side === 'A')!;
   sim.issueOrders(fleet.spec.id, { order: 'hold_formation' });
+  // A hull that broke off badly hurt gives up its station. It counts for nothing here even once it is clear.
+  const brokeOff = new Set<string>();
   let carrierWorst = 0, dreadnoughtWorst = 0, fighterHullContacts = 0, launched = 0;
   while (!sim.finished && sim.time < 150) {
     sim.step();
     if (sim.time < 20) continue;
     const live = sim.ships.filter(s => s.alive && !s.escaped);
     for (const s of live) {
-      if (s.fleetId !== fleet.spec.id || s.withdrawing || (s.role !== 'carrier' && s.role !== 'dreadnought')) continue;
+      if (s.withdrawing) brokeOff.add(s.id);
+      if (s.fleetId !== fleet.spec.id || brokeOff.has(s.id) || (s.role !== 'carrier' && s.role !== 'dreadnought')) continue;
       const station = slotToWorld(fleet.anchor, fleet.heading, s.slot);
       const off = Math.hypot(s.pos.x - station.x, s.pos.y - station.y, s.pos.z - station.z);
       if (s.role === 'carrier') carrierWorst = Math.max(carrierWorst, off); else dreadnoughtWorst = Math.max(dreadnoughtWorst, off);

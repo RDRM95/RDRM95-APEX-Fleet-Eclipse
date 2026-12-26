@@ -14,9 +14,17 @@ export function isHadesSpinal(ship: ShipState, weapon: WeaponState): boolean {
 /** The guns of one kind in one fleet. */
 const batteryKey = (fleetId: string, weapon: WeaponState): string => `${fleetId}|${weapon.def.id}`;
 
+/** Ships of one kind of gun that share a clock. The fleet opens together; after that its divisions fire in turn,
+ * so a line of dreadnoughts ripples instead of going off as one volley on every reload. */
+export const HADES_DIVISION = 3;
+/** Divisions are spread through a reload in this many steps. */
+export const HADES_TURNS = 4;
+
 interface VolleyClock {
   releaseAt: number;
   period: number;
+  /** Added once, after the first release: this division's place in the ripple. */
+  turn: number;
 }
 
 /**
@@ -29,20 +37,37 @@ interface VolleyClock {
  * damaged or slower mounts skip a window and join the next. This bounds the
  * wait to one fleet cycle and avoids a per-frame scan of every other mount.
  *
- * A fleet keeps one clock for each kind of gun. With a single clock the cycle was that of whichever gun asked
+ * A division (HADES_DIVISION) keeps one clock for each kind of gun. With a single clock the cycle was that of whichever gun asked
  * first, for every gun in the fleet: beside an Omaha (7.3 s) the fleet's hyper-mass accelerators (4.1 s) fired at
  * the Omaha's pace, and beside a NOVA Array (44 s) they would fire once in 46 s.
  */
 export class HadesVolleyCoordinator {
   private clocks = new Map<string, VolleyClock>();
+  private divisions = new Map<string, Map<string, number>>();
+
+  /** The clock a gun answers to: its division's, or the whole fleet's on a target the player has named. */
+  private clockKey(fleetId: string, ship: ShipState, weapon: WeaponState, together: boolean, join: boolean): string | undefined {
+    const key = batteryKey(fleetId, weapon);
+    if (together) return key + '|fleet';
+    let ships = this.divisions.get(key);
+    let place = ships?.get(ship.id);
+    if (place === undefined) {
+      if (!join) return undefined;
+      if (!ships) this.divisions.set(key, ships = new Map());
+      ships.set(ship.id, place = ships.size);
+    }
+    return `${key}|${Math.floor(place / HADES_DIVISION)}`;
+  }
 
   /** Read-only timing observation. In particular, opening a HUD panel cannot
    * initialise a clock or move its next release. */
-  secondsUntilRelease(time: number, fleetId: string, ship: ShipState, weapon: WeaponState): number {
+  secondsUntilRelease(time: number, fleetId: string, ship: ShipState, weapon: WeaponState, together = false): number {
     if (!isHadesSpinal(ship, weapon)) return 0;
-    const clock = this.clocks.get(batteryKey(fleetId, weapon));
+    const key = this.clockKey(fleetId, ship, weapon, together, false);
+    const clock = key === undefined ? undefined : this.clocks.get(key);
     if (!clock) return HADES_ASSEMBLY_SECONDS;
     let releaseAt = clock.releaseAt;
+    if (clock.turn && time > releaseAt + HADES_RELEASE_SECONDS + 1e-8) releaseAt += clock.turn;
     if (time > releaseAt + HADES_RELEASE_SECONDS + 1e-8) {
       const cycles = Math.ceil((time - releaseAt - HADES_RELEASE_SECONDS) / clock.period);
       releaseAt += cycles * clock.period;
@@ -50,18 +75,25 @@ export class HadesVolleyCoordinator {
     return Math.max(0, releaseAt - time);
   }
 
-  canFire(time: number, fleetId: string, ship: ShipState, weapon: WeaponState): boolean {
+  canFire(time: number, fleetId: string, ship: ShipState, weapon: WeaponState, together = false): boolean {
     if (!isHadesSpinal(ship, weapon)) return true;
-    const key = batteryKey(fleetId, weapon);
+    const key = this.clockKey(fleetId, ship, weapon, together, true)!;
     let clock = this.clocks.get(key);
     if (!clock) {
+      const period = weapon.def.cooldown * 1.05 + HADES_RELEASE_SECONDS;
+      const division = together ? 0 : Number(key.slice(key.lastIndexOf('|') + 1));
       clock = {
+        turn: period * (division % HADES_TURNS) / HADES_TURNS,
         releaseAt: time + HADES_ASSEMBLY_SECONDS,
         // Existing weapon cooldown jitter tops out at 1.05. Add the release
         // width so a mount firing at the end can join the next fleet salvo.
-        period: weapon.def.cooldown * 1.05 + HADES_RELEASE_SECONDS,
+        period,
       };
       this.clocks.set(key, clock);
+    }
+    if (time > clock.releaseAt + HADES_RELEASE_SECONDS + 1e-8) {
+      clock.releaseAt += clock.turn;
+      clock.turn = 0;
     }
     if (time > clock.releaseAt + HADES_RELEASE_SECONDS + 1e-8) {
       // Advance arithmetically after a long interruption; never replay missed
@@ -160,6 +192,13 @@ export class OpeningVolleyCoordinator {
       } else return false;
     }
     return time + 1e-9 >= battery.releaseAt + openingStagger(ship.id, weapon.index);
+  }
+
+  /** Whether this gun's shot now is part of its battery's first volley. Reads only. */
+  opening(time: number, fleetId: string, ship: ShipState, weapon: WeaponState): boolean {
+    if (!isOpeningBattery(ship, weapon)) return false;
+    const at = this.batteries.get(batteryKey(fleetId, weapon))?.releaseAt;
+    return at === undefined || time <= at + OPENING_STAGGER_SECONDS + 0.05 + 1e-9;
   }
 
   /** The player has released the fleet's guns by hand: its batteries are open. */

@@ -118,6 +118,8 @@ export function weaponTarget(
   /** Whether the enemy has a capital ship on the field (see keptForCapitals). Asked only for a gun it matters to. */
   enemyCapitalOnField?: () => boolean,
   origin = weaponWorldOffset(ship, weapon),
+  /** A target that has all the fire it needs (fireDiscipline.ts): this gun looks for another, or waits. */
+  full?: (target: ShipState) => boolean,
 ): ShipState | undefined {
   const def = weapon.def;
   const keeping = !!enemyCapitalOnField && isMagazineMainGun(weapon) && enemyCapitalOnField();
@@ -127,9 +129,9 @@ export function weaponTarget(
   let primary = ship.targetId ? getShip(ship.targetId) : undefined;
   if (fleet.orders.focusFire && isCommandedBattery(ship, weapon) && def.armourBypass > 0 && !ship.forcedTargetId) {
     const focus = fleet.focusTargetId ? getShip(fleet.focusTargetId) : undefined;
-    if (reachable(focus)) primary = focus;
+    if (reachable(focus) && !full?.(focus)) primary = focus;
   }
-  if (reachable(primary)) return primary;
+  if (reachable(primary) && !full?.(primary)) return primary;
   let best: ShipState | undefined;
   let bestScore = -Infinity;
   let bestIndex = Infinity;
@@ -138,8 +140,8 @@ export function weaponTarget(
     const d = distance(origin, enemy.pos);
     if (d > def.range || !inWeaponArc(ship, weapon, enemy.pos, origin)) return;
     if (keeping && keptForCapitals(ship, fleet, weapon, enemy, true)) return;
-    const score = (def.antiCapital ? Math.log2(1 + enemy.pointValue) : 1) * (1 - d / def.range) + (1 - enemy.hull / enemy.maxHull) * 0.5;
-    if (score > bestScore || (score === bestScore && index < bestIndex)) {
+    const score = (def.antiCapital ? Math.log2(1 + enemy.pointValue) : 1) * (1 - d / def.range) + (1 - enemy.hull / enemy.maxHull) * 0.5 - (enemy.isNormandy ? 100 : 0);
+    if ((score > bestScore || (score === bestScore && index < bestIndex)) && !full?.(enemy)) {
       best = enemy;
       bestScore = score;
       bestIndex = index;

@@ -131,7 +131,8 @@ describe('Battle clock', () => {
 
 describe('Commander temperaments', () => {
   const turian = { turian_cruiser: 6, turian_frigate: 8 }, pickets = { turian_frigate: 12 };
-  const field = (temperament?: string): BattleSimulation => new BattleSimulation(setup({
+  const field = (temperament?: string, seed = 52): BattleSimulation => new BattleSimulation(setup({
+    seed,
     extraA: [wing({ alliance_frigate: 12 }), wing(line), wing(line, 'alliance', 45)],
     extraB: [wing(pickets, 'turian'), wing(pickets, 'turian'), wing(turian, 'turian'), wing(turian, 'turian', 45)],
   }, temperament ? { commanderB: temperament } : {}));
@@ -170,8 +171,13 @@ describe('Commander temperaments', () => {
     // Guarded: it will not detach a flank at even odds, and it pulls a hurt fleet out sooner.
     expect(count(fought.guarded, 'flank')).toBe(0);
     expect(count(fought.guarded, 'reserve')).toBe(1);
-    expect(moves(fought.guarded, 'B').find(m => m.kind === 'regroup')!.t).toBeLessThan(moves(fought.methodical, 'B').find(m => m.kind === 'regroup')!.t);
     expect(count(fought.methodical, 'flank')).toBe(1);
+  }, 400000);
+  it('pulls a hurt fleet out sooner when it is guarded than when it is methodical', () => {
+    // Over several battles: which loses hulls first in any one of them is the fortune of that battle.
+    const first = (t: string, seed: number) => { const sim = field(t, seed); run(sim, 60); return moves(sim, 'B').find(m => m.kind === 'regroup')?.t ?? 60; };
+    const mean = (t: string) => [1, 2, 3, 4, 5, 6, 7, 8].reduce((sum, seed) => sum + first(t, seed), 0) / 8;
+    expect(mean('guarded')).toBeLessThan(mean('methodical') - 1);
   }, 400000);
   it('marches a flank out wide and round the end of the line, not across the guns', () => {
     const sim = field('methodical');

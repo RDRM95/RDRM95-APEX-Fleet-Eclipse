@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Normandy, and fire discipline
+
+- Reapers, and anyone else, no longer go after Normandy while there are other ships to fight. At most two ships fire on her at once. Order an attack on her and it is obeyed.
+- While other ships are with her, her plot armour holds her at two fifths of her hull instead of letting her burn at zero. On her own she can still be lost, or jump clear.
+- A target takes only the ships it needs. The rest pick another, or hold fire when enough rounds are already on the way.
+- Fleets still open with a full volley. After that their heaviest guns fire by divisions of three, in turn, instead of all together on every reload. A capital ship losing its barriers draws a massed volley, at most every 25 seconds a side, and so does a target you order attacked.
+- *Both Wings at Sur'Kesh* keeps the battle it was cut to.
+
 ## Unreleased — multiple approaches, and heavier guns
 
 - Battles no longer open as two lines facing each other on one level. Each side comes in as separate task groups, one from high up, one from below, the rest on the main line, and closes along those paths. Relief fleets arrive from overhead. No ships are added or removed.
