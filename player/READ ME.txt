@@ -1,5 +1,5 @@
 APEX FLEET   /   ECLIPSE
-1.3.0   •   Build 04   •   Preview   •   5d7092db0497
+1.3.0   •   Build 04   •   Preview   •   9ea729c2ae35
 
 PLAY
 Extract into a separate folder. Close any running Eclipse launcher.
@@ -8,6 +8,11 @@ This preview runs the verified bundled player only. For automatic updates
 double-click PLAY_ECLIPSE.cmd in the Eclipse live folder instead.
 Both use the same browser storage at http://127.0.0.1:5196/
 Export your saves in Settings before switching. Press F11 for full screen.
+
+EARTH CORRIDOR
+Fleet Builder > Load Luna · Teraton guns. Choose the day and night wings
+or the compact arc. With no Node.js the launcher tries the offline HTML.
+If local files are blocked, install Node.js 24 LTS and reopen the launcher.
 
 WAR FILMS
 Select War films on the opening screen. The Fleets Arrive is selected.

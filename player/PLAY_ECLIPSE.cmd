@@ -10,12 +10,21 @@ if errorlevel 1 goto error
 popd
 exit /b 0
 :nodeError
-echo Install Node.js 24 LTS or open APEX Fleet - Eclipse.html for offline play.
+if not exist "APEX Fleet - Eclipse.html" goto incomplete
+echo Node.js was not found. Opening the offline player in your browser.
+echo This mode uses separate saves. Install Node.js 24 LTS for local server mode.
+start "" "%CD%\APEX Fleet - Eclipse.html"
+if not errorlevel 1 goto opened
+echo Open APEX Fleet - Eclipse.html in Edge or Chrome.
 goto error
 :incomplete
 echo Extract the full Eclipse ZIP into its own folder.
-echo https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/feature/eclipse-showcase.zip
+echo https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-04.zip
 :error
 popd
 pause
 exit /b 1
+
+:opened
+popd
+exit /b 0
