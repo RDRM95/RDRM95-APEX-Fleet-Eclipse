@@ -1,5 +1,5 @@
 APEX FLEET   /   ECLIPSE
-1.3.0   •   Build 04   •   Preview   •   0bad3bf12a5c
+1.3.0   •   Build 04   •   Preview   •   b94814a88c59
 
 PLAY
 Extract into a separate folder. Close any running Eclipse launcher.
@@ -22,6 +22,12 @@ built into the Moon and fire about every 45 seconds. Follow one with 3.
 For your own battle set the location to Luna and add Teraton guns to an
 Alliance fleet. Fixed defences > Orbital grid links stations and platforms
 and extends their sensors and range at any location.
+
+APPROACHES
+Each side now attacks as several task groups from above, below and the side.
+You command each one separately. For a single line on each side set
+Fleet builder > Battlespace layout to Single front. Written scenarios have
+the same choice in their briefing.
 
 RECORD
 Click Record once to start and Stop to download. Shift+I does the same.
