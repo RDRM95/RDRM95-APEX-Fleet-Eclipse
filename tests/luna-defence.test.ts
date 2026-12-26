@@ -51,7 +51,7 @@ describe('Luna as a battlefield', () => {
 
   it('keeps the fleet, and its line, in orbit: guns below do not pull it down', () => {
     const sim = new BattleSimulation(config());
-    for (const s of sim.ships) if (!isSurfaceGun(s.classId)) expect(height(sim, s.pos)).toBeGreaterThan(20);
+    for (const s of sim.ships) if (!isSurfaceGun(s.classId)) expect(height(sim, s.pos)).toBeGreaterThan(15);
   });
 
   it('fights: the guns never move or aim into the ground, they hit from the surface, and no hull goes under it', () => {

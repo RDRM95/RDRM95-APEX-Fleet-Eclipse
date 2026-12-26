@@ -19,6 +19,10 @@ Install Node.js 24, extract each ZIP into its own folder and double-click **PLAY
 
 In **Fleet Builder**, choose **Load Luna · Teraton guns** and launch. Four 8.4 km guns stand on the lunar surface under a linked grid of stations, guns and torpedo platforms. To build your own, set the location to **Luna** and add Teraton guns to an Alliance fleet. **Fixed defences → Orbital grid** works at every location and extends the sensors and range of everything in it.
 
+## Multiple approaches
+
+Fleets arrive as separate task groups from above, below and abeam, and you command each one. **Battlespace layout** in Fleet Builder and in a scenario's briefing switches back to a single front.
+
 ## War films
 
 Select **War films → The Fleets Arrive → Watch chapter**. To save a clip use **Record chapter**. Keep the tab visible. In a normal battle **Shift + I** starts a recording and the same shortcut finishes it. The recorder fits large windows to 4K and can retry with a lower encoding profile. The game keeps its render settings. [Capture guide, shot list and orbital gallery](docs/films/README.md).

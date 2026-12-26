@@ -367,8 +367,9 @@ export class BattleSimulation implements AiContext, CommandHost {
       const world = slotToWorld(fleet.anchor, fleet.heading, s.openingSlot ?? s.slot);
       s.pos = world;
       s.prevPos = clone(world);
-      s.heading = clone(fleet.heading);
-      s.prevHeading = clone(fleet.heading);
+      // On its own approach it comes in bow first, down it or up it. Its formation stays level.
+      s.heading = spec.approach ? normalize(clone(spec.heading)) : clone(fleet.heading);
+      s.prevHeading = clone(s.heading);
       this.ships.push(s);
       this.shipById.set(s.id, s);
       this.emit({

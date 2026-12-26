@@ -698,6 +698,8 @@ const altitudeLanes = new WeakMap<FleetState, AltitudeLane>();
 /** The lane a fleet holds for the battle, from its place among its side's fleets in order of deployment. */
 export function altitudeLane(ctx: AiContext, fleet: FleetState): AltitudeLane {
   let cached = altitudeLanes.get(fleet);
+  // One with its own approach comes down it to its firing range. Its height is already its own.
+  if (!cached && fleet.spec.approach) altitudeLanes.set(fleet, cached = { lane: 0, base: fleet.anchor.y, mobileNeighbour: false });
   if (!cached) {
     let index = 0;
     let mobileNeighbour = false;

@@ -1,3 +1,4 @@
+import { canApproach, MULTI_AXIS, stageApproaches } from './approaches';
 import type { BattleConfig, Environment, FleetSpec } from '@/simulation/types';
 
 /**
@@ -38,9 +39,11 @@ export const LEGACY_THEATRE_FLAG = 'legacy_plane';
  * Static defence platforms retain their exact placed coordinates.
  */
 export function stageThreeDimensionalTheatre(config: BattleConfig): BattleConfig {
+  const layout = config.worldState?.theatre_layout;
+  if (layout === MULTI_AXIS && canApproach(config)) return stageApproaches(config);
   // Older scenario IDs, replays and calibration seeds retain their exact
   // positions until the player selects the new spatial theatre.
-  if (config.worldState?.theatre_layout !== 'three_dimensional') return config;
+  if (layout !== 'three_dimensional' && layout !== MULTI_AXIS) return config;
   const a = config.fleets.filter(f => f.side === 'A');
   const b = config.fleets.filter(f => f.side === 'B');
   if (!a.length || !b.length) return config;

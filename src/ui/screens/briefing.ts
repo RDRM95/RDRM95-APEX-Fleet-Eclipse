@@ -15,7 +15,7 @@ export function renderBriefing(app: App, params?: { scenarioId?: string }): HTML
   let timelineId = scenario.id === CONVERGENCE ? CONVERGENCE_RULES : app.prefs.lastTimelineId;
   let seed = freshSeed();
   let worldState = defaultWorldState(scenario);
-  let theatreLayout: 'three_dimensional' | 'legacy_plane' = 'three_dimensional';
+  let theatreLayout: 'multi_axis' | 'three_dimensional' | 'legacy_plane' = 'multi_axis';
 
   /** Campaign-linked scenarios receive the saved war's fleets through world state. */
   const campaignWorldState = (): Record<string, string> => {
@@ -185,9 +185,10 @@ export function renderBriefing(app: App, params?: { scenarioId?: string }): HTML
             el('p', { class: 'dim', style: { fontSize: '12px' } }, rules.tagline),
             el('p', { class: 'dim', style: { fontSize: '11px' } }, 'Weapon cycles use simulated seconds. Multiple guns fire independently; 4× playback makes a four-second cycle appear to take one real second. Fleet Database lists individual mount cycles.'),
             el('label', { class: 'field' }, ['Battlespace layout', el('select', { 'data-action': 'briefing-theatre', onchange: (e: Event) => {
-              theatreLayout = (e.target as HTMLSelectElement).value as 'three_dimensional' | 'legacy_plane';
+              theatreLayout = (e.target as HTMLSelectElement).value as typeof theatreLayout;
             } }, [
-              el('option', { value: 'three_dimensional', selected: theatreLayout === 'three_dimensional' }, 'OPEN 3D — FLEET APPROACHES'),
+              el('option', { value: 'multi_axis', selected: theatreLayout === 'multi_axis' }, 'MULTIPLE APPROACHES — WINGS HIGH, LOW, ABEAM'),
+              el('option', { value: 'three_dimensional', selected: theatreLayout === 'three_dimensional' }, 'SINGLE FRONT — AS WRITTEN'),
               el('option', { value: 'legacy_plane', selected: theatreLayout === 'legacy_plane' }, 'ORIGINAL — SAVED REPLAY LAYOUT'),
             ])]),
             ...worldStateControls,

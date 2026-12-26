@@ -542,7 +542,8 @@ export class SideCommand {
     const mine = free.reduce((n, g) => n + g.power, 0), theirs = enemy.reduce((n, g) => n + g.power, 0);
     const give = (g: Group, a: Assignment): void => { this.tasks.set(g.id, a); idle.splice(idle.indexOf(g), 1); };
     // A fleet this commander brought in where it wanted it goes straight at the enemy.
-    for (const g of [...idle]) if (this.placed.has(g.id) || this.late.has(g.id)) give(g, { task: 'line', since: host.time });
+    // So does one that began the battle on an approach of its own: it is already round the side.
+    for (const g of [...idle]) if (this.placed.has(g.id) || this.late.has(g.id) || g.fleet!.spec.approach) give(g, { task: 'line', since: host.time });
     if (idle.length && !has('line')) give(idle[0], { task: 'line', since: host.time });
     const fleets = free.length;
     const d = this.doctrine;
@@ -667,7 +668,7 @@ export class SideCommand {
     for (const spec of host.waiting()) {
       // The player's own waves come in behind the player's line, where the plan put them. So does anything with
       // fixed defences in it: a platform goes where its line is.
-      if (spec.side !== this.side || this.placed.has(spec.id) || spec.playerControlled ||
+      if (spec.side !== this.side || this.placed.has(spec.id) || spec.playerControlled || spec.approach ||
           spec.ships.some(ship => ship.count > 0 && isFixedDefence(ship.classId))) continue;
       const due = host.arrivalOf(spec) - host.time;
       if (due > COMMAND_INTERVAL + 0.2 || due < 0) continue;

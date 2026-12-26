@@ -687,7 +687,7 @@ export interface CustomFleetInput {
 export interface CustomBattleInput {
   seed: number;
   /** Spatial staging selected by the user. Existing old presets stay unchanged. */
-  theatreLayout?: 'three_dimensional' | 'legacy_plane';
+  theatreLayout?: 'multi_axis' | 'three_dimensional' | 'legacy_plane';
   /** Opt-in only. Original deployments and saved scenarios retain their positions. */
   orbitalGrid?: boolean;
   rulesId: string;

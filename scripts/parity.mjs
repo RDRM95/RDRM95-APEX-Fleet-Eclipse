@@ -123,16 +123,17 @@ const eclipse = new Map([['src/core/storage.ts', 'cebe4ca44430a3ad4fc2541f1290bc
 // Retain every older source pin and check it against the Atlas manifest.
 // Only an explicitly listed Eclipse replacement may supersede a pin.
 const overrides = new Map([
-  ['src/scenarios/index.ts', '4472f1cf15ea724fe4e40414210c82087d06098bfc8b906c092d9262f77ffc0e'],
-  ['src/simulation/ai.ts', 'e20450d8d2cd28686218cdc487966204b6b861e3a55578bde4afa941a6b1f40a'],
-  ['src/simulation/battle.ts', '0de6cf331274a99996afeb0fa12cb2d1dc4867878c9216da56c686d3b749ba18'],
+  ['src/scenarios/index.ts', '766d45db13935468e2d44fba4c933b559c1bfabcf2ff9fcee8674a8949a712ff'],
+  ['src/simulation/ai.ts', 'dd6fe79ed3e9b8bfeb2dc18d6024ca32d69e99c864a5e1139efef1a84935bb3a'],
+  ['src/simulation/battle.ts', 'e50d8368e907f694417d6bb7396a1ea17a7d6e9e26aae0aa60abdad8796cab59'],
   ['src/simulation/separation.ts', 'c439a8053cdb2cd3183705b1273f07b567fd0666060b570180f25ca62bf76175'],
-  ['src/simulation/types.ts', 'a7638eb2f22e674f1b1df244c1829f38931774ab9d90c1e55f2b8ff5ab96713e'],
+  ['src/simulation/types.ts', '65cf51bf4513cae1a1552e3b54ed3c19ce2b47ace8915e4a3dba144a79c49e92'],
   ['src/simulation/battleLike.ts', '9ba24dd4c95ac88ad53313197a0561d5332c7e32fc77827f0138cf24b9166108'],
   ['src/simulation/remoteBattle.ts', '7ad1779d4840f23a9e495c6bfd50fdee9a60fcd3d14db111b8c921b8b3e0dd73'],
   ['src/simulation/simWorkerCore.ts', '596302d0f97321a8c4d5d3857dee039971a19d66d89098f48ec33847315a25b9'],
-  ['src/data/allianceExpansion.ts', '8c071d85b42025386c5dcfcf18968273f9d1eba656ec0e89c63c968d044ce79f'],
-  ['src/rendering/ships/allianceExpansion.ts', 'd79f079073f3884ef7c7cdb7375e831fee2bf6eb7ba9aa53d592396ca1d9b747'],
+  ['src/data/allianceExpansion.ts', '4dbec0a7f7bc4b9963e23661eec89ccd9fe2b883c1dc0cce5a5c4d67a01ed25d'],
+  ['src/rendering/ships/allianceExpansion.ts', '1345942d7809e8d1dd04f2a1f833a0b788551dcc67aca65fc0730f2c2223d28d'],
+  ['src/scenarios/theatre.ts', '5132de4b0e46bbf51254c750e60034c0a925900539654b2722b2d9c6e4be9b06'],
 ])
 // Tests changed with Luna, the Teraton gun and localised Reaper damage: path, earlier pin, reviewed pin.
 const reviewedTests = new Map([

@@ -8,7 +8,7 @@ import type { FleetState, ShipState } from './types';
 export const canonHarvest = (ctx: AiContext): boolean =>
   ctx.rules.id === 'canon_me3' || ctx.rules.id === 'strict_lore';
 
-export const harvestAuxiliary = (ship: ShipState): boolean =>
+export const harvestAuxiliary = (ship: Pick<ShipState, 'classId'>): boolean =>
   ship.classId === 'reaper_processor' || ship.classId === 'reaper_transport';
 
 /** Use the normal candidate pass, including its range, lock and saturation rules.

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — multiple approaches, and heavier guns
+
+- Battles no longer open as two lines facing each other on one level. Each side comes in as separate task groups, one from high up, one from below, the rest on the main line, and closes along those paths. Relief fleets arrive from overhead. No ships are added or removed.
+- It is the default in Fleet Builder, in both orbital defence setups and for written scenarios. **Battlespace layout** still offers the single front and the original layout. Convoys, fleets under scripted orders, the films and saved setups are unchanged.
+- The Teraton gun is redrawn: a dark armoured wedge with two closed jaws for a barrel, between raked armour cheeks, in a twelve-sided fort with casemates and close-defence turrets.
+- The orbital gun platform is redrawn to match, and gun and torpedo platforms are in gunmetal.
+
 ## Unreleased — Luna, the Teraton guns and the orbital grid
 
 - New battlefield: Luna. The Moon is modelled at its true size with the fleets 42 km above it, cratered ground, a real horizon and Earth in the sky. Hulls and cameras cannot go through the ground.

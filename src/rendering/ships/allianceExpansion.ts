@@ -207,6 +207,13 @@ const finish = (y: Yard, classId: string, nodes: THREE.Vector3[], muzzle?: THREE
   return built;
 };
 
+/** Emplacements are not ships of the line: heavy guns in dark gunmetal, with the navy's blue kept to a few flashes. */
+const GUNMETAL = new THREE.MeshStandardMaterial({ color: 0x5b646d, metalness: .62, roughness: .46, envMapIntensity: .9 });
+function gunmetal(built: BuiltShip): BuiltShip {
+  (built.group.getObjectByName('hull') as THREE.Mesh).material = GUNMETAL;
+  return built;
+}
+
 // ------------------------------------------------------------------------------------------------------ the hulls
 
 /**
@@ -377,45 +384,45 @@ export function buildAllianceEscortCarrier(): BuiltShip {
  */
 export function buildAllianceDefencePlatform(): BuiltShip {
   const id = 'alliance_defence_platform', y = yard();
-  const eight = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.rotateZ(Math.PI / 8);
-  // The gun: the accelerator's dark barrel, two pale rails above and below it, bracing rings, the muzzle.
-  y.add('hullDark', tube(7, 9, -110, 164, 0, 0, 8));
-  for (const up of [-1, 1]) y.add('hull', slab([{ z: 70, w: 5, top: 3, bottom: 3, y: up * 11 }, { z: 150, w: 4.5, top: 2.6, bottom: 2.6, y: up * 10.5 }, { z: 196, w: 2.6, top: 1.6, bottom: 1.6, y: up * 8 }], 0.25));
-  for (const z of [98, 128, 158]) y.add('hullDark', box(8, 30, 5, 0, 0, z));
-  y.add('hullDark', tube(4.6, 6, 164, 210, 0, 0, 8));
-  y.add('accent', tube(6.8, 6.8, 200, 206, 0, 0, 8));
-  // The mantlet: sloped armour in front of the body, the muzzle side smaller.
-  y.add('hull', eight(tube(44, 64, 49, 75, 0, 0, 8)));
-  y.add('hullDark', eight(tube(30, 30, 74, 78, 0, 0, 8)));
-  y.add('accent', eight(tube(64.6, 64.6, 49, 53, 0, 0, 8, true)));
-  // The body, with a dark band round it and the capacitor drums at its corners.
-  y.add('hull', eight(tube(34, 34, -112, 50, 0, 0, 8)));
-  y.add('hullDark', eight(tube(35, 35, -48, -32, 0, 0, 8)));
-  for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
-    y.add('hullDark', tube(12, 12, -104, 30, sx * 27, sy * 27, 10));
-    y.add('accent', tube(12.4, 12.4, 14, 20, sx * 27, sy * 27, 10));
-    // The arm out to its pod, the pod, its thruster, and the radiator outboard of it.
-    y.add('hullDark', strut([sx * 24, sy * 24, -40], [sx * 80, sy * 72, -40], 9, 9));
-    y.add('hull', slab([{ z: -62, w: 9, top: 9, bottom: 9, x: sx * 84, y: sy * 75 }, { z: -24, w: 9, top: 9, bottom: 9, x: sx * 84, y: sy * 75 }, { z: -14, w: 5, top: 5, bottom: 5, x: sx * 84, y: sy * 75 }]));
-    y.add('hullDark', box(1.6, 34, 64, sx * 94.6, sy * 70, -52));
-    y.add('accent', box(2, 34, 3, sx * 94.6, sy * 70, -21.5));
+  // The gun: two long armoured jaws closed on a dark accelerator, a lit line down each side of the slot between.
+  y.add('hullDark', slab([{ z: 40, w: 7.5, top: 6, bottom: 6 }, { z: 196, w: 5, top: 4.4, bottom: 4.4 }], .2), tube(3.6, 4.4, 190, 210, 0, 0, 8));
+  for (const up of [-1, 1]) {
+    y.add('hull', slab([{ z: 44, w: 10.5, top: 5, bottom: 5, y: up * 10.4 }, { z: 118, w: 9.5, top: 4.4, bottom: 4.4, y: up * 9.6 },
+      { z: up > 0 ? 200 : 178, w: 6, top: 2.4, bottom: 2.4, y: up * 6.8 }, { z: up > 0 ? 209 : 188, w: 3.4, top: 1, bottom: 1, y: up * 5.4 }], .34));
+    y.add('accent', slab([{ z: 150, w: 8.4, top: .7, bottom: .7, y: up * 12.1 }, { z: 171, w: 7.6, top: .7, bottom: .7, y: up * 11 }], .2));
   }
-  // The crew's quarters on the body's back, glazed along both sides.
-  y.add('hull', slab([{ z: -96, w: 11, top: 5, bottom: 5, y: 36 }, { z: -58, w: 11, top: 5, bottom: 5, y: 36 }, { z: -50, w: 8, top: 2, bottom: 5, y: 36 }]));
-  for (const side of [-1, 1]) ports(y, [side * 11.4, 37, -94], [side * 11.4, 37, -60], 6);
-  // The reactor, its fins, and the sensor boom that is the platform's after end.
-  y.add('hullDark', eight(tube(27, 24, -172, -112, 0, 0, 8)));
-  y.add('hull', eight(tube(24, 12, -186, -172, 0, 0, 8)));
-  for (const a of [0, 1, 2, 3]) {
-    y.add('hullDark', box(1.6, 52, 70, 0, 52, -150).rotateZ(a * Math.PI / 2));
-    y.add('accent', box(2, 52, 2.6, 0, 52, -114).rotateZ(a * Math.PI / 2));
+  for (const side of [-1, 1]) y.add('windows', box(.5, .9, 96, side * 7, 0, 122));
+  y.add('hullDark', slab([{ z: 92, w: 12, top: 11.5, bottom: 11.5 }, { z: 104, w: 11.5, top: 11, bottom: 11 }], .4),
+    slab([{ z: 128, w: 10.6, top: 10.6, bottom: 10.6 }, { z: 137, w: 10.2, top: 10.2, bottom: 10.2 }], .4));
+  y.add('accent', tube(5.2, 5.2, 201, 206, 0, 0, 8));
+  // A sloped glacis over a long wedge of a body, its shoulders standing above the breech.
+  y.add('hull', slab([{ z: -112, w: 27, top: 27, bottom: 24 }, { z: -78, w: 40, top: 35, bottom: 31 }, { z: 6, w: 43, top: 33, bottom: 31 }, { z: 48, w: 28, top: 22, bottom: 22 }, { z: 78, w: 14, top: 14.5, bottom: 14.5 }], .42));
+  y.add('hullDark', slab([{ z: -52, w: 44.5, top: 36, bottom: 33 }, { z: -36, w: 45, top: 36, bottom: 33 }], .42));
+  for (const sx of [-1, 1]) {
+    // Shoulder plates, and the recoil sleds under them.
+    y.add('hull', slab([{ z: -92, w: 9, top: 15, bottom: 15, x: sx * 46, y: 4 }, { z: 10, w: 7, top: 12, bottom: 13, x: sx * 46, y: 2 }, { z: 50, w: 2.4, top: 4, bottom: 5, x: sx * 33, y: 0 }], .5));
+    y.add('accent', box(1, 3, 42, sx * 54.6, 5, -58));
+    y.add('hullDark', tube(4.2, 4.2, -96, 58, sx * 24, 25, 8), tube(4.2, 4.2, -96, 58, sx * 24, -25, 8));
+    for (const sy of [-1, 1]) {
+      // The arm out to its pod, the pod, its thruster, and the radiator outboard of it.
+      y.add('hullDark', strut([sx * 28, sy * 20, -50], [sx * 80, sy * 72, -40], 7, 13));
+      y.add('hull', slab([{ z: -62, w: 9, top: 9, bottom: 9, x: sx * 84, y: sy * 75 }, { z: -24, w: 9, top: 9, bottom: 9, x: sx * 84, y: sy * 75 }, { z: 2, w: 2, top: 2, bottom: 2, x: sx * 84, y: sy * 75 }], .4));
+      y.add('hullDark', box(1.6, 34, 64, sx * 94.6, sy * 70, -52));
+      y.add('accent', box(2, 34, 3, sx * 94.6, sy * 70, -21.5));
+    }
   }
-  y.add('hullDark', tube(2.4, 3.4, -210, -186, 0, 0, 6));
+  // The crew's quarters: a low armoured casemate, glazed along both sides.
+  y.add('hull', slab([{ z: -96, w: 13, top: 5, bottom: 8, y: 36 }, { z: -58, w: 13, top: 6, bottom: 8, y: 36 }, { z: -18, w: 5, top: 0, bottom: 6, y: 34 }], .4));
+  for (const side of [-1, 1]) ports(y, [side * 13.3, 36, -94], [side * 13.3, 36, -60], 6);
+  // The reactor, its fins swept back, and the sensor boom that is the platform's after end.
+  y.add('hullDark', slab([{ z: -186, w: 13, top: 13, bottom: 13 }, { z: -160, w: 25, top: 23, bottom: 23 }, { z: -110, w: 25, top: 23, bottom: 21 }], .4));
+  for (const a of [0, 1, 2, 3]) y.add('hullDark', strut([0, 20, -118], [0, 62, -172], 2, 34).rotateZ(Math.PI / 4 + a * Math.PI / 2));
+  y.add('hullDark', tube(2.4, 3.4, -210, -184, 0, 0, 6));
   y.add('accent', tube(9, 2.5, -204, -198, 0, 0, 10));
   fit(y, id, { gardian: 3 });
   const nodes: THREE.Vector3[] = [];
   for (const sx of [-1, 1]) for (const sy of [-1, 1]) nodes.push(nozzle(y, sx * 84, sy * 75, -68, 4.4));
-  return finish(y, id, nodes, muzzleOf(id, 'alliance_platform_cannon'), nodes.map(() => 0.3));
+  return gunmetal(finish(y, id, nodes, muzzleOf(id, 'alliance_platform_cannon'), nodes.map(() => 0.3)));
 }
 
 /**
@@ -460,7 +467,7 @@ export function buildAllianceTorpedoPlatform(): BuiltShip {
   }
   const nodes: THREE.Vector3[] = [];
   for (const sx of [-1, 1]) for (const sy of [-1, 1]) nodes.push(nozzle(y, sx * 6.5, sy * 6.5, -150, 3.6));
-  return finish(y, id, nodes, muzzleOf(id, 'alliance_platform_torpedo'), nodes.map(() => 0.3));
+  return gunmetal(finish(y, id, nodes, muzzleOf(id, 'alliance_platform_torpedo'), nodes.map(() => 0.3)));
 }
 
 /**
@@ -547,36 +554,45 @@ export function buildAllianceOrbitalStation(): BuiltShip {
 export function buildAllianceTeratonGun(): BuiltShip {
   const id = 'alliance_teraton_gun', y = yard();
   const back = -2410, mouth = 5990;
-  // Breech: a stepped armoured block, loading gallery and recoil housings.
-  y.add('hull', slab([{ z: back, w: 520, top: 430, bottom: 430 }, { z: back + 260, w: 720, top: 600, bottom: 560 }, { z: -1250, w: 760, top: 640, bottom: 580 }, { z: -760, w: 560, top: 470, bottom: 450 }]));
-  y.add('hull', slab([{ z: -980, w: 470, top: 390, bottom: 390 }, { z: 620, w: 430, top: 360, bottom: 360 }, { z: 1150, w: 300, top: 260, bottom: 260 }]));
-  y.add('hullDark', box(1660, 300, 760, 0, 0, -1700), box(760, 1360, 520, 0, 0, -1980), tube(330, 360, back - 0, back + 120, 0, 0, 16));
+  // The barrel's bulk, all of it together.
+  const heavy = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.scale(1.24, 1.24, 1);
+  // The breech: one long wedge of armour, high shoulders falling away to the barrel.
+  y.add('hull', slab([{ z: back, w: 560, top: 380, bottom: 420 }, { z: back + 330, w: 830, top: 720, bottom: 640 }, { z: -1180, w: 900, top: 800, bottom: 690 },
+    { z: -420, w: 760, top: 640, bottom: 600 }, { z: 620, w: 540, top: 500, bottom: 500 }], .42));
+  // Dark structure shows between the plates: a deep band, the loading gallery and the breech face.
+  y.add('hullDark', slab([{ z: -1560, w: 925, top: 815, bottom: 712 }, { z: -1400, w: 935, top: 822, bottom: 716 }], .42),
+    slab([{ z: -560, w: 812, top: 690, bottom: 640 }, { z: -430, w: 790, top: 672, bottom: 626 }], .42),
+    slab([{ z: back - 0, w: 400, top: 250, bottom: 280 }, { z: back + 60, w: 600, top: 420, bottom: 450 }], .4));
+  // A spine along the roof: rangefinder forward, heat rejection aft.
+  y.add('hullDark', slab([{ z: -2020, w: 190, top: 150, bottom: 160, y: 800 }, { z: -760, w: 220, top: 170, bottom: 200, y: 760 }, { z: 260, w: 90, top: 30, bottom: 120, y: 560 }], .4));
+  y.add('hull', slab([{ z: -980, w: 250, top: 120, bottom: 160, y: 900 }, { z: -560, w: 230, top: 110, bottom: 170, y: 870 }, { z: -330, w: 90, top: 20, bottom: 120, y: 790 }], .4));
+  y.add('windows', box(300, 26, 20, 0, 872, -448));
+  for (let i = 0; i < 7; i++) y.add('hullDark', strut([0, 820, -1960 + i * 120], [0, 1060, -2060 + i * 120], 520, 22));
   for (const side of [-1, 1]) {
-    // Trunnion caps, recoil cylinders and blue service bands.
-    y.add('hullDark', new THREE.CylinderGeometry(330, 330, 250, 20).rotateZ(Math.PI / 2).translate(side * 520, 0, 0));
-    y.add('hullDark', tube(105, 105, -900, 1500, side * 500, 250, 10), tube(105, 105, -900, 1500, side * 500, -250, 10));
-    y.add('hull', tube(150, 150, 1300, 1560, side * 500, 250, 10), tube(150, 150, 1300, 1560, side * 500, -250, 10));
-    y.add('accent', box(16, 130, 900, side * 756, 60, -1650));
-    ports(y, [side * 768, 250, -2050], [side * 768, 250, -1300], 18, 12);
-    ports(y, [side * 768, -190, -2050], [side * 768, -190, -1300], 14, 12);
+    // Trunnions, and the armoured recoil sleds that run beside the barrel.
+    y.add('hullDark', new THREE.CylinderGeometry(400, 400, 300, 12).rotateZ(Math.PI / 2).translate(side * 890, 0, 0));
+    y.add('hullDark', slab([{ z: -900, w: 120, top: 210, bottom: 210, x: side * 720 }, { z: 1500, w: 105, top: 170, bottom: 170, x: side * 560 }, { z: 2250, w: 40, top: 50, bottom: 50, x: side * 430 }], .45));
+    y.add('hull', slab([{ z: -380, w: 60, top: 150, bottom: 150, x: side * 830 }, { z: 1240, w: 56, top: 120, bottom: 120, x: side * 670 }, { z: 1620, w: 16, top: 40, bottom: 40, x: side * 610 }], .45));
+    y.add('accent', slab([{ z: 330, w: 12, top: 34, bottom: 34, x: side * 803 }, { z: 1060, w: 12, top: 30, bottom: 30, x: side * 735 }], .3));
+    ports(y, [side * 862, 330, -2030], [side * 902, 330, -1640], 9, 11);
+    ports(y, [side * 902, 330, -1330], [side * 860, 330, -900], 9, 11);
+    // The slot between the jaws: a thin live line, broken where the clamps cross it.
+    for (let i = 0; i < 6; i++) y.add('windows', heavy(box(18, 26, 470, side * (268 - i * 17), 0, 2260 + i * 590)));
   }
-  // Heat rejection along the breech roof.
-  for (let i = 0; i < 9; i++) y.add('hullDark', box(620, 190, 26, 0, 700, -2020 + i * 82));
-  // Barrel: the bore, four rails and the rings that hold them against each other.
-  y.add('hullDark', tube(118, 150, 400, mouth - 120, 0, 0, 12));
-  for (const [x, up] of [[-1, 1], [1, 1], [-1, -1], [1, -1]] as const) {
-    y.add('hull', slab([{ z: 700, w: 82, top: 82, bottom: 82, x: x * 205, y: up * 205 }, { z: 3400, w: 66, top: 66, bottom: 66, x: x * 180, y: up * 180 }, { z: mouth - 60, w: 48, top: 48, bottom: 48, x: x * 158, y: up * 158 }], .25));
-  }
-  for (let i = 0; i < 11; i++) {
-    const z = 1450 + i * 415, r = 355 - i * 9;
-    y.add(i % 3 === 2 ? 'hull' : 'hullDark', annulus(r * .62, r, 0, i % 3 === 2 ? 150 : 78, 12).rotateX(Math.PI / 2).translate(0, 0, z));
-    // Live coils between the rails.
-    y.add('windows', annulus(r * .40, r * .5, 0, 24, 12).rotateX(Math.PI / 2).translate(0, 0, z + 200));
-  }
-  y.add('hull', tube(300, 270, mouth - 330, mouth - 40, 0, 0, 12, true), annulus(150, 292, 0, 40, 12).rotateX(Math.PI / 2).translate(0, 0, mouth - 0));
-  y.add('accent', tube(306, 304, mouth - 230, mouth - 150, 0, 0, 12, true));
+  // The barrel: two great jaws of armour closed on the accelerator. The upper one runs on past the lower.
+  y.add('hullDark', heavy(slab([{ z: 300, w: 300, top: 250, bottom: 250 }, { z: mouth - 420, w: 165, top: 150, bottom: 150 }], .25)), tube(120, 140, mouth - 480, mouth, 0, 0, 12));
+  y.add('hull', heavy(slab([{ z: 480, w: 470, top: 250, bottom: 210, y: 300 }, { z: 2100, w: 400, top: 215, bottom: 175, y: 270 }, { z: 5150, w: 285, top: 150, bottom: 125, y: 205 },
+    { z: mouth - 170, w: 230, top: 120, bottom: 60, y: 160 }, { z: mouth - 10, w: 130, top: 40, bottom: 10, y: 150 }], .4)));
+  y.add('hull', heavy(slab([{ z: 480, w: 470, top: 210, bottom: 250, y: -300 }, { z: 2100, w: 400, top: 175, bottom: 215, y: -270 }, { z: 4850, w: 290, top: 128, bottom: 155, y: -210 },
+    { z: mouth - 560, w: 235, top: 60, bottom: 110, y: -175 }, { z: mouth - 330, w: 130, top: 10, bottom: 40, y: -160 }], .4)));
+  // Clamps: few and heavy. The last is the muzzle's own yoke.
+  for (const [z, w, h, d] of [[1880, 470, 540, 260], [3080, 400, 470, 210], [4180, 350, 410, 190]] as const)
+    y.add('hullDark', heavy(slab([{ z, w, top: h, bottom: h }, { z: z + d * .7, w: w * .99, top: h * .99, bottom: h * .99 }, { z: z + d, w: w * .86, top: h * .86, bottom: h * .86 }], .5)));
+  y.add('hull', heavy(slab([{ z: 4960, w: 330, top: 385, bottom: 385 }, { z: 5210, w: 335, top: 380, bottom: 380 }, { z: 5400, w: 235, top: 285, bottom: 285 }], .5)));
+  y.add('accent', heavy(slab([{ z: 5030, w: 336, top: 391, bottom: 391 }, { z: 5085, w: 337, top: 391, bottom: 391 }], .5)));
+  y.add('accent', tube(150, 150, mouth - 60, mouth - 20, 0, 0, 12));
   fit(y, id, { gardian: 62 });
-  return finish(y, id, [], muzzleOf(id, 'alliance_teraton_driver'));
+  return gunmetal(finish(y, id, [], muzzleOf(id, 'alliance_teraton_driver')));
 }
 
 export const ALLIANCE_EXPANSION_BUILDERS: Record<string, () => BuiltShip> = {

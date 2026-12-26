@@ -5,7 +5,7 @@ import type { FleetSetup } from './fleetSize';
 export function orbitalDefence(seed: number): FleetSetup {
   return {
     seed, rulesId:'prime_apex', rosterMode:'mass_effect', environment:'earth_orbit', location:'earth_orbit',
-    theatreLayout:'three_dimensional', orbitalGrid:true, startingDistanceKm:150, maxDuration:420,
+    theatreLayout:'multi_axis', orbitalGrid:true, startingDistanceKm:150, maxDuration:420,
     sideA:{faction:'alliance', name:'Sol orbital guard', formation:'defensive_screen', counts:{
       alliance_orbital_station:4, alliance_defence_platform:32, alliance_torpedo_platform:22,
       alliance_dreadnought:6, alliance_carrier:2, alliance_cruiser:15, alliance_frigate:27, alliance_fighter:48,
@@ -22,7 +22,7 @@ export function orbitalDefence(seed: number): FleetSetup {
 export function lunarDefence(seed: number): FleetSetup {
   return {
     seed, rulesId:'prime_apex', rosterMode:'mass_effect', environment:'deep_space', location:'luna_orbit',
-    theatreLayout:'three_dimensional', orbitalGrid:true, startingDistanceKm:200, maxDuration:480,
+    theatreLayout:'multi_axis', orbitalGrid:true, startingDistanceKm:200, maxDuration:480,
     sideA:{faction:'alliance', name:'Luna garrison', formation:'defensive_screen', counts:{
       alliance_teraton_gun:4, alliance_orbital_station:3, alliance_defence_platform:26, alliance_torpedo_platform:18,
       alliance_dreadnought:5, alliance_carrier:2, alliance_cruiser:14, alliance_frigate:24, alliance_fighter:36,

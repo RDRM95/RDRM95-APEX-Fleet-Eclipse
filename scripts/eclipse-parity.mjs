@@ -18,25 +18,30 @@ assert.equal(manifest.source,from);
 const reviewed = {
   'src/audio/battle.ts': 'f4da540e5ff0170db7ecc3c213d247fa7530acdf4858d817c86e7b30ad9c662c',
   'src/audio/engine.ts': '18c48efb5fa0b8b028014cf23d51d5c4aef7daa19fcf2d7a033ea3c15753555b',
-  'src/scenarios/index.ts': '4472f1cf15ea724fe4e40414210c82087d06098bfc8b906c092d9262f77ffc0e',
-  'src/simulation/ai.ts': 'e20450d8d2cd28686218cdc487966204b6b861e3a55578bde4afa941a6b1f40a',
-  'src/simulation/command.ts': 'c9dc7a3943e36a50ad66bd648e52e1b986a040d7be108672fe2d45d524e3f0b0',
+  'src/scenarios/index.ts': '766d45db13935468e2d44fba4c933b559c1bfabcf2ff9fcee8674a8949a712ff',
+  'src/simulation/ai.ts': 'dd6fe79ed3e9b8bfeb2dc18d6024ca32d69e99c864a5e1139efef1a84935bb3a',
+  'src/simulation/command.ts': '6f091abe7f54d787798fd274a9dae804c6544e0dfc6a0247c61c7d186afc5e86',
   'src/simulation/commandCalls.ts': '00f814569ead4c8e5d8f3068e49b32c32b84cf81bd1e54dbbb352db4ab98f9a5',
-  'src/simulation/battle.ts': '0de6cf331274a99996afeb0fa12cb2d1dc4867878c9216da56c686d3b749ba18',
+  'src/simulation/battle.ts': 'e50d8368e907f694417d6bb7396a1ea17a7d6e9e26aae0aa60abdad8796cab59',
   'src/simulation/battleLike.ts': '9ba24dd4c95ac88ad53313197a0561d5332c7e32fc77827f0138cf24b9166108',
   'src/simulation/remoteBattle.ts': '7ad1779d4840f23a9e495c6bfd50fdee9a60fcd3d14db111b8c921b8b3e0dd73',
   'src/simulation/simWorkerCore.ts': '596302d0f97321a8c4d5d3857dee039971a19d66d89098f48ec33847315a25b9',
-  'src/simulation/defence.ts': 'f3ce05ed710bd213a840f4da1b4c2958821bd2fc184c02f783e4a8551e04f50e',
+  'src/simulation/defence.ts': 'c007c92f26aa32e37bb3756748e4e015525e3aa49e4cea816fe3c5e774efab73',
   'src/simulation/separation.ts': 'c439a8053cdb2cd3183705b1273f07b567fd0666060b570180f25ca62bf76175',
-  'src/simulation/types.ts': 'a7638eb2f22e674f1b1df244c1829f38931774ab9d90c1e55f2b8ff5ab96713e',
+  'src/simulation/types.ts': '65cf51bf4513cae1a1552e3b54ed3c19ce2b47ace8915e4a3dba144a79c49e92',
   'src/simulation/missileField.ts': 'a4b301248ebd1105e8daf7f7f1cd2e7024a154356e2d53193c9b9ac833200e1e',
-  'src/data/allianceExpansion.ts': '8c071d85b42025386c5dcfcf18968273f9d1eba656ec0e89c63c968d044ce79f',
+  'src/data/allianceExpansion.ts': '4dbec0a7f7bc4b9963e23661eec89ccd9fe2b883c1dc0cce5a5c4d67a01ed25d',
   'src/rendering/refit/naval.ts': 'f0d277ccc99f5d7a44ffe593c90743929d671bcda8e8241c7a9b3dc6a5b5ae31',
   'src/rendering/refit/skin.ts': '438f7a5158a39e953e484eb76f845e7abc26ccdfeef01d2ef9075e6bdb1d87fb',
-  'src/rendering/ships/allianceExpansion.ts': 'd79f079073f3884ef7c7cdb7375e831fee2bf6eb7ba9aa53d592396ca1d9b747',
+  'src/rendering/ships/allianceExpansion.ts': '1345942d7809e8d1dd04f2a1f833a0b788551dcc67aca65fc0730f2c2223d28d',
   'src/simulation/engagementRange.ts': '067af919144b07032e25b8860b5b78d9ca1a6863a4af23f058491509af5304ea',
   'src/simulation/surface.ts': '7fac30f4ca57c28c78701b0fff41096cdd5a6fbad67292468e1f6b3f050a4852',
+  'src/scenarios/approaches.ts': '92e325e9b963755591d4ffc88d332511cb9dc26115b524955c106a542ecd14f3',
+  'src/scenarios/theatre.ts': '5132de4b0e46bbf51254c750e60034c0a925900539654b2722b2d9c6e4be9b06',
+  'src/simulation/reaperDoctrine.ts': '8abf85fc9872075ea0ecc29527e8e018ca9ed98c737254679a9e921a6324a09e',
 };
+assert.equal(manifest.files['src/scenarios/theatre.ts'],'00db05564819fded0fa6c7be7d882e1de0db578a1b62c649e019ec10202a8fd7');
+assert.equal(manifest.files['src/simulation/reaperDoctrine.ts'],'748ce003aa48fce8d03246236921c42bcb8c8f328eef2776767f9d3a883f594a');
 assert.equal(manifest.files['src/data/allianceExpansion.ts'],'695799f769c11bd71fafa43ecef0491f088cf0ac2e0ffd821b749d62e57dda4e');
 assert.equal(manifest.files['src/rendering/refit/naval.ts'],'f8a933d0cdfc00bb72299b201acfc6c71b092568b55b8beeeeea8207418f329c');
 assert.equal(manifest.files['src/rendering/refit/skin.ts'],'f1046651d0550f98088aa3aa9304344beb6c5f553c94f8dfcc957f809cf0a4de');

@@ -249,8 +249,8 @@ export const ALLIANCE_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
     crewQuality: 1.1,
     hardpoints: [
       { weaponId: 'alliance_teraton_driver', offset: [0, 0, 5990], facing: 0, count: 1 },
-      { weaponId: 'alliance_station_gardian', offset: [760, 560, -900], facing: 0, count: 3 },
-      { weaponId: 'alliance_station_gardian', offset: [-760, 560, -900], facing: 0, count: 3 },
+      { weaponId: 'alliance_station_gardian', offset: [610, 700, -900], facing: 0, count: 3 },
+      { weaponId: 'alliance_station_gardian', offset: [-610, 700, -900], facing: 0, count: 3 },
     ],
     pointValue: 9000,
     description:

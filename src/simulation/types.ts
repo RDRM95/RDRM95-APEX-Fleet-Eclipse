@@ -97,6 +97,8 @@ export interface FleetSpec {
   initialOrder?: Partial<FleetOrders>;
   /** Seconds after battle start when the fleet arrives (0 = present at start). */
   arrivalTime?: number;
+  /** It has a line of approach of its own, from where it deploys: it closes along that, not on a level it is given. */
+  approach?: boolean;
   /** Player can command this fleet. */
   playerControlled?: boolean;
   /** Scenario-level technology override for this fleet (e.g. Reaper-upgraded geth). Merged over the faction's rules. */

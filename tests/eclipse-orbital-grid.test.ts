@@ -25,7 +25,8 @@ describe('orbital guard',()=>{
     const span=(xs:number[])=>Math.max(...xs)-Math.min(...xs);
     expect(span(fixed.map(s=>s.pos.y))).toBeGreaterThan(8);
     expect(span(fixed.map(s=>s.pos.z))).toBeGreaterThan(3);
-    const front=Math.max(...sim.ships.filter(s=>s.side==='A'&&!isFixedDefence(s.classId)).map(s=>s.pos.z+s.radiusKm));
+    // Ahead of their own garrison. The wings are off on other bearings, not behind the grid.
+    const front=Math.max(...sim.ships.filter(s=>s.fleetId==='custom-a'&&!isFixedDefence(s.classId)).map(s=>s.pos.z+s.radiusKm));
     let clearance=Infinity;
     for(const s of fixed) {
       expect(s.pos.z-s.radiusKm).toBeGreaterThan(front);

@@ -67,7 +67,7 @@ const DEFAULT_INPUT: CustomBattleInput = {
   rulesId: 'canon_me3',
   rosterMode: 'mass_effect',
   environment: 'deep_space',
-  theatreLayout: 'three_dimensional',
+  theatreLayout: 'multi_axis',
   startingDistanceKm: 76,
   sideA: { faction: 'alliance', name: 'Alliance Task Force', formation: 'line_abreast', counts: { alliance_dreadnought: 8, alliance_carrier: 1, alliance_cruiser: 16, alliance_frigate: 30, alliance_frigate_thanix: 1 } },
   sideB: { faction: 'reaper', name: 'Reaper harvest group', formation: 'strike_wedge', counts: { reaper_capital: 4, reaper_destroyer: 8, harbinger: 0 } },
@@ -627,10 +627,11 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
               el('small', { class: 'dim', style: { gridColumn: '1 / -1' } }, 'Replaces fleets and waves · 54 km · Keeps battlefield'),
             ]),
             el('label', { class: 'field' }, ['Battlespace layout', el('select', { 'data-action': 'theatre-layout', onchange: (e: Event) => {
-              input.theatreLayout = (e.target as HTMLSelectElement).value as 'three_dimensional' | 'legacy_plane';
+              input.theatreLayout = (e.target as HTMLSelectElement).value as Setup['theatreLayout'];
             } }, [
-              el('option', { value: 'three_dimensional', selected: input.theatreLayout === 'three_dimensional' }, 'OPEN 3D — MULTI-LEVEL FLEETS'),
-              el('option', { value: 'legacy_plane', selected: input.theatreLayout !== 'three_dimensional' }, 'ORIGINAL — REPLAY COMPATIBLE'),
+              el('option', { value: 'multi_axis', selected: input.theatreLayout === 'multi_axis' }, 'MULTIPLE APPROACHES — WINGS HIGH, LOW, ABEAM'),
+              el('option', { value: 'three_dimensional', selected: input.theatreLayout === 'three_dimensional' }, 'SINGLE FRONT — MULTI-LEVEL FLEETS'),
+              el('option', { value: 'legacy_plane', selected: !input.theatreLayout || input.theatreLayout === 'legacy_plane' }, 'ORIGINAL — REPLAY COMPATIBLE'),
             ])]),
             el('label', { class:'field' }, ['Fixed defences', el('select', {
               'data-action':'defence-layout', onchange:(e:Event)=>{

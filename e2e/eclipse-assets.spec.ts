@@ -16,7 +16,7 @@ test('Compare waves, pin a fleet across universes and keep the estimate separate
   };
   await open();
   await action('preset-orbital-grid').click();
-  await expect(action('flight-reserves')).toContainText('144 fighters / 80 Oculus');
+  await expect(action('flight-reserves')).toContainText('144 fighters / 128 Oculus');
   await shot('assets-builder');
   const startingScore = await wa('total-A').textContent().then(t=>t!);
   const field = page.locator('[data-count="sideA:alliance_dreadnought"]');
