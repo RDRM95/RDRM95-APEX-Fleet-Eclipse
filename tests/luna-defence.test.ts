@@ -1,3 +1,6 @@
+import { Vector3 } from "three";
+import { SurfaceWorks } from "@/rendering/surfaceWorks";
+import { seatSurfaceGuns } from "@/simulation/surface";
 import { describe, expect, it } from 'vitest';
 import { distance, normalize, sub, v3, dot } from '@/core/vec3';
 import { SHIP_CLASSES } from '@/data/ships';
@@ -105,4 +108,69 @@ describe('orbital grid fire control', () => {
     for (const p of posts) expect(links.filter(l => l.a === p || l.b === p).length).toBeGreaterThanOrEqual(2);
     expect(links.every(l => l.a.side === l.b.side && l.a !== l.b)).toBe(true);
   });
+});
+
+it('keeps the lunar turntable aligned with the barrel between ticks on sloping ground', () => {
+  const sim = new BattleSimulation(config()), gun = guns(sim)[0];
+  gun.prevHeading = v3(0, .8, .6);
+  gun.heading = v3(.6, .8, 0);
+  const works = new SurfaceWorks();
+  works.update([gun], LUNA_CENTRE, () => false, .5);
+  const table = works.group.getObjectByName('turntable')!;
+  const pivot = table.localToWorld(new Vector3(0, TRUNNION_KM * 10, 0));
+  expect(pivot.distanceTo(new Vector3().copy(gun.pos).multiplyScalar(10))).toBeLessThan(1e-7);
+  expect(table.getWorldDirection(new Vector3()).distanceTo(new Vector3(1, 0, 1).normalize())).toBeLessThan(1e-7);
+  works.dispose();
+});
+
+it('does not put a later lunar battery across an occupied site', () => {
+  const sim = new BattleSimulation(config()), group = guns(sim);
+  const compact = { ...sim.surface!, corridor: false };
+  seatSurfaceGuns(group.slice(0, 3), sim.fleets, 0, compact);
+  const original = group.slice(0, 3).map(s => ({ ...s.pos }));
+  seatSurfaceGuns(group, sim.fleets, 3, compact);
+  expect(group.slice(0, 3).map(s => s.pos)).toEqual(original);
+  for (const p of original) expect(distance(group[3].pos, p)).toBeGreaterThan(13);
+});
+
+it('places the two wings on opposite sides of the terminator and retains the compact option', () => {
+  const spread = guns(new BattleSimulation(config())).map(g => g.pos.x);
+  const compact = guns(new BattleSimulation(config(52, {lunaLayout:'compact'}))).map(g => g.pos.x);
+  expect(spread.filter(x => x < 0)).toHaveLength(2);
+  expect(spread.filter(x => x > 0)).toHaveLength(2);
+  expect(Math.max(...spread) - Math.min(...spread)).toBeGreaterThan(3 * (Math.max(...compact) - Math.min(...compact)));
+});
+
+it('shares static geometry and keeps the number of draw objects per site bounded', () => {
+  const sim = new BattleSimulation(config()), works = new SurfaceWorks();
+  works.update(guns(sim), LUNA_CENTRE, () => false);
+  const [first, second] = works.group.children;
+  expect(first.children[0]).toHaveProperty('geometry');
+  expect((first.children[0] as import('three').Mesh).geometry).toBe((second.children[0] as import('three').Mesh).geometry);
+  let meshes = 0;
+  first.traverse(o => { if (o.type === 'Mesh') meshes++; });
+  expect(meshes).toBeLessThanOrEqual(14);
+  works.dispose();
+});
+
+it('fires beyond the previous range at maximum builder distance and isolates AU payloads', () => {
+  const setup = lunarDefence(52);
+  const sim = new BattleSimulation(config(52, {startingDistanceKm:600, ftlApproach:'off', lunarNuclear:true,
+    sideA:{...setup.sideA, counts:{alliance_teraton_gun:4}}, extraA:[],
+    sideB:{...setup.sideB, counts:{reaper_capital:5}}}));
+  const main = guns(sim)[0].weapons[0].def;
+  const standard = guns(new BattleSimulation(config()))[0].weapons[0].def;
+  expect(main.warhead).toBe('nuclear');
+  expect(standard.warhead).toBeUndefined();
+  expect(main.blast!.radius).toBeGreaterThan(standard.blast!.radius);
+  expect(main.damage).toBeLessThan(standard.damage);
+  let far = 0;
+  while (!sim.finished && sim.time < 25) {
+    sim.step();
+    for (const p of sim.projectiles) if (p.weapon.id === main.id) {
+      const target = sim.getShip(p.intendedTargetId)!;
+      far = Math.max(far, distance(sim.getShip(p.shooterId)!.pos, target.pos));
+    }
+  }
+  expect(far).toBeGreaterThan(120);
 });

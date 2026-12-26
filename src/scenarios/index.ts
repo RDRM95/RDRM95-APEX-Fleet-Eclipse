@@ -690,6 +690,8 @@ export interface CustomBattleInput {
   theatreLayout?: 'multi_axis' | 'three_dimensional' | 'legacy_plane';
   /** Opt-in only. Original deployments and saved scenarios retain their positions. */
   orbitalGrid?: boolean;
+  lunaLayout?: 'corridor' | 'compact';
+  lunarNuclear?: boolean;
   rulesId: string;
   /** Explicit UI roster selection; old setups default to Mass Effect. */
   rosterMode?: 'mass_effect' | 'multiverse';
@@ -801,6 +803,8 @@ export function buildCustomBattle(input: CustomBattleInput, rules?: RuleSet): Ba
     perspectiveSide: 'A',
     objective: 'Destroy the enemy force.',
     worldState: { theatre_layout: input.theatreLayout ?? 'legacy_plane',
+      ...(input.lunaLayout ? { luna_layout: input.lunaLayout } : {}),
+      ...(input.lunarNuclear ? { lunar_payload: 'nuclear' } : {}),
       ...(input.orbitalGrid ? { defence_grid: 'orbital' } : {}) },
     fleets: withSurfaceBatteries(fleets).filter(f => f.ships.length > 0),
   };

@@ -10,7 +10,7 @@ import type { BattleConfig, FleetState, ShipState } from './types';
  * Distances here are simulation kilometres (the same ones hulls are measured
  * in), so the Moon is its true size and the view draws it where this says.
  */
-export interface BattleSurface { centre: Vec3; radiusKm: number }
+export interface BattleSurface { corridor?: boolean; centre: Vec3; radiusKm: number }
 
 export const LUNA_RADIUS_KM = 1737;
 /** Height of the battle plane above the regolith. */
@@ -20,7 +20,7 @@ const LUNA: BattleSurface = { centre: v3(0, -(LUNA_RADIUS_KM + LUNA_ALTITUDE_KM)
 /** The same condition battleLocation applies to a custom engagement. */
 export function battleSurface(config: Pick<BattleConfig, 'environment' | 'scenarioId' | 'worldState'>): BattleSurface | undefined {
   return config.environment === 'deep_space' && config.worldState?.orbitalLocation === 'luna_orbit' &&
-    (config.scenarioId === 'custom' || config.scenarioId.startsWith('apex-')) ? LUNA : undefined;
+    (config.scenarioId === 'custom' || config.scenarioId.startsWith('apex-')) ? { ...LUNA, corridor: config.worldState.luna_layout !== 'compact' } : undefined;
 }
 
 const SURFACE_CLASSES = new Set(['alliance_teraton_gun']);
@@ -50,6 +50,14 @@ export function surfaceSites(count: number, axis: Vec3, surface: BattleSurface):
   const sites: Vec3[] = [];
   const perArc = 6;
   for (let i = 0; i < count; i++) {
+    if (surface.corridor) {
+      // Alternate across the terminator. Adding a wave never re-centres earlier pairs.
+      const pair = Math.floor(i / 2), lane = pair % 4, row = Math.floor(pair / 4);
+      const side = (i % 2 ? 1 : -1) * (42 + 43 * lane + 10 * (row % 2));
+      const depth = -14 - 14 * lane - 34 * row;
+      sites.push(onGround(surface, across.x * side + axis.x * depth, across.z * side + axis.z * depth, TRUNNION_KM));
+      continue;
+    }
     const arc = Math.floor(i / perArc), n = Math.min(perArc, count - arc * perArc), k = i % perArc;
     const slot = (k % 2 ? 1 : -1) * Math.ceil((k + (n % 2 ? 0 : 1)) / 2) + (n % 2 ? 0 : k % 2 ? -.5 : .5);
     const side = slot * 17 + (arc % 2 ? 8.5 : 0);
@@ -59,17 +67,28 @@ export function surfaceSites(count: number, axis: Vec3, surface: BattleSurface):
   return sites;
 }
 
-/** Stand newly deployed guns on the ground. Returns whether any were placed. */
+/** Stand newly deployed guns on the ground. Existing sites stay occupied, including wrecks. */
 export function seatSurfaceGuns(ships: readonly ShipState[], fleets: ReadonlyMap<string, FleetState>, first: number, surface: BattleSurface): void {
   for (const side of ['A', 'B'] as const) {
     const guns = ships.filter(s => s.side === side && isSurfaceGun(s.classId));
     if (!guns.some(s => ships.indexOf(s) >= first)) continue;
     const { heading } = fleets.get(guns[0].fleetId)!.spec;
     const axis = normalize(v3(heading.x, 0, heading.z));
+    // Adding one gun changes the parity of an arc, shifting its proposed
+    // slots by half a spacing. Reserve earlier sites before seating a wave.
+    const occupied = guns.filter(s => ships.indexOf(s) < first).map(s => s.pos);
     const sites = surfaceSites(guns.length, axis, surface);
+    let spare: Vec3[] | undefined;
+    const clear = (site: Vec3) => occupied.every(p => Math.hypot(site.x - p.x, site.z - p.z) >= 14);
     guns.forEach((s, i) => {
       if (ships.indexOf(s) < first) return;
-      s.pos = sites[i];
+      let site = sites[i];
+      if (!clear(site)) {
+        spare ??= surfaceSites(6 * (Math.ceil(guns.length / 6) + 1), axis, surface);
+        site = sites.find(clear) ?? spare.find(clear) ?? site;
+      }
+      occupied.push(site);
+      s.pos = site;
       s.prevPos = { ...s.pos };
       s.openingSlot = undefined;
       // Laid high, toward the enemy, before there is anything to track.

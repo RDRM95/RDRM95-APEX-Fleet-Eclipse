@@ -29,7 +29,7 @@ function impacts(): Crater[] {
     const r = 16 + 190 * rng.next() ** 4;
     const x = Math.cos(angle) * out, z = Math.sin(angle) * out;
     // The gun belt is graded ground: nothing large enough to swallow a battery.
-    if (Math.abs(x) < 720 + r && Math.abs(z) < 460 + r && r > 24) continue;
+    if (Math.abs(x) < 1020 + r && Math.abs(z) < 520 + r && r > 24) continue;
     craters.push({ x, z, r, depth: Math.min(34, r * .27) });
   }
   return craters;
@@ -153,7 +153,7 @@ export function makeLuna(quality: OrbitQuality, hdr: boolean, sun: T.Vector3, ho
         vec3 n = normalize(normalize(relief)-east*slope.x-south*slope.y);
         float mu0 = max(0.,dot(n,sun)), mu = max(0.,-dot(n,v));
         // Ground beyond the terminator stays dark whatever its slope.
-        mu0 *= smoothstep(-.03,.09,dot(up,sun));
+        mu0 *= smoothstep(-.002,.022,dot(up,sun));
         float lit = mu0*.95+.42*mu0/max(.05,mu0+mu);
         vec3 albedo = mix(vec3(.30,.31,.33),vec3(.56,.55,.535),smoothstep(.36,.66,broad.g*.6+broad.b*.4));
         if (mapped) {

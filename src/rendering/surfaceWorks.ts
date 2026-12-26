@@ -1,3 +1,4 @@
+import { merge } from './geometry';
 import * as THREE from 'three';
 import type { ShipState } from '@/simulation/types';
 import { isSurfaceGun, TRUNNION_KM } from '@/simulation/surface';
@@ -54,6 +55,7 @@ function regolith(): THREE.DataTexture {
 
 export class SurfaceWorks {
   readonly group = new THREE.Group();
+  private readonly foundation = new Map<THREE.Material, THREE.BufferGeometry>();
   private readonly works = new Map<string, Works>();
   private readonly geometry: Record<string, THREE.BufferGeometry> = {};
   private readonly kit: Kit = {
@@ -65,6 +67,7 @@ export class SurfaceWorks {
     blue: new THREE.MeshStandardMaterial({ color: 0x2360a8, roughness: .5, metalness: .3 }),
     pit: new THREE.MeshStandardMaterial({ color: 0x07090b, roughness: 1, metalness: 0 }),
   };
+  private readonly yaw = new THREE.Quaternion();
   private readonly out = new THREE.Vector3();
   private readonly burnt = new THREE.MeshStandardMaterial({ color: 0x1b1a1b, roughness: .95, metalness: .3 });
 
@@ -113,33 +116,53 @@ export class SurfaceWorks {
       if (material === kit.light || material === kit.warn) lights.push(mesh);
       return mesh;
     };
-    add(root, 'wall', kit.rock);
-    add(root, 'floor', kit.dark);
-    add(root, 'fort', kit.armour);
-    add(root, 'lamp', kit.light);
-    for (let i = 0; i < 12; i++) {
-      const bay = new THREE.Group();
-      bay.rotation.y = (i + .5) / 12 * 2 * Math.PI;
-      root.add(bay);
-      if (i % 2) {
-        add(bay, 'bank', i % 4 === 3 ? kit.dark : kit.armour);
-        for (const x of [-3, -1, 1, 3]) add(bay, 'fin', kit.dark).position.x = x;
-        add(bay, 'port', kit.light);
-      } else {
-        add(bay, 'gun', kit.dark);
-        for (const x of [-.7, .7]) add(bay, 'barrel', kit.dark).position.x = x;
+    // Bake the stationary structures once. Every site shares the same five
+    // foundation meshes, while its turntable and blackout state stay independent.
+    if (!this.foundation.size) {
+      add(root, 'wall', kit.rock);
+      add(root, 'floor', kit.dark);
+      add(root, 'fort', kit.armour);
+      add(root, 'lamp', kit.light);
+      for (let i = 0; i < 12; i++) {
+        const bay = new THREE.Group();
+        bay.rotation.y = (i + .5) / 12 * 2 * Math.PI;
+        root.add(bay);
+        if (i % 2) {
+          add(bay, 'bank', i % 4 === 3 ? kit.dark : kit.armour);
+          for (const x of [-3, -1, 1, 3]) add(bay, 'fin', kit.dark).position.x = x;
+          add(bay, 'port', kit.light);
+        } else {
+          add(bay, 'gun', kit.dark);
+          for (const x of [-.7, .7]) add(bay, 'barrel', kit.dark).position.x = x;
+        }
       }
+      // Reactors stand clear of the wall, each with its own berm, and feed the banks through the ground.
+      for (const [angle, out] of [[.55, 122], [2.35, 128], [3.9, 120]] as const) {
+        const site = new THREE.Group();
+        site.position.set(Math.sin(angle) * out, -3, Math.cos(angle) * out);
+        site.rotation.y = angle;
+        root.add(site);
+        add(site, 'collar', kit.rock); add(site, 'dome', kit.armour);
+        const run = add(site, 'conduit', kit.dark); run.position.set(0, .6, -24);
+        const mast = add(site, 'mast', kit.dark); mast.position.set(9, 0, 6);
+        const beacon = add(site, 'beacon', kit.warn); beacon.position.copy(mast.position);
+      }
+      root.updateMatrixWorld(true);
+      const parts = new Map<THREE.Material, THREE.BufferGeometry[]>();
+      root.traverse(node => {
+        if (!(node instanceof THREE.Mesh)) return;
+        const list = parts.get(node.material) ?? [];
+        list.push(node.geometry.clone().applyMatrix4(node.matrixWorld));
+        parts.set(node.material, list);
+      });
+      for (const [material, geometries] of parts) this.foundation.set(material, merge(geometries));
+      root.clear();
+      lights.length = 0;
     }
-    // Reactors stand clear of the wall, each with its own berm, and feed the banks through the ground.
-    for (const [angle, out] of [[.55, 122], [2.35, 128], [3.9, 120]] as const) {
-      const site = new THREE.Group();
-      site.position.set(Math.sin(angle) * out, -3, Math.cos(angle) * out);
-      site.rotation.y = angle;
-      root.add(site);
-      add(site, 'collar', kit.rock); add(site, 'dome', kit.armour);
-      const run = add(site, 'conduit', kit.dark); run.position.set(0, .6, -24);
-      const mast = add(site, 'mast', kit.dark); mast.position.set(9, 0, 6);
-      const beacon = add(site, 'beacon', kit.warn); beacon.position.copy(mast.position);
+    for (const [material, geometry] of this.foundation) {
+      const piece = new THREE.Mesh(geometry, material);
+      root.add(piece);
+      if (material === kit.light || material === kit.warn) lights.push(piece);
     }
     add(carriage, 'table', kit.dark);
     add(carriage, 'slot', kit.pit);
@@ -151,6 +174,7 @@ export class SurfaceWorks {
       carriage.add(cheek);
       add(cheek, 'tower', kit.armour); add(cheek, 'hub', kit.dark); add(cheek, 'stripe', kit.blue);
     }
+    carriage.name = 'turntable';
     root.add(carriage);
     this.group.add(root);
     const works = { root, carriage, lights, dead: false };
@@ -159,7 +183,7 @@ export class SurfaceWorks {
   }
 
   /** `down`: the gun's hull has gone, and what is left of it can be laid in its place. */
-  update(ships: readonly ShipState[], centre: THREE.Vector3, down: (ship: ShipState) => boolean): void {
+  update(ships: readonly ShipState[], centre: THREE.Vector3, down: (ship: ShipState) => boolean, alpha = 1): void {
     for (const ship of ships) {
       if (!isSurfaceGun(ship.classId)) continue;
       const works = this.works.get(ship.id) ?? this.raise(ship);
@@ -171,7 +195,15 @@ export class SurfaceWorks {
       root.quaternion.setFromUnitVectors(UP, out);
       root.position.copy(centre).addScaledVector(out, height - TRUNNION_KM * KM);
       if (ship.alive) {
-        if (Math.hypot(ship.heading.x, ship.heading.z) > .02) carriage.rotation.y = Math.atan2(ship.heading.x, ship.heading.z);
+        // The foundation follows the Moon, but the barrel is rendered in world
+        // space. Match its interpolated bearing and rotate about the same pivot.
+        const x = THREE.MathUtils.lerp(ship.prevHeading.x, ship.heading.x, alpha);
+        const z = THREE.MathUtils.lerp(ship.prevHeading.z, ship.heading.z, alpha);
+        const yaw = Math.abs(x) + Math.abs(z) > 1e-9 ? Math.atan2(x, z) : 0;
+        carriage.quaternion.copy(root.quaternion).invert().multiply(this.yaw.setFromAxisAngle(UP, yaw));
+        const h = TRUNNION_KM * KM;
+        carriage.position.set(0, -h, 0).applyQuaternion(carriage.quaternion);
+        carriage.position.y += h;
       } else if (!works.dead && down(ship)) this.fell(works, ship.classId);
     }
   }
@@ -194,6 +226,7 @@ export class SurfaceWorks {
 
   dispose(): void {
     this.clear();
+    for (const g of this.foundation.values()) g.dispose();
     for (const g of Object.values(this.geometry)) g.dispose();
     (this.kit.rock as THREE.MeshStandardMaterial).map?.dispose();
     for (const m of [...Object.values(this.kit), this.burnt]) m.dispose();

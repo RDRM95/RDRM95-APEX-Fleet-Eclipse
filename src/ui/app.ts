@@ -897,6 +897,7 @@ export class BattleController {
         const shooter=this.sim.getShip(e.shipId);
         if(shooter&&isMainGunShot(shooter,e.weaponIndex)){
           const kind=shooter.weapons[e.weaponIndex].def.kind;
+          if (e.weaponId === 'alliance_teraton_driver') { audio.play('teraton', 0, .72, 0, undefined, undefined, true); return; }
           if (this.acoustics.signature(shooter, e.weaponIndex, true)) return;
           if (shooter.faction === 'reaper' && isReaperStream(e.weaponId)) this.acoustics.reaperStream(shooter, e.weaponIndex, true);
           else if (e.weaponId !== 'klendagon_rift') audio.play(kind==='reaper_beam'?'gunner_beam':
@@ -925,7 +926,8 @@ export class BattleController {
         if (!s || this.acoustics.signature(s, e.weaponIndex)) break;
         if (e.kind === 'mass_accelerator') {
           const w = s.weapons[e.weaponIndex];
-          if (w?.def.pierce) this.acoustics.emit('rail_fire', s.pos, 1);
+          if (w?.def.id === 'alliance_teraton_driver') this.acoustics.emit('teraton', s.pos, 1);
+          else if (w?.def.pierce) this.acoustics.emit('rail_fire', s.pos, 1);
           else if (w && w.def.damage >= 600) this.acoustics.emit('ma_large', s.pos, 1);
           else this.acoustics.emit('ma_small', s.pos, s.role === 'fighter' ? 0.14 : 0.6);
         } else if (s.faction === 'reaper' && isReaperStream(e.weaponId)) this.acoustics.reaperStream(s, e.weaponIndex, false);

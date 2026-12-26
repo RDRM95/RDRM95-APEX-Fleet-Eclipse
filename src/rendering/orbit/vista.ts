@@ -131,6 +131,7 @@ function starfield(uniforms: Record<string, T.IUniform>, count: number, hdr: boo
 
 export interface Orbit {
   name: string
+  terminator?: boolean
   region: number
   style: PlanetStyle
   radius: number
@@ -170,7 +171,7 @@ export function orbitalVista(profile: Orbit, hdr: boolean, quality: OrbitQuality
 
   const toWorld = new T.Quaternion()
   const centre = profile.position.clone()
-  const sun = region === 18 || region === 19 ? unit(-.87,.42,.34) : unit(.55, .35, -.75)
+  const sun = profile.terminator ? unit(1,0,0) : region === 18 || region === 19 ? unit(-.87,.42,.34) : unit(.55, .35, -.75)
   const moonCentre = profile.satellite?.position ?? moonPosition(region)
   const moon = moonCentre.clone().normalize()
   const companionCentre = secondaryMoonPosition()

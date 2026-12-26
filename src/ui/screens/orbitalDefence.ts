@@ -21,7 +21,7 @@ export function orbitalDefence(seed: number): FleetSetup {
  * it. The enemy opens beyond the platforms' reach and inside the guns'. */
 export function lunarDefence(seed: number): FleetSetup {
   return {
-    seed, rulesId:'prime_apex', rosterMode:'mass_effect', environment:'deep_space', location:'luna_orbit',
+    seed, rulesId:'prime_apex', rosterMode:'mass_effect', environment:'deep_space', location:'luna_orbit', lunaLayout:'corridor', lunarNuclear:false,
     theatreLayout:'multi_axis', orbitalGrid:true, startingDistanceKm:200, maxDuration:480,
     sideA:{faction:'alliance', name:'Luna garrison', formation:'defensive_screen', counts:{
       alliance_teraton_gun:4, alliance_orbital_station:3, alliance_defence_platform:26, alliance_torpedo_platform:18,

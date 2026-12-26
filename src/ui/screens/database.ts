@@ -90,7 +90,7 @@ export function renderDatabase(app: App, preview?: { ship: string; pose: string 
             el('td', { title: `${w.arc}° firing arc; mount count is a simulation estimate.` }, `${hp.count} × ${mountFacing(hp.facing, w.arc)}`),
             el('td', { class: 'num', style: changed ? { color: 'var(--orange)' } : {} }, `${fmtNum(w.damage)}${w.beamDuration ? ` /s × ${w.beamDuration}s` : ''}`),
             cycle,
-            el('td', { class: 'num' }, `${fmtNum(w.range)} km`),
+            el('td', { class: 'num' }, w.id === 'alliance_teraton_driver' ? 'Map-wide · Luna' : `${fmtNum(w.range)} km`),
             el('td', { class: 'num' }, w.penetration.toFixed(2) + (w.armourBypass ? ` (+${fmtNum(w.armourBypass * 100)}% bypass)` : '')),
           ]);
         })),

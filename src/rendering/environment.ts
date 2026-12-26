@@ -401,7 +401,8 @@ export function buildEnvironment(env: LocationId, hdr = false, quality: OrbitQua
   worldState?: Readonly<Record<string,string>>): EnvironmentBuild {
   const site = SOL_SITES.find(s => s.id === worldState?.system_site);
   const profile = site ? systemOrbit(site) : theatres[env];
-  const result = orbitalVista(profile, hdr, quality);
+  const corridor = !site && env === 'luna_orbit' && worldState?.luna_layout !== 'compact';
+  const result = orbitalVista(corridor ? { ...profile, terminator: true } : profile, hdr, quality);
   if (site?.id === 'saturn') result.group.add(saturnRings(profile.position, profile.radius, result.sunDirection, hdr));
   if (site && worldState?.system_feature === 'citadel') {
     const station = makeCitadel(.5);

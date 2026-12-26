@@ -94,6 +94,8 @@ import type {
 } from './types';
 
 export const SIM_DT = 0.05;
+// Keep range finite for replay JSON, AI scoring and spatial queries. Beyond any playable arena.
+const LUNAR_REACH = 1_000_000;
 /** The most Oculus one ship can be given by its fleet's orders, and the most a fleet so ordered puts in the air. */
 export const OCULUS_SHIP_LIMIT = 24, OCULUS_FLEET_LIMIT = 160;
 
@@ -485,6 +487,15 @@ export class BattleSimulation implements AiContext, CommandHost {
         def.accuracy = Math.min(.95, def.accuracy + optics.accuracy);
       }
       if (nominal.blast) def.blast = { ...nominal.blast, radius: nominal.blast.radius * S };
+      if (this.surface && def.id === 'alliance_teraton_driver') {
+        def.range = LUNAR_REACH;
+        if (this.config.worldState?.lunar_payload === 'nuclear') {
+          def.name = 'Teraton · nuclear burst (AU)';
+          def.warhead = 'nuclear';
+          def.damage = Math.round(def.damage * .8);
+          def.blast = { radius: 23 * S, damage: 78000, armourShred: .5 };
+        }
+      }
       if (nominal.pierce) def.pierce = { ...nominal.pierce, spread: nominal.pierce.spread * S };
       for (let m = 0; m < hp.count; m++) {
         weapons.push({
@@ -537,7 +548,7 @@ export class BattleSimulation implements AiContext, CommandHost {
       maxSpeed: stats.maxSpeed * S,
       acceleration: stats.acceleration * S,
       turnRate: (stats.turnRate * Math.PI) / 180,
-      sensorRange: stats.sensorRange * S * (onGrid ? gridOptics().sensors : 1),
+      sensorRange: this.surface && isSurfaceGun(classId) ? LUNAR_REACH : stats.sensorRange * S * (onGrid ? gridOptics().sensors : 1),
       ecm: stats.ecm,
       crewQuality: stats.crewQuality,
       heat: 0,
@@ -1655,6 +1666,11 @@ export class BattleSimulation implements AiContext, CommandHost {
       this.watch.evade(target, shooter.pos, this.time, !!out.heroGraze);
       glancing ||= !!out.heroGraze;
     }
+    if (weapon.id === 'alliance_teraton_driver' && target.faction === 'reaper' && target.maxSpeed > 0 && out.hullDamage > 0) {
+      // Carry the impact through to the wreck, with less displacement for a capital.
+      const push = target.role === 'reaper_capital' ? .38 : .95;
+      target.vel = addScaled(target.vel, normalize(sub(target.pos, trailOrigin ?? shooter.pos)), push * (glancing ? .35 : 1));
+    }
     this.struck(target);
     shooter.stats.hits++;
     shooter.stats.damageDealt += out.hullDamage + out.barrierDamage;
@@ -1778,6 +1794,11 @@ export class BattleSimulation implements AiContext, CommandHost {
         from = hitPoint;
       }
       if (spent) continue;
+      // Retire missed corridor rounds once well past the encounter, even with no time limit.
+      if (p.weapon.id === 'alliance_teraton_driver' && lengthSq(p.pos) > 1500 ** 2 && dot(p.pos, p.vel) > 0) {
+        const target = this.getShip(p.intendedTargetId);
+        if (!target?.alive || dot(sub(target.pos, p.pos), p.vel) < 0) continue;
+      }
       if (p.ttl > 0) survivors.push(p);
     }
     this.projectiles = survivors;

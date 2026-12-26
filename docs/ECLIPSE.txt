@@ -9,6 +9,11 @@ double-click PLAY_ECLIPSE.cmd in the Eclipse live folder instead.
 Both use the same browser storage at http://127.0.0.1:5196/
 Export your saves in Settings before switching. Press F11 for full screen.
 
+EARTH CORRIDOR
+Fleet Builder > Load Luna · Teraton guns. Choose the day and night wings
+or the compact arc. With no Node.js the launcher tries the offline HTML.
+If local files are blocked, install Node.js 24 LTS and reopen the launcher.
+
 WAR FILMS
 Select War films on the opening screen. The Fleets Arrive is selected.
 Choose Watch chapter or Record chapter. For the full run, use Play all 19.

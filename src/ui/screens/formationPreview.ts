@@ -2,7 +2,7 @@ import { el } from '../dom';
 import { countsForFaction, type CustomFleetInput } from '@/scenarios';
 import { SHIP_CLASSES } from '@/data/ships';
 import { BATTLESPACE_SCALE } from '@/simulation/constants';
-import { isSurfaceGun } from '@/simulation/surface';
+import { isSurfaceGun, surfaceSites, battleSurface } from '@/simulation/surface';
 import { hullRadius } from '@/simulation/slotClearance';
 import { gridExtent, isFixedDefence, orbitalSlots } from '@/simulation/defence';
 import { assignSlots, fleetSlotSeed, type SlotShip } from '@/simulation/formations';
@@ -34,7 +34,7 @@ const dots = [
 
 /** The ordered layout before the approach tightens the screen. Keep the
  * preview local to the card, independent of the rest of the battlefield. */
-function project(fleet: CustomFleetInput, seed: number, orbital:boolean) {
+function project(fleet: CustomFleetInput, seed: number, orbital:boolean, layout:string) {
   const counts = countsForFaction(fleet.counts, fleet.faction);
   const total = Object.values(counts).reduce((a,b)=>a+b,0);
   // Editing a huge count should never allocate that many DOM nodes or
@@ -59,6 +59,12 @@ function project(fleet: CustomFleetInput, seed: number, orbital:boolean) {
       const front=rear+thickness;
       for (const [s,p] of orbitalSlots(posts,{x:0,y:0,z:1},pitch,rear,front)) slots.set(s.id,p);
     }
+  }
+  if (layout) {
+    const guns = ships.filter(s => isSurfaceGun(s.classId!));
+    const surface = battleSurface({environment:'deep_space',scenarioId:'custom',worldState:{orbitalLocation:'luna_orbit',luna_layout:layout}})!;
+    const sites = surfaceSites(guns.length,{x:0,y:0,z:1},surface);
+    guns.forEach((s,i)=>slots.set(s.id,sites[i]));
   }
   const groups: Vec3[][] = dots.map(() => []);
   for (const ship of ships) {
@@ -110,7 +116,7 @@ function draw(canvas: HTMLCanvasElement, chart: ReturnType<typeof project>, aft:
   return chart.sample ? 'Sampled layout' : chart.count===1 ? 'One station' : km(sx)+' × '+km(sy)+' km';
 }
 
-export function formationPreview(fleet: CustomFleetInput, key: string, readSeed: ()=>number, readOrbital=()=>false) {
+export function formationPreview(fleet: CustomFleetInput, key: string, readSeed: ()=>number, readOrbital=()=>false, readLayout:()=>string=()=> '') {
   const fleetId='custom-'+key.replace('side','').toLowerCase();
   const canvas=el('canvas',{width:600,height:330,'aria-hidden':'true'});
   const readout=el('span',{class:'formation-view'});
@@ -145,8 +151,8 @@ export function formationPreview(fleet: CustomFleetInput, key: string, readSeed:
   let pending=0, previous='';
   const refresh=()=>{
     const seed=fleetSlotSeed(readSeed(),fleetId);
-    const orbital=readOrbital();
-    const signature=JSON.stringify([seed,fleet.formation,fleet.spacing,fleet.counts,orbital]);
+    const orbital=readOrbital(), layout=readLayout();
+    const signature=JSON.stringify([seed,fleet.formation,fleet.spacing,fleet.counts,orbital,layout]);
     if(signature===previous) return;
     previous=signature;
     caption.textContent=FORMATION_GUIDE[fleet.formation];
@@ -154,7 +160,7 @@ export function formationPreview(fleet: CustomFleetInput, key: string, readSeed:
     window.clearTimeout(pending);
     pending=window.setTimeout(()=>{
       if(!panel.isConnected) return;
-      chart=project(fleet,seed,orbital);
+      chart=project(fleet,seed,orbital,layout);
       if (orbital && chart.groups[3].length>1) caption.textContent='Defence sectors ahead of the fleet: guns ring each station, torpedoes stand forward. Switch views to see height.';
       display();
     },65);

@@ -40,7 +40,7 @@ export const ALLIANCE_EXPANSION_WEAPONS: Record<string, WeaponDef> = {
     name: 'Teraton driver — lunar surface accelerator (AU)',
     kind: 'mass_accelerator',
     damageType: 'kinetic',
-    damage: 340000,
+    damage: 480000,
     cooldown: 45,
     range: 300,
     projectileSpeed: 170,
@@ -50,7 +50,7 @@ export const ALLIANCE_EXPANSION_WEAPONS: Record<string, WeaponDef> = {
     antiSmall: false,
     antiCapital: true,
     arc: 6,
-    blast: { radius: 12, damage: 26000, armourShred: 0.4 },
+    blast: { radius: 16, damage: 48000, armourShred: 0.45 },
     provenance: au(
       'A teraton-class mass accelerator emplaced on the lunar surface.',
       'Not a canon Mass Effect weapon. The yield is a fictional design target; gameplay points are not a conversion from teratons of TNT.',

@@ -81,6 +81,7 @@ export function deploymentRoster<T extends Pick<ShipState, 'alive' | 'escaped' |
 const RECOIL = new THREE.Euler(), LEVER = new THREE.Vector3();
 
 export interface ShipVisual {
+  lunarShotAt?: number;
   ship: ShipState;
   built: BuiltShip;
   glows: THREE.Sprite[];
@@ -604,6 +605,12 @@ export class BattleView {
     );
     this.tmpA.set(s.prevHeading.x + (s.heading.x - s.prevHeading.x) * alpha, s.prevHeading.y + (s.heading.y - s.prevHeading.y) * alpha, s.prevHeading.z + (s.heading.z - s.prevHeading.z) * alpha).normalize();
     hullAttitude(this.tmpA, g.quaternion);
+    if (v.lunarShotAt !== undefined) {
+      const age = Math.max(0, this.sim.time - v.lunarShotAt - (1 - alpha) * SIM_DT);
+      // A quick compression followed by the slower return of the carriage.
+      if (age > 1.8) v.lunarShotAt = undefined;
+      else g.position.addScaledVector(this.tmpA, -3.4 * (1 - Math.exp(-22 * age)) * Math.exp(-3.4 * age));
+    }
     // Engine exhaust is driven by commanded acceleration, not current speed.
     // Coasting / disabled engines retain only a dim idle lens.
     const output=THREE.MathUtils.clamp(s.engineThrust??0.5,0,1);
@@ -1038,7 +1045,7 @@ export class BattleView {
     if (this.defenceGrid.group.parent) this.defenceGrid.update(sim.ships, sim.time, this.renderer.domElement.height);
     if (this.env.ground) {
       const { centre, radius } = this.env.ground;
-      this.surfaceWorks.update(sim.ships, centre, ship => { const v = this.visuals.get(ship.id); return !v || v.removed; });
+      this.surfaceWorks.update(sim.ships, centre, ship => { const v = this.visuals.get(ship.id); return !v || v.removed; }, alpha);
       // No camera, free or directed, goes underground.
       const eye = this.rig.camera.position, height = eye.distanceTo(centre), floor = radius + 14;
       if (height < floor) { eye.sub(centre).multiplyScalar(floor / height).add(centre); this.rig.camera.updateMatrixWorld(); }
@@ -1650,6 +1657,16 @@ export class BattleView {
             this.effects.launchFlash(signature, pose.position, outward, (pov || this.settings.reducedFlash) ? size * .6 : size);
             break;
           }
+          if (e.weaponId === 'alliance_teraton_driver') {
+            if (v) v.lunarShotAt = e.t;
+            const size = muzzleFlashSize(w.def.damage, pov) * (this.settings.reducedFlash ? .46 : 1.75);
+            this.effects.lanceDischarge(pose.position, pose.direction, size, w.def.warhead ? 0xffb668 : 0x79dfff);
+            if (!this.settings.reducedFlash) {
+              this.effects.macDischarge(pose.position, pose.direction, size * .75, true);
+              this.rig.addShake(pov ? .28 : .08);
+            }
+            break;
+          }
           if (e.weaponId === 'klendagon_rift' && this.klendagon) {
             this.klendagon.fire(ship.id, pose.position, this.sim.getShip(e.targetId), e.t);
             if (!this.settings.reducedFlash) this.rig.addShake(pov ? 0.18 : 0.06);
@@ -1675,6 +1692,10 @@ export class BattleView {
             this.effects.barriers.exposed(t.id);
           const field = t && e.barrierDamage > 0 ? this.fieldSource(t, v) : undefined;
           const ordnance = shooter?.weapons.find((w) => w.def.id === e.weaponId)?.def;
+          if (e.weaponId === 'alliance_teraton_driver' && t?.faction === 'reaper' && e.hullDamage > 0 &&
+              v?.built.group.visible && !this.settings.reducedFlash && incoming) {
+            this.effects.tearThrough(pos, pos.clone().sub(incoming).normalize(), t.lengthKm * KM);
+          }
           if (t && shooter && ordnance?.warhead === 'nuclear') {
             const centre = this.tmpB.set(t.pos.x * KM, t.pos.y * KM, t.pos.z * KM);
             const outward = pos.clone().sub(centre);
@@ -1728,10 +1749,10 @@ export class BattleView {
           const shooter = this.sim.getShip(e.shipId);
           const weapon = shooter?.weapons.find((w) => w.def.id === e.weaponId)?.def;
           const from = shooter ? new THREE.Vector3(e.pos.x - shooter.pos.x, e.pos.y - shooter.pos.y, e.pos.z - shooter.pos.z) : new THREE.Vector3(0, 0, 1);
-          this.effects.kineticBlast(new THREE.Vector3(e.pos.x * KM, e.pos.y * KM, e.pos.z * KM), e.radius * KM, tracerColour(weapon), from);
+          this.effects.kineticBlast(new THREE.Vector3(e.pos.x * KM, e.pos.y * KM, e.pos.z * KM), e.radius * KM * (this.settings.reducedFlash ? .45 : 1), weapon?.warhead ? 0xffac52 : tracerColour(weapon), from);
           this.blasts.push({ t: e.t, at: new THREE.Vector3(e.pos.x * KM, e.pos.y * KM, e.pos.z * KM), radius: e.radius * KM });
           if (this.blasts.length > 8) this.blasts.shift();
-          this.rig.addShake(0.16);
+          if (!this.settings.reducedFlash) this.rig.addShake(0.16);
           break;
         }
         case 'hades_detonation': {

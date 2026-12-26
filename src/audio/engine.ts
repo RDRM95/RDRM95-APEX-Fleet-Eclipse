@@ -25,6 +25,7 @@ export type SoundId = SignatureSound
   | 'ui_confirm'
   | 'alert'
   | 'ma_small'
+  | 'teraton'
   | 'ma_large'
   | 'hades_internal'
   | 'nuclear_internal'
@@ -71,7 +72,7 @@ export interface AudioSettings {
 }
 
 /** Sounds made outside the listener's own ship: silent with `vacuum` on. */
-const OUTSIDE: ReadonlySet<SoundId> = new Set<SoundId>(['oculus_pulse', 'ma_small', 'ma_large', 'hades_internal', 'nuclear_internal', 'nuclear_external', 'thanix', 'reaper_beam',
+const OUTSIDE: ReadonlySet<SoundId> = new Set<SoundId>(['oculus_pulse', 'ma_small', 'ma_large', 'teraton', 'hades_internal', 'nuclear_internal', 'nuclear_external', 'thanix', 'reaper_beam',
   'field_rupture', 'hades_entry', 'hull_rupture',
   'impact_barrier', 'impact_hull', 'explosion_small', 'explosion_large', 'reaper_death', 'reaper_death_small', 'gardian', 'torpedo', 'rail_fire', 'barrier_down', 'fighter_launch', 'fighter_pass',
   'klendagon_charge', 'klendagon_release', 'klendagon_contact', ...SIGNATURE_SOUNDS]);
@@ -88,7 +89,7 @@ const MIN_INTERVAL: Partial<Record<SoundId, number>> = {
   impact_hull: 0.088, impact_barrier: 0.092, barrier_down: 0.31,
   deck_strike: 0.14, deck_field: 0.14, deck_collapse: 0.43, fighter_pass: 0.52,
   explosion_large: 0.26, explosion_small: 0.105, reaper_death: 1.3, reaper_death_small: 0.68,
-  reaper_beam: 0.26, rail_fire: 0.14, ma_large: 0.09, thanix: 0.14, gardian: 0.08,
+  reaper_beam: 0.26, teraton: 0.36, rail_fire: 0.14, ma_large: 0.09, thanix: 0.14, gardian: 0.08,
 };
 const FOREGROUND: ReadonlySet<SoundId> = new Set<SoundId>([
   'klendagon_charge', 'klendagon_release', 'klendagon_contact',
@@ -112,7 +113,7 @@ export function spaceOf(id: SoundId): number {
   if (id === 'mac_impact' || id === 'projector_charge' || id === 'mac_charge' || id === 'shield_hit' || id === 'overload_impact' || id === 'plasma_torpedo_launch') return 0.32;
   if (id.startsWith('deck_')) return 0.09;
   if (id.startsWith('klendagon_')) return id === 'klendagon_charge' ? 0.26 : 0.5;
-  if (id.startsWith('nuclear_') || id === 'explosion_large' || id === 'reaper_death' || id === 'rail_fire') return 0.5;
+  if (id === 'teraton' || id.startsWith('nuclear_') || id === 'explosion_large' || id === 'reaper_death' || id === 'rail_fire') return 0.5;
   if (id === 'reaper_beam' || id === 'explosion_small' || id === 'reaper_death_small' || id === 'hades_internal' || id === 'barrier_down') return 0.42;
   if (id === 'ma_large' || id === 'thanix' || id === 'impact_hull' || id === 'impact_barrier' || id === 'oculus_pulse') return 0.32;
   if (id === 'helm_bell' || id === 'klaxon') return 0.25;
@@ -546,6 +547,17 @@ export class AudioEngine {
         this.noise(0.1, 'bandpass', 1500 * j, 1.2, 0.22 * att, bus);
         this.tone('sawtooth', 250 * j, 64, 0.11, 0.1 * att, bus);
         this.tone('sine', 112 * j, 46, 0.13, 0.09 * att, bus);
+        break;
+      case 'teraton':
+        // A short metallic snap, descending body and staggered structural echoes.
+        this.noise(.074, 'highpass', 2100, 1, .35 * att, bus);
+        this.tone('triangle', 286 * j, 48, .43, .38 * att, bus);
+        this.noise(.68, 'lowpass', 760 * j, .85, .62 * att, bus, .025);
+        this.tone('sine', 83 * j, 26, 1.85, .52 * att, bus, .04);
+        this.tone('sine', 154, 61, .84, .23 * att, bus, .17);
+        this.noise(1.65, 'bandpass', 310 * j, 1.6, .34 * att, bus, .29);
+        this.noise(2.1, 'lowpass', 170, 1, .26 * att, bus, .54);
+        this.tone('sine', 715 * j, 485, 1.54, .035 * att, bus, .06);
         break;
       case 'ma_large':
         // A main gun: the crack of the round leaving, the body of the discharge, a sub that drops away, and the

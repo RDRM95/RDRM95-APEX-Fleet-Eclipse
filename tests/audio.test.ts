@@ -10,7 +10,7 @@ import { AudioEngine, detuneOf, panOf, sceneLevels, spaceOf, type SoundId } from
  * the air and hum of a bridge, someone working a console, a drive felt through the deck.
  */
 const ALL: SoundId[] = ['oculus_pulse', 'gunner_spinal', 'gunner_beam', 'gunner_thanix', 'gunner_glance', 'gunner_charge', 'gunner_signal', 'gunner_warning', 'target_lock', 'battery_ready',
-  'ui_open', 'ui_click', 'ui_hover', 'ui_confirm', 'alert', 'ma_small', 'ma_large', 'hades_internal', 'nuclear_internal', 'nuclear_external', 'thanix', 'reaper_beam', 'impact_barrier',
+  'ui_open', 'ui_click', 'ui_hover', 'ui_confirm', 'alert', 'ma_small', 'ma_large', 'teraton', 'hades_internal', 'nuclear_internal', 'nuclear_external', 'thanix', 'reaper_beam', 'impact_barrier',
   'impact_hull', 'explosion_small', 'explosion_large', 'reaper_death', 'reaper_death_small', 'gardian', 'torpedo', 'rail_fire', 'barrier_down', 'fighter_launch', 'helm_bell', 'console_blip', 'klaxon'];
 
 /** A Web Audio context that makes nothing and writes down what was asked of it: there is no browser here. */

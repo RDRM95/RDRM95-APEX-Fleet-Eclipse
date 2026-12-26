@@ -445,7 +445,7 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
 
   /** Keep data-count prefixes stable for main and allied fleets. */
   const fleetCard = (f: CustomFleetInput, key: string, title: string, onRemove?: () => void) => {
-    const preview = formationPreview(f, key, () => input.seed, () => !!input.orbitalGrid);
+    const preview = formationPreview(f, key, () => input.seed, () => !!input.orbitalGrid, () => input.location==='luna_orbit' ? input.lunaLayout ?? 'corridor' : '');
     refreshCounts.push(preview.refresh);
     return el('div', { class: 'entry-block', 'data-fleet-card': key, tabIndex: -1 }, [
       el('div', { class: 'row', style: { justifyContent: 'space-between' } }, [el('b', {}, title), el('span', { class: 'mono dim', 'data-power': key }, `${hullCount(hulls(f.counts, f.faction))} · ${power(points(f.counts, f.faction))}`)]),
@@ -641,6 +641,20 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
               el('option',{ value:'line', selected:!input.orbitalGrid },'Front line'),
               el('option',{ value:'orbital', selected:!!input.orbitalGrid },'Orbital grid · linked sectors'),
             ]), el('small',{class:'dim'},'Rings each station with guns and torpedoes, ahead of the fleet. Grid defences see and shoot much further.')]),
+            ...(place === 'luna_orbit' ? [
+              el('label',{class:'field'},['Luna · surface formation',el('select',{ 'data-action':'luna-layout',
+                onchange:(e:Event)=>{ input.lunaLayout=(e.target as HTMLSelectElement).value as Setup['lunaLayout']; syncCounts(); }
+              },[
+                el('option',{value:'corridor',selected:input.lunaLayout!=='compact'},'Earth corridor · day and night wings'),
+                el('option',{value:'compact',selected:input.lunaLayout==='compact'},'Compact arc · daylight')
+              ]),el('small',{class:'dim'},'Teraton batteries cover the entire map. The Moon still blocks low angles.')]),
+              el('label',{class:'field'},['Surface payload · AU',el('select',{ 'data-action':'luna-payload',
+                onchange:(e:Event)=>{ input.lunarNuclear=(e.target as HTMLSelectElement).value==='nuclear'; }
+              },[
+                el('option',{value:'kinetic',selected:!input.lunarNuclear},'Teraton · kinetic'),
+                el('option',{value:'nuclear',selected:!!input.lunarNuclear},'Nuclear · wider burst')
+              ])])
+            ] : []),
             approachControls(input),
             seedControls(),
             el('label', { class: 'field' }, ['Time limit (s)  ·  0 for none', el('input', { type: 'number', value: limit.seconds, min: 0, onchange: (e: Event) => {

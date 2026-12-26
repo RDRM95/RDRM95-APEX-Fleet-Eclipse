@@ -632,6 +632,25 @@ export class EffectsSystem {
   }
 
   /** The discharge of a gun whose round carries a blast: a flash in the round's own colour and a ring thrown back off the muzzle. */
+  /** A narrow exit spray and a slower fan of incandescent armour, using the shared spark pool. */
+  tearThrough(pos: THREE.Vector3, axis: THREE.Vector3, length: number): void {
+    const plates = Math.min(12, MAX_FRAGMENTS - this.fragments.length);
+    for (let i = 0; i < plates; i++) {
+      const spray = new THREE.Vector3(this.rng.gaussian(), this.rng.gaussian(), this.rng.gaussian())
+        .normalize().multiplyScalar(.32).addScaledVector(axis, i % 3 ? .8 : -.3);
+      this.shard(pos.clone(), spray.multiplyScalar(length * (.4 + this.rng.next())),
+        length * (.025 + this.rng.next() * .055), 3 + this.rng.next() * 4);
+    }
+    const count = Math.min(24, 740 - this.sparks.length);
+    for (let i = 0; i < count; i++) {
+      const jet = i % 3 !== 0;
+      const v = new THREE.Vector3(this.rng.gaussian(), this.rng.gaussian(), this.rng.gaussian())
+        .multiplyScalar(.24).addScaledVector(axis, jet ? 1.35 : -.38).multiplyScalar(length);
+      this.spark(pos.clone(), v, .65 + this.rng.next() * 1.1, length * (jet ? .074 : .12),
+        length * .009, this.fireTex, jet ? 0xffedbb : 0xff5727);
+    }
+  }
+
   lanceDischarge(position: THREE.Vector3, direction: THREE.Vector3, size: number, colour: number): void {
     this.spark(position, direction.clone().multiplyScalar(size * .34), .19, size * .92, size * .46, this.flashTex, 0xffffff);
     this.spark(position, direction.clone().multiplyScalar(size * .12), .43, size * .65, size * 1.55, this.blueTex, colour);
@@ -645,6 +664,7 @@ export class EffectsSystem {
    * incandescent fragments. Drawn from the shared spark batches and the ring pool, so it costs no draw call.
    */
   kineticBlast(position: THREE.Vector3, radius: number, colour: number, travel = new THREE.Vector3(0, 0, 1)): void {
+    if (this.sparks.length > 890 || this.nuclearRings.length >= 12) return;
     // The flash: for a quarter of a second a white ball wider than the blast itself, then the fireball.
     this.addSpark(this.sparkBatches.length - 1, position, new THREE.Vector3(), 0.28, radius * 1.6, radius * 1.2, radius * 2.6, 0xffffff);
     this.addSpark(this.sparkBatches.length - 1, position, new THREE.Vector3(), 0.7, radius * 0.8, radius * 0.5, radius * 1.5, 0xffffff);
@@ -656,7 +676,7 @@ export class EffectsSystem {
     if (across.lengthSq() < 1e-6) across.set(1, 0, 0);
     this.shockRing(position, axis, radius / 4.9, 1.5, colour);
     this.shockRing(position, across.normalize(), radius / 4.9 * 0.8, 1.9, 0xffffff);
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 40 && this.sparks.length < 900; i++) {
       const out = new THREE.Vector3(this.rng.gaussian(), this.rng.gaussian(), this.rng.gaussian()).normalize();
       this.spark(position.clone().addScaledVector(out, radius * 0.05), out.multiplyScalar(radius * (0.35 + this.rng.next() * 0.5)), 1.4 + this.rng.next() * 1.6, radius * 0.11, radius * 0.015, this.fireTex, i % 3 ? colour : 0xffffff);
     }
