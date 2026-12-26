@@ -16,6 +16,13 @@ The 1800s prologue explains the alternate timeline. Every chapter can also
 be played. Take command starts the battle or the timed Bahak intercept.
 Choose War films in the theatre strip to leave early and save the cut list.
 
+LUNA
+Choose Fleet builder > Load Luna - Teraton guns, then launch. The guns are
+built into the Moon and fire about every 45 seconds. Follow one with 3.
+For your own battle set the location to Luna and add Teraton guns to an
+Alliance fleet. Fixed defences > Orbital grid links stations and platforms
+and extends their sensors and range at any location.
+
 RECORD
 Click Record once to start and Stop to download. Shift+I does the same.
 Record chapter stops at the end of one film. Keep the tab visible. You can

@@ -25,11 +25,11 @@ describe('Fleet Builder war assets',()=>{
     expect(assessment(a,50,23).count).toBe(156);
     expect(assessment(a,50,24).count).toBe(185);
     const first=assessment(fleetAssets(s,'B'),100);
-    expect(first.count).toBe(54);
+    expect(first.count).toBe(86);
     s.reinforcementTime=30;
     const b=fleetAssets(s,'B');
     expect(assessment(b,100,29)).toEqual(first);
-    expect(assessment(b,100).count).toBe(64);
+    expect(assessment(b,100).count).toBe(96);
     expect(assessment(b,100).tms-first.tms).toBeCloseTo(strength(40));
   });
 

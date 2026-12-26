@@ -78,6 +78,7 @@ export const drawings: Record<string, Drawing> = {
   alliance_escort_carrier: ['FBTRBS', 'GBBGTG', 'BFR', 0.65, 0.54],
   alliance_defence_platform: ['FRSFTS', 'GFTGFT', 'FBRR', 0.59, 0.63],
   alliance_torpedo_platform: ['RFTFRS', 'FTGGT', 'FTR', 0.71, 0.41],
+  alliance_teraton_gun: ['FRFRSF', 'GRGGFG', 'BRFB', 0.6, 0.58],
   alliance_orbital_station: ['TGBGBGT', 'GBGGGBG', 'GBTBG', 0.83, 0.5],
   turian_imperator: ['RFRSTFRSS', 'GFTGGGRSGG', 'TFRFS', 0.59, 0.54],
   turian_praetor: ['FBSBTFSR', 'BBGGGBGT', 'RFBB', 0.52, 0.43],

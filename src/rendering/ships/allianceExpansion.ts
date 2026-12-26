@@ -539,7 +539,48 @@ export function buildAllianceOrbitalStation(): BuiltShip {
   return finish(y, id, nodes, muzzleOf(id, 'alliance_platform_cannon'), nodes.map(() => 0.3));
 }
 
+/**
+ * The gun of a lunar surface battery: breech, cradle and a barrel of four rails held in rings, 8.4 km from end to
+ * end. Its origin is the trunnion it elevates about. The crater, carriage and reactors are not part of the hull
+ * (surfaceWorks.ts): they do not elevate with it.
+ */
+export function buildAllianceTeratonGun(): BuiltShip {
+  const id = 'alliance_teraton_gun', y = yard();
+  const back = -2410, mouth = 5990;
+  // Breech: a stepped armoured block, loading gallery and recoil housings.
+  y.add('hull', slab([{ z: back, w: 520, top: 430, bottom: 430 }, { z: back + 260, w: 720, top: 600, bottom: 560 }, { z: -1250, w: 760, top: 640, bottom: 580 }, { z: -760, w: 560, top: 470, bottom: 450 }]));
+  y.add('hull', slab([{ z: -980, w: 470, top: 390, bottom: 390 }, { z: 620, w: 430, top: 360, bottom: 360 }, { z: 1150, w: 300, top: 260, bottom: 260 }]));
+  y.add('hullDark', box(1660, 300, 760, 0, 0, -1700), box(760, 1360, 520, 0, 0, -1980), tube(330, 360, back - 0, back + 120, 0, 0, 16));
+  for (const side of [-1, 1]) {
+    // Trunnion caps, recoil cylinders and blue service bands.
+    y.add('hullDark', new THREE.CylinderGeometry(330, 330, 250, 20).rotateZ(Math.PI / 2).translate(side * 520, 0, 0));
+    y.add('hullDark', tube(105, 105, -900, 1500, side * 500, 250, 10), tube(105, 105, -900, 1500, side * 500, -250, 10));
+    y.add('hull', tube(150, 150, 1300, 1560, side * 500, 250, 10), tube(150, 150, 1300, 1560, side * 500, -250, 10));
+    y.add('accent', box(16, 130, 900, side * 756, 60, -1650));
+    ports(y, [side * 768, 250, -2050], [side * 768, 250, -1300], 18, 12);
+    ports(y, [side * 768, -190, -2050], [side * 768, -190, -1300], 14, 12);
+  }
+  // Heat rejection along the breech roof.
+  for (let i = 0; i < 9; i++) y.add('hullDark', box(620, 190, 26, 0, 700, -2020 + i * 82));
+  // Barrel: the bore, four rails and the rings that hold them against each other.
+  y.add('hullDark', tube(118, 150, 400, mouth - 120, 0, 0, 12));
+  for (const [x, up] of [[-1, 1], [1, 1], [-1, -1], [1, -1]] as const) {
+    y.add('hull', slab([{ z: 700, w: 82, top: 82, bottom: 82, x: x * 205, y: up * 205 }, { z: 3400, w: 66, top: 66, bottom: 66, x: x * 180, y: up * 180 }, { z: mouth - 60, w: 48, top: 48, bottom: 48, x: x * 158, y: up * 158 }], .25));
+  }
+  for (let i = 0; i < 11; i++) {
+    const z = 1450 + i * 415, r = 355 - i * 9;
+    y.add(i % 3 === 2 ? 'hull' : 'hullDark', annulus(r * .62, r, 0, i % 3 === 2 ? 150 : 78, 12).rotateX(Math.PI / 2).translate(0, 0, z));
+    // Live coils between the rails.
+    y.add('windows', annulus(r * .40, r * .5, 0, 24, 12).rotateX(Math.PI / 2).translate(0, 0, z + 200));
+  }
+  y.add('hull', tube(300, 270, mouth - 330, mouth - 40, 0, 0, 12, true), annulus(150, 292, 0, 40, 12).rotateX(Math.PI / 2).translate(0, 0, mouth - 0));
+  y.add('accent', tube(306, 304, mouth - 230, mouth - 150, 0, 0, 12, true));
+  fit(y, id, { gardian: 62 });
+  return finish(y, id, [], muzzleOf(id, 'alliance_teraton_driver'));
+}
+
 export const ALLIANCE_EXPANSION_BUILDERS: Record<string, () => BuiltShip> = {
+  alliance_teraton_gun: buildAllianceTeratonGun,
   alliance_interceptor: buildAllianceInterceptor,
   alliance_frigate_javelin: buildAllianceTorpedoFrigate,
   alliance_strike_cruiser: buildAllianceStrikeCruiser,

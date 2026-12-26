@@ -40,7 +40,7 @@ function checkDeployment(sim: BattleSimulation) {
 describe('orbital defence line', () => {
   it('recognises every installation by propulsion, including the station with fighter bays and the UNSC platform', () => {
     expect(SHIP_CLASS_LIST.map(c => c.id).filter(isFixedDefence).sort()).toEqual([
-      'alliance_defence_platform', 'alliance_orbital_station', 'alliance_torpedo_platform',
+      'alliance_defence_platform', 'alliance_orbital_station', 'alliance_teraton_gun', 'alliance_torpedo_platform',
       'cerberus_defence_platform', 'cerberus_sentry_battery', 'unsc_moncton',
     ]);
     expect(isFixedDefence('unlisted')).toBe(false);

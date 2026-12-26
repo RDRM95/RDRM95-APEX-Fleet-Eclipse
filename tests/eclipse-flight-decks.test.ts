@@ -11,7 +11,7 @@ it('counts carrier and station complements against deployed hangars, not active 
   const sim=new BattleSimulation(withOculus(buildCustomBattle(input),'wings'));
   const ships=sim.ships;
   const capacity=ships.reduce((n,s)=>n+(s.hangar?.remaining??0),0);
-  expect(flightDecks(input,'wings',false)).toEqual({embarked:capacity-80,oculus:80,total:capacity});
+  expect(flightDecks(input,'wings',false)).toEqual({embarked:capacity-128,oculus:128,total:capacity});
   input.sideA.counts.alliance_fighter=9000;
   expect(flightDecks(input,'wings',false).total).toBe(capacity);
   input.reinforcementCounts={alliance_carrier:2};

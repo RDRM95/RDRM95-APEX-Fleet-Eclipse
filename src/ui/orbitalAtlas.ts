@@ -25,6 +25,8 @@ const landmarks: Record<string, string> = {
   'Docking axis': 'The stationary spine carries the berths. Personnel cross a transfer collar to reach the rotating habitation ring.',
   Arcturus: 'The orange giant Arcturus lights the Alliance fleet anchorage. Docking traffic can line up on the station against the bright disc.',
   Luna: 'The Moon keeps one hemisphere turned toward Earth. From the Alliance facilities on Luna, the planet dominates the sky.',
+  'Impact field': 'Old craters under younger ones. The Alliance graded the ground nearby for its surface batteries.',
+  Earthrise: 'Earth stands almost still in the lunar sky. Every shot the Teraton guns fire is fired in sight of it.',
   Menae: 'Palaven fills the sky above the main turian staging ground. The Hierarchy coordinates the defence of the homeworld from this moon.',
   Nanus: 'The second moon of Palaven shares the Trebia sky with Menae. The fleet is fighting below, between the moons and the planet.',
   Pluto: 'At the edge of Sol, the discovery that Charon housed a frozen mass relay opened the route to Arcturus.',
@@ -60,6 +62,13 @@ function targets(id: LocationId, env: EnvironmentBuild): Focus[] {
       center.clone().normalize().negate().lerp(env.sunDirection, id === 'relay' ? .74 : .25).normalize();
     const eye = normal.multiplyScalar(radius * 3.15).add(center);
     foci.push({ label: id === 'relay' ? 'Pluto' : title, center, eye, field: 49 });
+  }
+  if (id === 'luna_orbit') {
+    foci.length = 0;
+    const ground = env.ground!, top = ground.centre.clone().add(vec(0, ground.radius, 0));
+    foci.push({ label:title, center:top.clone().add(vec(-500,0,-1500)), eye:top.clone().add(vec(700,780,1500)), field:52 },
+      { label:'Impact field', center:top.clone().add(vec(900,0,-500)), eye:top.clone().add(vec(1500,360,400)), field:46 },
+      sky('Earthrise', vec(-.95,.04,-.18), 34));
   }
   if (id === 'earth_orbit') foci.push(sky('Luna', moonPosition(0), 9));
   if (id === 'mars_orbit') {

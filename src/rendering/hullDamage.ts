@@ -40,7 +40,7 @@ export interface HullDamageUniforms {
   uBurnHeat: { value: number };
   /** Final cooling and carbonisation, 0 to 1. */
   uCrumble: { value: number };
-  /** How scorched the whole hull is, 0 to 1. */
+  /** How scorched the hull is, 0 to 1. On a Reaper, only round its wounds. */
   uChar: { value: number };
   /** Residual heat under damaged panels. */
   uInner: { value: number };
@@ -184,6 +184,7 @@ float hdEdge = 0.0;
   float temper = 0.0;
   vec3 facing = vec3(0.0);
   float nearest = 2.0;
+  float struck = 9.0;
   if (uBurn.w > 0.0) {
     float d = length(vHullPos - uBurn.xyz) / max(uBurn.w, 0.00001) + (n - 0.5) * 0.46;
     float front = 1.0 - smoothstep(0.0, 0.28, abs(d - 0.89));
@@ -196,6 +197,7 @@ float hdEdge = 0.0;
     vec4 w = uWounds[i];
     if (w.w <= 0.0) continue;
     vec3 rel = vHullPos - w.xyz;
+    struck = min(struck, length(rel) / w.w);
     vec4 way = uWoundWay[i];
     // Keep the furrow tangent to the plating. A long, head-on shot must
     // not paint the opposite side of a thin hull from the inside.
@@ -220,6 +222,9 @@ float hdEdge = 0.0;
     }
     temper = max(temper, uWoundHeat[i] * (1.0 - smoothstep(.76, 1.52, d)));
   }
+  // A Reaper is burnt where it was hit and nowhere else. Its scorching lies
+  // round the wounds, in tongues; the rest of the carapace keeps its own surface.
+  hdChar *= mix(1.0, 1.0 - smoothstep(1.15, 2.9, struck + (soot - .5) * 1.5), uOrganic);
   hdChar = max(hdChar, max(edge * .91, uCrumble * .85));
   if (exposed > .001 || nearest < 1.79) {
     // Three scales of hammering split the return lip into facets. The
@@ -343,7 +348,7 @@ totalEmissiveRadiance += mix(hdEmber, hdHot, smoothstep(.54, 1.18, hdGlow)) * hd
 `;
 
 /** The one program every patched material of a given base material compiles to. */
-const PROGRAM_KEY = 'hull-damage-3';
+const PROGRAM_KEY = 'hull-damage-4';
 
 /**
  * Give a material the hull's damage. The material must be this hull's own (a clone): its shader is changed and it

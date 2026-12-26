@@ -491,7 +491,7 @@ export function navalFinish(id: string, ship: BuiltShip, k: RefitKit): BuiltShip
   if (!id.startsWith('alliance_') && !id.startsWith('cerberus_')) return ship;
   // The split relic cradle carries its own side galleries. The service
   // drawing is fitted to the two actual pontoons by the contour sampler.
-  if (id === 'cerberus_klendagon') return ship;
+  if (id === 'cerberus_klendagon' || id === 'alliance_teraton_gun') return ship;
   // fitToLength can slightly stretch a wing whose exhaust ends forward
   // of the stock plan. Apply the same ratio to the panel and its mask.
   const originalBow =

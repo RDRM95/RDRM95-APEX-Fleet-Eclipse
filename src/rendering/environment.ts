@@ -4,6 +4,7 @@ import { saturnRings } from './orbit/sol';
 import { orbitalVista, type Orbit, type OrbitQuality } from './orbit/vista';
 import { SCENE_COLOUR_GLSL, sceneDefines } from './sceneColour';
 import { makeCharonRelay } from './orbit/relay';
+import { LUNA_CENTRE, LUNA_RADIUS, makeLuna } from './orbit/luna';
 import { makeCitadel } from './orbit/citadel';
 import { makeCollectorBase } from './orbit/collectorBase';
 import { makePhobos, makeMenae } from './orbit/moons';
@@ -316,6 +317,8 @@ export interface EnvironmentBuild {
   planet?: THREE.Mesh;
   /** The simulation drives moving landmarks with its own clock, including pauses. */
   animateLandmark?: (seconds: number) => void;
+  /** The world stands still under the battle: there are guns on it. Its centre and radius are where hulls stop. */
+  ground?: { centre: THREE.Vector3; radius: number };
   name: string;
 }
 
@@ -328,6 +331,10 @@ function world(name: string, region: number, key: string, x: number, z: number):
 const theatres: Record<LocationId, Orbit> = {
   mars_orbit: { name: 'Mars orbit', region: 17, style: { ...PLANET_STYLES.pluto, atmosphere:0xc48369, seed:17 },
     radius: 15000, position: new THREE.Vector3(-2600,-17500,-1200) },
+  // The vista supplies the sky, Earth and the lunar chart. The ground itself is makeLuna's.
+  luna_orbit: { name: 'Luna orbit', region: 16, style: { ...PLANET_STYLES.pluto, atmosphere: 0, seed: 16 },
+    radius: LUNA_RADIUS, position: LUNA_CENTRE.clone(), moon: true,
+    satellite: { radius: 14500, position: new THREE.Vector3(-.95, .12, -.18).setLength(230_000) } },
   // The moon is a separate, nearer, depth-writing body. Preserve the same
   // Palaven terrain, cloud deck, fires and secondary satellite as in Trebia.
   menae_orbit: { name: 'Menae orbit', region: 1, style: PLANET_STYLES.palaven,
@@ -403,6 +410,14 @@ export function buildEnvironment(env: LocationId, hdr = false, quality: OrbitQua
     result.group.add(station);
   } else if (!site && env === 'mars_orbit') {
     result.group.add(makePhobos(quality, hdr, result.sunDirection, result.planet!));
+  } else if (!site && env === 'luna_orbit') {
+    const chart = result.planet!;
+    const { globe, patch } = makeLuna(quality, hdr, result.sunDirection, chart);
+    // Its material goes on feeding the ground the map and Earth's bearing, so it stays, unseen.
+    chart.visible = false;
+    result.group.add(globe, patch);
+    result.planet = globe;
+    result.ground = { centre: LUNA_CENTRE.clone(), radius: LUNA_RADIUS };
   } else if (!site && env === 'menae_orbit') {
     const home = result.planet!;
     home.name = 'Palaven';

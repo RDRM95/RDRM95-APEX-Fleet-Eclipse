@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — Luna, the Teraton guns and the orbital grid
+
+- New battlefield: Luna. The Moon is modelled at its true size with the fleets 42 km above it, cratered ground, a real horizon and Earth in the sky. Hulls and cameras cannot go through the ground.
+- New emplacement: the Teraton gun (AU), an 8.4 km gun built into the lunar surface with its own crater wall, turning carriage, capacitor banks and reactors. It fires about every 45 seconds and reaches the whole battle. It can be chosen in Fleet Builder on Luna only.
+- New setup: Fleet Builder → **Load Luna · Teraton guns**.
+- The orbital grid is rebuilt: each station holds a sector with guns and torpedo platforms round it, spread over tens of kilometres, with lit data links that go out as posts are lost. Grid defences see 1.7 times as far, their guns reach 1.65 times as far and their missiles 1.45. The front line, and every battle without the grid, is unchanged.
+- The Earth defence grid setup opens at 150 km, was 76, and faces more Reapers.
+- Reapers no longer char and glow all over as they weaken. Burns stay where rounds landed; failing power dims the seams. A heavy hit makes the hull lean and slowly recover, and a dead Reaper breaks up slowly, in heavy pieces.
+
 ## Unreleased — no one on the bridge
 
 - The crew are taken off every bridge: the seats stand empty. Figures drawn one way were wrong for each navy in a different way.

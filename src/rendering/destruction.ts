@@ -115,14 +115,14 @@ function heft(role: string): number {
   if (role === 'fighter') return 2;
   if (role === 'frigate') return 1;
   if (role === 'cruiser') return 0.6;
-  return isStagedDeath(role) ? 0.24 : 0.32;
+  return isStagedDeath(role) ? 0.13 : 0.32;
 }
 
 /** How long a section of a hull of this kind drifts before it crumbles: seconds, least and most. */
 function wreckLife(role: string): [number, number] {
   if (role === 'frigate') return [5, 8];
   if (role === 'cruiser') return [8, 12];
-  return isStagedDeath(role) ? [16, 24] : [14, 20];
+  return isStagedDeath(role) ? [75, 110] : [14, 20];
 }
 
 /** A plane across the hull at `along`, leaning `tilt` radians from square. Its normal points to the bow. */
@@ -218,7 +218,7 @@ export function destructionPlan(role: string, seed: string, blow: FatalBlow = { 
     list: { roll: rng.range(-0.05, 0.05), pitch: 0.05, yaw: 0 }, shards: 1,
   };
   const section = (cuts: Cut[], part: number, turn: number, more: Partial<SectionPlan> = {}): SectionPlan =>
-    ({ cuts, ...partingMotion(rng, cuts, at, dir, k, part, turn), life: life(), crumble: capital || isStagedDeath(role) ? 5 : 2.6, burning: 0, ...more });
+    ({ cuts, ...partingMotion(rng, cuts, at, dir, k, part, turn), life: life(), crumble: isStagedDeath(role) ? 8 : capital ? 5 : 2.6, burning: 0, ...more });
   /** Fires breaking out along the hull, from `from` to `to`, quickening, each leaving a hole. */
   const chain = (count: number, from: number, to: number, span: number, wound: number, lean?: [number, number]): void => {
     for (let i = 0; i < count; i++) {
@@ -400,14 +400,14 @@ export function destructionPlan(role: string, seed: string, blow: FatalBlow = { 
       plan.staged = true;
       plan.bursts = staged.bursts.map((b) => { const out = outward(rng); return { ...b, across: out[0], up: Math.abs(out[1]) * 0.6 + 0.4, wound: role === 'reaper_capital' ? 0.035 : 0.05 }; });
       const core: V3 = cause === 'nuclear' && blow.at ? [at[0] * 0.3, at[1] * 0.3, clamp(at[2], -0.4, 0.05)] : [0, 0, rng.range(-0.2, -0.08)];
-      plan.burn = { centre: core, radius: cause === 'nuclear' ? rng.range(0.16, 0.22) : rng.range(0.08, 0.12), start: plan.duration * 0.82, seconds: 1.8 };
+      plan.burn = { centre: core, radius: cause === 'nuclear' ? rng.range(0.1, 0.14) : rng.range(0.035, 0.055), start: plan.duration * 0.82, seconds: 1.8 };
       // By a beam, the body parts along the beam; otherwise across the spine at the core.
       const lengthways: V3 = [0, 0, 1];
       const cut = cause === 'beam' && blow.dir
         ? cutThrough(unit(add(lengthways, dir, -dot(lengthways, dir)), [1, 0, 0]), [at[0], at[1], clamp(at[2], -0.38, 0.02)])
         : crossCut(rng, core[2] + rng.range(-0.04, 0.04), rng.range(0.15, 0.5));
       plan.sections = sectionsBetween([cut]).map((c, i) => section(c, 0.04, 0.24, i === 1 ? { burning: rng.range(3, 6) } : {}));
-      plan.flash = 0.6; plan.edgeHeat = 1; plan.cooling = 10; plan.inner = 1.4; plan.shards = 1.6;
+      plan.flash = 0.6; plan.edgeHeat = 1; plan.cooling = 10; plan.inner = .7; plan.shards = 1.6;
       plan.list = { roll: 0, pitch: 0, yaw: 0 };
       break;
     }

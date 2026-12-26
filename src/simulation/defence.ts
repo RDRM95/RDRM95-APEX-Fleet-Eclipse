@@ -1,6 +1,7 @@
 import { addScaled, clone, distanceSq, dot, normalize, sub, v3, type Vec3 } from '@/core/vec3';
 import { SHIP_CLASSES } from '@/data/ships';
 import { BATTLESPACE_SCALE } from './constants';
+import { isSurfaceGun } from './surface';
 import type { FleetState, ShipState } from './types';
 
 /** Platforms use ordinary ship roles, including carrier for orbital stations.
@@ -19,7 +20,9 @@ const CLEARANCE = 1.1;
  * Only uncommitted ships from this wave can be placed. Never move a deployed
  * platform to follow an advancing task force.
  */
-export function formDefenceLine(ships: readonly ShipState[], fleets: ReadonlyMap<string, FleetState>, first: number, orbital = false): void {
+export function formDefenceLine(ships: readonly ShipState[], fleets: ReadonlyMap<string, FleetState>, first: number, orbital = false, ground = false): void {
+  // A gun standing on the ground is not part of the line in orbit above it.
+  if (ground) { first -= ships.slice(0, first).filter(s => isSurfaceGun(s.classId)).length; ships = ships.filter(s => !isSurfaceGun(s.classId)); }
   const live = (s: ShipState) => s.alive && !s.escaped;
   const fixed = ships.filter(s => live(s) && isFixedDefence(s.classId));
   if (!fixed.length) return;
@@ -62,9 +65,7 @@ export function formDefenceLine(ships: readonly ShipState[], fleets: ReadonlyMap
     // Bow the new screen towards the attacker without crossing the midpoint.
     // Reserve room behind the arc when a short deployment already fills the gap.
     const newPosts = orbital ? incoming.filter(s => isFixedDefence(s.classId)) : [];
-    const pitch = Math.max(1.55, radius * 2.7);
-    const thickness = newPosts.length < 2 ? 0 :
-      Math.min(6, pitch * Math.min(2.8, Math.sqrt(newPosts.length) * .42));
+    const { pitch, thickness } = gridExtent(newPosts.length, radius);
     const outer = Math.min(limit - radius, line + thickness);
     const rear = Math.max(Math.min(line, supportEdge + gap), outer - thickness);
     const grid = newPosts.length > 1 ? orbitalSlots(newPosts, axis, pitch, rear, outer) : undefined;
@@ -88,35 +89,75 @@ export function formDefenceLine(ships: readonly ShipState[], fleets: ReadonlyMap
   if (moved.size) clearLine(ships.filter(live), fleets, moved);
 }
 
+/** Spacing and depth of a grid of `count` posts whose largest has this radius. */
+export function gridExtent(count: number, radiusKm: number): { pitch: number; thickness: number } {
+  const pitch = Math.max(1.55, radiusKm * 2.7);
+  return { pitch, thickness: count < 2 ? 0 : Math.min(13, pitch * Math.min(6, Math.sqrt(count) * .9)) };
+}
+
+/** Rows of a lattice of `count` cells, wider than it is high. */
+const latticeRows = (count: number): number => Math.max(1, Math.round(Math.sqrt(count / 1.6)));
+
 /**
- * Concentric, inclined defence arcs in the local orbital frame. Spread the
- * largest hulls between decks first, then fill the intervals with smaller
- * installations. The modest camber is a tactical formation, not a scaled
- * model of a planet. No extra cosmetic contacts, post-launch motion or RNG.
+ * An orbital defence grid: sectors on a staggered lattice, each one a station
+ * (or the largest platform to hand) with its guns on a ring round it and its
+ * torpedo platforms on wider rings, further forward. The rings of neighbouring
+ * sectors meet, so what comes between two stations is under the guns of both.
+ * The whole shell curves away at its edges, as an orbit does.
+ *
+ * It used to be one sheet of posts a hull apart, all in front of the middle of
+ * the fleet. No extra contacts, post-launch motion or RNG.
  */
 export function orbitalSlots<T extends {pos:Vec3; radiusKm:number}>(posts: T[], axis: Vec3, pitch: number, rear: number, front: number) {
   const slots = new Map<T,Vec3>();
+  if (!posts.length) return slots;
   const across = v3(axis.z, 0, -axis.x);
-  let x = 0, y = 0;
-  for (const s of posts) { x += dot(across, s.pos); y += s.pos.y; }
-  x /= posts.length; y /= posts.length;
+  let cx = 0, cy = 0;
+  for (const s of posts) { cx += dot(across, s.pos); cy += s.pos.y; }
+  cx /= posts.length; cy /= posts.length;
   posts.sort((a,b)=>b.radiusKm-a.radiusKm);
-  const decks = Math.min(posts.length, Math.max(1, Math.round(Math.sqrt(posts.length / 3.6))));
-  const cols = Math.ceil(posts.length / decks);
-  const half = Math.max(.5, (cols - 1) * .5);
-  const roll = axis.z >= 0 ? .18 : -.18;
-  const c = Math.cos(roll), sn = Math.sin(roll);
-  for (let i = 0; i < posts.length; i++) {
-    const row = i % decks, col = Math.floor(i / decks);
-    const n = Math.ceil((posts.length - row) / decks);
-    const band = (row % 2 === 0 ? -1 : 1) * Math.ceil(row / 2) + (decks % 2 ? 0 : -.5);
-    const slot = (col % 2 === 0 ? -1 : 1) * Math.ceil(col / 2) + (n % 2 ? 0 : -.5);
-    const u = slot / half;
-    const lateral = (slot + (row % 2 ? .22 : -.22)) * pitch;
-    const altitude = pitch * (band * 1.34 - .19 * half * u * u + .08 * Math.sin(col * 2.4 + row));
-    const depth = rear + (front - rear) * (.68 * (1 - u * u) + .32 * (1 - (row % 3) / 2));
-    const p = addScaled(v3(0, y + lateral*sn + altitude*c, 0), across, x + lateral*c - altitude*sn);
-    slots.set(posts[i], addScaled(p, axis, depth));
+  // Stations are plainly larger than everything else. Without any, every
+  // ninth platform stands in for one.
+  const large = posts[0].radiusKm * .7;
+  const stations = posts[posts.length-1].radiusKm < large ? posts.filter(p => p.radiusKm >= large).length : 0;
+  const sectors = Math.min(posts.length, Math.max(stations, Math.ceil(posts.length / (stations ? 19 : 9))));
+  const members: T[][] = Array.from({ length: sectors }, (_, i) => [posts[i]]);
+  for (let i = sectors; i < posts.length; i++) members[(i - sectors) % sectors].push(posts[i]);
+  // Ring k holds 6k posts. The outer one spreads what it has all the way round.
+  const ring = Math.max(pitch * 1.9, 3.8);
+  let rings = 0;
+  for (let left = members[0].length - 1; left > 0; left -= 6 * ++rings);
+  const cell = rings ? ring * 2 * rings + pitch * 2.4 : pitch * 2.6;
+  const rows = latticeRows(sectors);
+  // Height is given a little less room than breadth: the fleet fights along the grid.
+  const rise = cell * .84;
+  const centres: [number, number][] = [];
+  for (let row = 0, k = 0; row < rows; row++) {
+    const n = Math.ceil((sectors - k) / (rows - row));
+    for (let i = 0; i < n; i++, k++)
+      centres.push([(i - (n - 1) / 2 + (rows > 1 ? (row % 2 ? .25 : -.25) : 0)) * cell, (row - (rows - 1) / 2) * rise]);
+  }
+  const place: { post: T; x: number; y: number; forward: number }[] = [];
+  members.forEach((group, k) => {
+    const [x, y] = centres[k];
+    place.push({ post: group[0], x, y, forward: .3 });
+    let next = 1;
+    for (let r = 1; next < group.length; r++) {
+      const n = Math.min(6 * r, group.length - next);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n + (r % 2 ? 0 : .5 / n) + k * .043) * 2 * Math.PI;
+        // Alternate posts stand forward and back, so the ring has depth from any side.
+        place.push({ post: group[next++], x: x + Math.cos(a) * ring * r, y: y + Math.sin(a) * ring * r * .84,
+          forward: Math.min(1, .3 + .7 * r / rings) - (i % 2 ? .16 : 0) });
+      }
+    }
+  });
+  let reach = 1e-6;
+  for (const p of place) reach = Math.max(reach, Math.hypot(p.x, p.y));
+  for (const p of place) {
+    const edge = (p.x * p.x + p.y * p.y) / (reach * reach);
+    const depth = rear + (front - rear) * Math.max(0, p.forward) * (1 - .62 * edge);
+    slots.set(p.post, addScaled(addScaled(v3(0, cy + p.y, 0), across, cx + p.x), axis, depth));
   }
   return slots;
 }

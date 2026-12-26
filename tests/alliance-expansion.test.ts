@@ -21,6 +21,8 @@ import { MULTIVERSE_CROSSOVER, STRICT_LORE } from '@/timelines/presets';
  * docs/apex/expansion-20261218/ALLIANCE.md.
  */
 const CLASSES = ['alliance_interceptor', 'alliance_frigate_javelin', 'alliance_strike_cruiser', 'alliance_escort_carrier', 'alliance_defence_platform', 'alliance_torpedo_platform', 'alliance_orbital_station'] as const;
+/** Added later, with its own tests (luna-defence.test.ts). */
+const LUNAR = { ship: 'alliance_teraton_gun', weapon: 'alliance_teraton_driver' } as const;
 const WEAPON_IDS = ['javelin_rack', 'alliance_dorsal_turret', 'alliance_interceptor_gun', 'alliance_platform_cannon', 'alliance_station_gardian', 'alliance_platform_torpedo'] as const;
 const EMPLACEMENTS = ['alliance_defence_platform', 'alliance_torpedo_platform', 'alliance_orbital_station'] as const;
 const CANON_KINDS = ['alliance_interceptor', 'alliance_frigate_javelin'] as const;
@@ -59,8 +61,8 @@ function duel(classId: string, bearing: number, share: number, weaponId: string,
 
 describe('the Alliance expansion: what is in the catalogue', () => {
   it('six weapons and seven classes are merged into the catalogues, each with weapons that exist and something said of it', () => {
-    expect(Object.keys(ALLIANCE_EXPANSION_WEAPONS).sort()).toEqual([...WEAPON_IDS].sort());
-    expect(Object.keys(ALLIANCE_EXPANSION_SHIPS).sort()).toEqual([...CLASSES].sort());
+    expect(Object.keys(ALLIANCE_EXPANSION_WEAPONS).sort()).toEqual([...WEAPON_IDS, LUNAR.weapon].sort());
+    expect(Object.keys(ALLIANCE_EXPANSION_SHIPS).sort()).toEqual([...CLASSES, LUNAR.ship].sort());
     for (const id of WEAPON_IDS) {
       expect(WEAPONS[id], id).toBe(ALLIANCE_EXPANSION_WEAPONS[id]);
       expect(WEAPONS[id].id, id).toBe(id);

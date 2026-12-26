@@ -40,6 +40,7 @@ import { ApproachControl } from './approach';
 import { canonHarvest } from './reaperDoctrine';
 import { guardLine } from './guard';
 import { formDefenceLine, isFixedDefence } from './defence';
+import { battleSurface, clearOfGround, isSurfaceGun, layAboveHorizon, seatSurfaceGuns, slideOverGround, type BattleSurface } from './surface';
 import { summarise } from './results';
 import { BATTLESPACE_SCALE as S } from './constants';
 import { SideCommand, temperamentOf, type CommandHost } from './command';
@@ -49,7 +50,7 @@ export const SILENCE_ENDS_BATTLE = 240;
 import { NormandyWatch } from './normandy';
 import { advanceMotion } from './motion';
 import { mobileCapital, turnFighter, usesPilotControls } from './fighterFlight';
-import { engagementMultiplier } from './engagementRange';
+import { engagementMultiplier, gridOptics } from './engagementRange';
 import { massMissRadius } from './massSolution';
 import { ReaperDischarge, type ReaperStreamView } from './reaperStreams';
 import { segmentSphere, beamContactLocal, glanceMultiplier, spreadProjectileAim, worldHullContact } from './impactGeometry';
@@ -148,6 +149,8 @@ export class BattleSimulation implements AiContext, CommandHost {
   private readonly shipNames: ShipNameGenerator;
   private fleetRules = new Map<string, RuleSet>();
   private guarding = false;
+  /** Ground under the battle, where there is any to hit. */
+  readonly surface?: BattleSurface;
   private readonly approach?: ApproachControl;
   private pendingFleets: FleetSpec[] = [];
   /** Fleets called in ahead of their timetable (see `step`). Kept apart from the config, which is not altered. */
@@ -180,6 +183,7 @@ export class BattleSimulation implements AiContext, CommandHost {
     assertLoreCompatible(config);
     assertShipCounts(config);
     this.config = config;
+    this.surface = battleSurface(config);
     this.watch = new NormandyWatch(this.ships, (ship, text) =>
       this.emit({ t: this.time, type: 'comms', faction: ship.faction, side: ship.side, text }), config);
     if (config.ftlApproach && config.ftlApproach !== 'off') this.approach = new ApproachControl(config);
@@ -204,7 +208,7 @@ export class BattleSimulation implements AiContext, CommandHost {
       if ((f.arrivalTime ?? 0) <= 0) this.deployFleet(f);
       else this.pendingFleets.push(f);
     }
-    formDefenceLine(this.ships, this.fleets, 0, this.config.worldState?.defence_grid === 'orbital');
+    this.formDefences(0);
     if (config.scenarioId === 'custom') this.guarding = guardLine(this.ships, this.fleets, true, canonHarvest(this));
     this.pendingFleets.sort((a, b) => (a.arrivalTime ?? 0) - (b.arrivalTime ?? 0));
     if (config.scenarioId === SECOND_EARTH) {
@@ -225,7 +229,7 @@ export class BattleSimulation implements AiContext, CommandHost {
     assertLoreCompatible({ ...this.config, fleets: [next] });
     const first = this.ships.length;
     this.deployFleet(next, carried, arrival);
-    formDefenceLine(this.ships, this.fleets, first, this.config.worldState?.defence_grid === 'orbital');
+    this.formDefences(first);
     this.invalidateRoster();
   }
 
@@ -296,6 +300,12 @@ export class BattleSimulation implements AiContext, CommandHost {
     this.emit({ t: this.time, type: 'ftl_leave', fleetId, side: fleet.spec.side, shipIds: [...gone],
       faction: fleet.spec.faction, wakes, direction: clone(fleet.heading) });
     return carried;
+  }
+
+  /** Platforms into their line or grid, and surface guns onto the ground. */
+  private formDefences(first: number): void {
+    if (this.surface) seatSurfaceGuns(this.ships, this.fleets, first, this.surface);
+    formDefenceLine(this.ships, this.fleets, first, this.config.worldState?.defence_grid === 'orbital', !!this.surface);
   }
 
   private readonly departedOwners = new WeakMap<Projectile | Missile, ShipState>();
@@ -438,6 +448,7 @@ export class BattleSimulation implements AiContext, CommandHost {
     const n = (this.shipCounter.get(classId) ?? 0) + 1;
     this.shipCounter.set(classId, n);
     const id = `${spec.id}-${classId}-${n}`;
+    const onGrid = this.config.worldState?.defence_grid === 'orbital' && isFixedDefence(classId) && !isSurfaceGun(classId);
     const weapons: WeaponState[] = [];
     let wi = 0;
     cls.hardpoints.forEach((hp, hpIndex) => {
@@ -461,6 +472,12 @@ export class BattleSimulation implements AiContext, CommandHost {
       }, nominal);
       def.range *= S * engagementMultiplier(this.config.engagementRange, cls.role, def);
       def.projectileSpeed *= S;
+      if (onGrid) {
+        const optics = gridOptics(def);
+        def.range *= optics.range;
+        def.projectileSpeed *= optics.speed;
+        def.accuracy = Math.min(.95, def.accuracy + optics.accuracy);
+      }
       if (nominal.blast) def.blast = { ...nominal.blast, radius: nominal.blast.radius * S };
       if (nominal.pierce) def.pierce = { ...nominal.pierce, spread: nominal.pierce.spread * S };
       for (let m = 0; m < hp.count; m++) {
@@ -514,7 +531,7 @@ export class BattleSimulation implements AiContext, CommandHost {
       maxSpeed: stats.maxSpeed * S,
       acceleration: stats.acceleration * S,
       turnRate: (stats.turnRate * Math.PI) / 180,
-      sensorRange: stats.sensorRange * S,
+      sensorRange: stats.sensorRange * S * (onGrid ? gridOptics().sensors : 1),
       ecm: stats.ecm,
       crewQuality: stats.crewQuality,
       heat: 0,
@@ -967,7 +984,7 @@ export class BattleSimulation implements AiContext, CommandHost {
     }
 
     const wave = this.ships.length > firstArrival;
-    if (wave) formDefenceLine(this.ships, this.fleets, firstArrival, this.config.worldState?.defence_grid === 'orbital');
+    if (wave) this.formDefences(firstArrival);
     if (this.guarding || (wave && this.config.scenarioId === 'custom')) this.guarding = guardLine(this.ships, this.fleets, wave, canonHarvest(this));
     this.approach?.step(this, dt, event => this.emit(event));
 
@@ -1087,7 +1104,14 @@ export class BattleSimulation implements AiContext, CommandHost {
     const pilot = ship.isNormandy ? this.watch.controller(ship)
       : usesPilotControls(ship) && !ship.command ? fighterController(ship) : undefined;
     const before = ship.vel;
+    // Aim for a place over the ground, then hold the hull off it whatever it did on the way.
+    const ground = ship.maxSpeed > 0 ? this.surface : undefined;
+    if (ground) goal.position = clearOfGround(goal.position, ship.radiusKm, ground);
     advanceMotion(ship, goal, dt, pilot);
+    if (ground) {
+      const clear = clearOfGround(ship.pos, ship.radiusKm, ground);
+      if (clear !== ship.pos) { ship.pos = clear; ship.vel = slideOverGround(ship.vel, clear, ground); }
+    }
     ship.travel = !!goal.travelSpeed;
     ship.travelApproach = ship.travel || (!!ship.travelApproach && !ship.stats.shotsFired);
     const speed = length(ship.vel);
@@ -1099,7 +1123,7 @@ export class BattleSimulation implements AiContext, CommandHost {
     else if (speed > maxSpeed * 0.15) faceDir = ship.vel;
     else if (ship.role !== 'fighter') faceDir = fleet.heading;
     if (faceDir && lengthSq(faceDir) > 1e-8) {
-      const target = normalize(faceDir);
+      const target = this.surface && isSurfaceGun(ship.classId) ? layAboveHorizon(normalize(faceDir)) : normalize(faceDir);
       const cur = ship.heading;
       const cosA = Math.max(-1, Math.min(1, dot(cur, target)));
       const angle = Math.acos(cosA);
@@ -1438,6 +1462,7 @@ export class BattleSimulation implements AiContext, CommandHost {
     }
 
     if (this.approach && target && this.fleets.get(target.fleetId)?.ftl?.phase === 'transit') return;
+    const emplaced = isSurfaceGun(ship.classId);
     const commanded = isCommandedBattery(ship, w);
     const manualWindow = commanded && this.primaryVolleys.remaining(this.time, fleet.spec.id) > 1e-8;
     if (commanded) {
@@ -1450,8 +1475,9 @@ export class BattleSimulation implements AiContext, CommandHost {
     // gun reaches this line only when it is loaded with a target in range and in its arc, so one that cannot bear
     // holds nobody; the player's own release opens the battery at once.
     if (manualWindow) this.openingVolleys.open(this.time, fleet.spec.id, w);
-    else if (!this.openingVolleys.canFire(this.time, fleet.spec.id, ship, w, !!fleet.underFire, () => this.openingGuns(fleet.spec.id, def.id))) return;
-    if (!manualWindow && fleet.orders.focusFire && !this.hadesVolleys.canFire(this.time, fleet.spec.id, ship, w)) return;
+    // A gun on the ground is laid by itself, over a reload longer than most volleys: it waits for nobody.
+    else if (!emplaced && !this.openingVolleys.canFire(this.time, fleet.spec.id, ship, w, !!fleet.underFire, () => this.openingGuns(fleet.spec.id, def.id))) return;
+    if (!manualWindow && !emplaced && fleet.orders.focusFire && !this.hadesVolleys.canFire(this.time, fleet.spec.id, ship, w)) return;
     if (manualWindow) this.primaryVolleys.fired(fleet.spec.id, ship, w);
 
     // Fire.

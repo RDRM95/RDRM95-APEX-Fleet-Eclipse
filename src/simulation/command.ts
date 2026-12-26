@@ -2,6 +2,7 @@ import { callFor, type Call } from './commandCalls';
 import { add, distance, dot, normalize, scale, sub, v3, type Vec3 } from '@/core/vec3';
 import { BATTLESPACE_SCALE as S } from './constants';
 import { DEFENCE_GAP_KM, isFixedDefence } from './defence';
+import { isSurfaceGun } from './surface';
 import { harvestAuxiliary } from './reaperDoctrine';
 import type { BattleEvent, FleetOrders, FleetSpec, FleetState, ShipState, Side } from './types';
 
@@ -352,7 +353,7 @@ export class SideCommand {
 
   /** The side's fixed defences that can still fire. Fewer than two is not a position to stand on. */
   private works(host: CommandHost, all: Group[], target: Vec3, fallback: Vec3): Works | undefined {
-    const post = (s: ShipState): boolean => s.side === this.side && fighting(s) && isFixedDefence(s.classId) && s.weapons.length > 0;
+    const post = (s: ShipState): boolean => s.side === this.side && fighting(s) && isFixedDefence(s.classId) && !isSurfaceGun(s.classId) && s.weapons.length > 0;
     let x = 0, y = 0, z = 0, power = 0, posts = 0;
     for (const s of host.ships) {
       if (!post(s)) continue;

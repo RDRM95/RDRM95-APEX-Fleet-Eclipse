@@ -187,7 +187,8 @@ export class Wrecks {
     const damage = createHullDamage(size, reaper);
     damageHull(piece, damage);
     followHull(damage, root);
-    damage.uniforms.uChar.value = 0.35;
+    // Torn off, not burnt: a Reaper's limb keeps its carapace.
+    damage.uniforms.uChar.value = reaper ? 0 : 0.35;
     damage.uniforms.uDead.value = 1;
     const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
     this.add({ root, frame: root, damage, velocity, spin, age: 0, life, crumble: 4, burning: 0, nextFire: 0, heat: 0, cooling: 4, inner: 0,

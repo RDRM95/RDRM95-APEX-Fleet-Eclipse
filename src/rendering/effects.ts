@@ -533,8 +533,8 @@ export class EffectsSystem {
     }
     if (big && 40 * size * flash > this.flashLight.intensity) {
       this.flashLight.position.copy(pos);
-      this.flashLight.color.setHex(reaper ? 0xff6040 : 0xffb070);
-      this.flashLight.intensity = 40 * size * Math.max(0.4, flash);
+      this.flashLight.color.setHex(reaper ? 0xff8a60 : 0xffb070);
+      this.flashLight.intensity = (reaper ? 14 : 40) * size * Math.max(0.4, flash);
       this.flashLightLife = 1;
     }
   }
@@ -696,8 +696,10 @@ export class EffectsSystem {
     pieces.forEach((piece, i) => {
       const box = this.pieceBox.setFromObject(piece);
       const offset = box.getCenter(this.pieceCentre).sub(pos);
-      this.wrecks.addPiece(piece, breakupVelocity(offset, size, this.rng).add(velocity),
-        new THREE.Vector3(this.rng.gaussian(0, 0.35), this.rng.gaussian(0, 0.35), this.rng.gaussian(0, 0.35)), 8 + this.rng.next() * 6,
+      // A Reaper's limb is hundreds of metres of solid carapace: it comes away slowly, and goes on being there.
+      const loose = reaper ? .4 : 1;
+      this.wrecks.addPiece(piece, breakupVelocity(offset, size, this.rng).multiplyScalar(loose).add(velocity),
+        new THREE.Vector3(this.rng.gaussian(0, 0.35), this.rng.gaussian(0, 0.35), this.rng.gaussian(0, 0.35)).multiplyScalar(reaper ? .3 : 1), (8 + this.rng.next() * 6) * (reaper ? 5 : 1),
         Math.max(0.2, box.getSize(new THREE.Vector3()).length()), reaper, `${i}:${Math.round(pos.x * 7 + pos.z * 13)}`);
     });
   }
@@ -736,8 +738,9 @@ export class EffectsSystem {
     // Fragments from all breakups are committed together in update().
     if (big) {
       this.flashLight.position.copy(pos);
-      this.flashLight.color.setHex(reaper ? 0xff6040 : 0xffb070);
-      this.flashLight.intensity = 60 * size;
+      this.flashLight.color.setHex(reaper ? 0xff8a60 : 0xffb070);
+      // A Reaper's own fire is a red light. Kept low, or it paints the whole hull.
+      this.flashLight.intensity = (reaper ? 14 : 60) * size;
       this.flashLightLife = 1.2;
     }
   }

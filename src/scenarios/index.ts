@@ -1,3 +1,4 @@
+import { isSurfaceGun } from '@/simulation/surface';
 import { namedHulls } from '@/simulation/uniqueHulls';
 import { FTL_COMMAND_KM, FTL_MIN_OPENING_KM } from '@/simulation/constants';
 import { convergence } from './convergence';
@@ -731,6 +732,18 @@ function openingApproach(input: CustomBattleInput): Pick<BattleConfig, 'ftlAppro
   return { ftlTransit: true, ftlApproach: far ? input.ftlApproach ?? 'command' : 'command' };
 }
 
+/** Guns on the ground are a command of their own. Left in the fleet overhead
+ * they would pull its middle, and so its line, down toward the surface. */
+function withSurfaceBatteries(fleets: FleetSpec[]): FleetSpec[] {
+  return fleets.flatMap(f => {
+    const guns = f.ships.filter(s => s.count > 0 && isSurfaceGun(s.classId));
+    if (!guns.length) return [f];
+    return [{ ...f, ships: f.ships.filter(s => !isSurfaceGun(s.classId)) },
+      { ...f, id: f.id + '-surface', name: 'Surface batteries', ships: guns, formation: 'line_abreast' as const,
+        initialOrder: { order: 'hold_formation' as const } }];
+  });
+}
+
 export function buildCustomBattle(input: CustomBattleInput, rules?: RuleSet): BattleConfig {
   const r = rules ?? getPreset(input.rulesId);
   const requested = [input.sideA, input.sideB, ...(input.extraA ?? []), ...(input.extraB ?? [])];
@@ -789,7 +802,7 @@ export function buildCustomBattle(input: CustomBattleInput, rules?: RuleSet): Ba
     objective: 'Destroy the enemy force.',
     worldState: { theatre_layout: input.theatreLayout ?? 'legacy_plane',
       ...(input.orbitalGrid ? { defence_grid: 'orbital' } : {}) },
-    fleets: fleets.filter(f => f.ships.length > 0),
+    fleets: withSurfaceBatteries(fleets).filter(f => f.ships.length > 0),
   };
   assertLoreCompatible(config);
   return stageThreeDimensionalTheatre(config);

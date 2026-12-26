@@ -9,10 +9,15 @@
 | Edition | Download | Updates |
 | --- | --- | --- |
 | Eclipse 04 preview | [War films ZIP](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/feature/eclipse-refuse.zip) | Runs the bundled player at `c52f5ef68708`. Your live cache stays separate. |
+| Eclipse 04 preview, Luna | [Luna ZIP](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/claude/amazing-mendel-ftfu8i.zip) | Adds Luna, the Teraton guns and the new orbital grid. Its revision is at the top of `player/READ ME.txt`. |
 | Eclipse 03 preview | [Showcase ZIP](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/feature/eclipse-showcase.zip) | Runs its bundled game, revision `0d181f78e34a`. The preview leaves your live update cache alone. |
 | Eclipse 02 live | [Live player ZIP](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/eclipse-live.zip) | Checks the Eclipse release channel each time you launch. The original offline-only launcher needs this one-time replacement. |
 
 Install Node.js 24, extract each ZIP into its own folder and double-click **PLAY_ECLIPSE.cmd**. Keep the console open. No npm installation is needed to play. Close the other launcher before switching builds. Both use **127.0.0.1:5196** and the same browser storage in the same profile. Export saves in Settings before switching. Opening the HTML directly uses separate browser storage and bypasses updates.
+
+## Luna and the orbital grid
+
+In **Fleet Builder**, choose **Load Luna · Teraton guns** and launch. Four 8.4 km guns stand on the lunar surface under a linked grid of stations, guns and torpedo platforms. To build your own, set the location to **Luna** and add Teraton guns to an Alliance fleet. **Fixed defences → Orbital grid** works at every location and extends the sensors and range of everything in it.
 
 ## War films
 

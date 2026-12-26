@@ -3,7 +3,8 @@ import { warRoom, assetNumber } from './warRoom';
 import { strength } from './warAssets';
 import { flightDecks } from './flightDecks';
 import { OCULUS_DEFAULT } from '@/scenarios/oculus';
-import { orbitalDefence } from './orbitalDefence';
+import { isSurfaceGun } from '@/simulation/surface';
+import { lunarDefence, orbitalDefence } from './orbitalDefence';
 import { freshSeed } from '@/core/rng';
 import { FTL_COMMAND_KM, FTL_MIN_EXIT_KM, FTL_MIN_OPENING_KM, FTL_SPOOL_SECONDS } from '@/simulation/constants';
 import { fleetNumbers } from './fleetNumbers';
@@ -248,9 +249,11 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
   const currentRules = () => app.getTimeline(input.rulesId);
   const allowedFactions = (): CustomFaction[] => currentRules().category === 'canon' || currentRules().strictLore ? [...MASS_EFFECT_FACTION_IDS]
     : input.rosterMode === 'multiverse' ? CUSTOM_FACTIONS : CUSTOM_FACTIONS.filter(faction => !isCrossoverFaction(faction));
+  // Teraton guns are built into the Moon. Nowhere else has the ground for them.
+  const standsHere = (id: string) => !isSurfaceGun(id) || input.location === 'luna_orbit';
   const allowedClass = (id: string, faction: CustomFaction) => {
     const cls = SHIP_CLASS_LIST.find(c => c.id === id && c.faction === faction);
-    return cls && isShipAllowedInRules(cls, currentRules()) ? cls : undefined;
+    return cls && isShipAllowedInRules(cls, currentRules()) && standsHere(id) ? cls : undefined;
   };
   const hasCrossoverFleet = () => [input.sideA, input.sideB, ...(input.extraA ?? []), ...(input.extraB ?? [])]
     .some(f => isCrossoverFaction(f.faction)) || isCrossoverFaction(input.reinforcementFaction ?? input.sideB.faction);
@@ -428,7 +431,7 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
   const rosterEditor = (key: string, faction: CustomFaction, read: () => Record<string, number>, assign: (next: Record<string, number>) => void) => {
     // Explicitly deployed fighters can be edited separately from hangar craft.
     const classes = SHIP_CLASS_LIST.filter(c => c.faction === faction &&
-      (c.role !== 'fighter' || Object.hasOwn(read(), c.id)) && isShipAllowedInRules(c, currentRules()))
+      (c.role !== 'fighter' || Object.hasOwn(read(), c.id)) && isShipAllowedInRules(c, currentRules()) && standsHere(c.id))
       .sort((a, b) => Number(!!read()[b.id]) - Number(!!read()[a.id]) || Number(isUniqueHull(b.id)) - Number(isUniqueHull(a.id)));
     const editor = fleetNumbers({
       key, classes, read,
@@ -608,6 +611,9 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
               el('button', { class:'btn small view-location', 'data-action':'preset-orbital-grid',
                 title:'Replace both fleets and waves with an Alliance defence of Earth. Keeps your seed.',
                 onclick:()=>loadDeployment(orbitalDefence(input.seed)) }, 'Load Earth defence grid'),
+              el('button', { class:'btn small view-location', 'data-action':'preset-lunar-guns',
+                title:'Replace both fleets and waves with an Alliance defence of Luna and its four Teraton guns. Keeps your seed.',
+                onclick:()=>loadDeployment(lunarDefence(input.seed)) }, 'Load Luna · Teraton guns'),
               place === 'collector_base' || place === 'dark_space' ? el('button', {
                 class: 'btn small', 'data-action': 'location-roster', onclick: () => loadEncounter(place),
                 title: 'Replace both fleets and reinforcements with a custom encounter for this location',
@@ -632,8 +638,8 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
                 syncCounts();
               } }, [
               el('option',{ value:'line', selected:!input.orbitalGrid },'Front line'),
-              el('option',{ value:'orbital', selected:!!input.orbitalGrid },'Orbital grid · staggered arcs'),
-            ]), el('small',{class:'dim'},'Places stations and platforms ahead of each fleet. Curved arcs change opening distances.')]),
+              el('option',{ value:'orbital', selected:!!input.orbitalGrid },'Orbital grid · linked sectors'),
+            ]), el('small',{class:'dim'},'Rings each station with guns and torpedoes, ahead of the fleet. Grid defences see and shoot much further.')]),
             approachControls(input),
             seedControls(),
             el('label', { class: 'field' }, ['Time limit (s)  ·  0 for none', el('input', { type: 'number', value: limit.seconds, min: 0, onchange: (e: Event) => {

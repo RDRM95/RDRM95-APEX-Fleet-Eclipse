@@ -123,15 +123,25 @@ const eclipse = new Map([['src/core/storage.ts', 'cebe4ca44430a3ad4fc2541f1290bc
 // Retain every older source pin and check it against the Atlas manifest.
 // Only an explicitly listed Eclipse replacement may supersede a pin.
 const overrides = new Map([
-  ['src/scenarios/index.ts', '514ca6dfddaa45ce29db828804dc346612507b21a9edc4a95fd6ede8b2ec6e30'],
+  ['src/scenarios/index.ts', '4472f1cf15ea724fe4e40414210c82087d06098bfc8b906c092d9262f77ffc0e'],
   ['src/simulation/ai.ts', 'e20450d8d2cd28686218cdc487966204b6b861e3a55578bde4afa941a6b1f40a'],
-  ['src/simulation/battle.ts', '477c4d9732316846b2e028f6cb49ad38683b4703644e9e8b51a24f84ce35e464'],
+  ['src/simulation/battle.ts', '0de6cf331274a99996afeb0fa12cb2d1dc4867878c9216da56c686d3b749ba18'],
   ['src/simulation/separation.ts', 'c439a8053cdb2cd3183705b1273f07b567fd0666060b570180f25ca62bf76175'],
   ['src/simulation/types.ts', 'a7638eb2f22e674f1b1df244c1829f38931774ab9d90c1e55f2b8ff5ab96713e'],
   ['src/simulation/battleLike.ts', '9ba24dd4c95ac88ad53313197a0561d5332c7e32fc77827f0138cf24b9166108'],
   ['src/simulation/remoteBattle.ts', '7ad1779d4840f23a9e495c6bfd50fdee9a60fcd3d14db111b8c921b8b3e0dd73'],
   ['src/simulation/simWorkerCore.ts', '596302d0f97321a8c4d5d3857dee039971a19d66d89098f48ec33847315a25b9'],
+  ['src/data/allianceExpansion.ts', '8c071d85b42025386c5dcfcf18968273f9d1eba656ec0e89c63c968d044ce79f'],
+  ['src/rendering/ships/allianceExpansion.ts', 'd79f079073f3884ef7c7cdb7375e831fee2bf6eb7ba9aa53d592396ca1d9b747'],
 ])
+// Tests changed with Luna, the Teraton gun and localised Reaper damage: path, earlier pin, reviewed pin.
+const reviewedTests = new Map([
+  ['tests/alliance-expansion.test.ts', '2681804e0b9370273763f0da48ad6aabe215f0529acdd5560e3d0907c1c71ea6', '44bcbaaebee26c6eec51a1d98a78756741c1907026d11ac5132e12f69416f246'],
+  ['tests/artemis-rail.test.ts', '92ea4247bbb57c1f91243e6b2f7ca8f9cb64622cea598a4c3c25215e0ffb260e', 'f6c31d71282d9966195f197f51c707468deb599742eb0d0668d3f66fa1c7f753'],
+  ['tests/damage-glow.test.ts', 'ee1a9e5e979800f2d7e80797c6548365c26bff58557708a6fa5e01ce93705144', '7bd35789d3eb4ee0984cc1f359fd19b601caf340cdac58247630f2dc60d14871'],
+  ['tests/destruction.test.ts', 'f848fb0c902e8d1ade6db1f313d70d0ef397c8e6fd25d43482746bf1d25c9d68', 'ee1aeece931027747531b4d65a91722ce22b2eabb51fab696af683ebe9ab10f5'],
+  ['tests/hyper-dreadnought.test.ts', 'afd9f2e3e7d54a63421efdfde5caf97d8131b4566f75f3e4ab33e76935be8567', '1261bdca536524daeff46dd1469ff2461f1f50d47a52f631ac3baa8686c1fc8d'],
+].map(([path, from, to]) => [path, { from, to }]))
 const origins = JSON.parse(read('./eclipse-atlas.json')).files
 let replacements = 0
 let checkedRevisions = 0
@@ -141,9 +151,10 @@ for (const entry of entries) {
   try {
     const revision = revised.get(path) ?? convergence.get(path) ?? atlas.get(path) ?? eclipse.get(path)
     if (revision) checkedRevisions++
-    const replacement = overrides.get(path)
+    const test = reviewedTests.get(path)
+    const replacement = overrides.get(path) ?? test?.to
     if (replacement) {
-      if (origins[path] !== revision) throw Error('Original pin mismatch at ' + path)
+      if ((test ? test.from : origins[path]) !== (revision ?? expected)) throw Error('Original pin mismatch at ' + path)
       replacements++
     }
     if (hash(read('../' + path)) === (replacement ?? revision ?? expected)) continue
@@ -154,7 +165,7 @@ for (const entry of entries) {
   failures++
 }
 
-if (replacements !== overrides.size) throw Error('Unknown Eclipse replacement')
+if (replacements !== overrides.size + reviewedTests.size) throw Error('Unknown Eclipse replacement')
 if (checkedRevisions !== revised.size + convergence.size + atlas.size + eclipse.size) throw Error('A revision is missing from the original manifest.')
 if (failures) {
   console.error(`${failures} of ${entries.length} tracked files failed verification.`)

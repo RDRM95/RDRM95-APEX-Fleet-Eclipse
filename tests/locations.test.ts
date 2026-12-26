@@ -11,7 +11,7 @@ describe('orbital location routing', () => {
       sideA: { name: 'Survey group', faction: 'alliance', formation: 'line_abreast', counts: { alliance_cruiser: 3 } },
       sideB: { name: 'Picket', faction: 'reaper', formation: 'strike_wedge', counts: { collector_cruiser: 2 } },
     });
-    expect(locationIds).toHaveLength(19);
+    expect(locationIds).toHaveLength(20);
     for (const id of locationIds) {
       const clone = structuredClone(config);
       clone.environment = LOCATIONS[id].environment;

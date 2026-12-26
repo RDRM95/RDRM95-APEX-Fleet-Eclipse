@@ -43,12 +43,12 @@ const step = (sim: BattleSimulation, n: number): void => {
 };
 
 describe('the catalogue', () => {
-  it('the ARTEMIS long rail out-ranges and out-runs every other gun, and it alone pierces', () => {
+  it('the ARTEMIS long rail out-ranges and out-runs every other gun a ship can carry, and it alone pierces', () => {
     const rail = WEAPONS.artemis_rail;
     expect(rail.provenance.provenance).toBe('AU_MODIFIED');
     expect(rail.pierce).toEqual({ hulls: 5, keep: 0.7, spread: 3 });
     expect(Object.values(WEAPONS).filter((w) => w.pierce).map((w) => w.id)).toEqual(['artemis_rail']);
-    for (const w of Object.values(WEAPONS)) if (w.id !== rail.id && w.kind === 'mass_accelerator') {
+    for (const w of Object.values(WEAPONS)) if (w.id !== rail.id && w.id !== 'alliance_teraton_driver' && w.kind === 'mass_accelerator') {
       expect(rail.range, w.id).toBeGreaterThan(w.range);
       expect(rail.projectileSpeed, w.id).toBeGreaterThan(w.projectileSpeed);
     }

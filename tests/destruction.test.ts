@@ -333,7 +333,7 @@ describe('a hull drawn with damage', () => {
       // Not the fleet's material; drawn from both sides to cover fins and thin lips.
       expect(before.has(material)).toBe(false);
       expect(material.side).toBe(THREE.DoubleSide);
-      expect(material.customProgramCacheKey()).toMatch(/^hull-damage-3(\|plating-1)?$/);
+      expect(material.customProgramCacheKey()).toMatch(/^hull-damage-4(\|plating-1)?$/);
     });
     // Two programs for every damaged hull in the fleet, whatever their number: plated armour, and the rest.
     expect(new Set(damage.materials.map((m) => m.customProgramCacheKey())).size).toBeLessThanOrEqual(2);

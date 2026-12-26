@@ -2,8 +2,9 @@ import { el } from '../dom';
 import { countsForFaction, type CustomFleetInput } from '@/scenarios';
 import { SHIP_CLASSES } from '@/data/ships';
 import { BATTLESPACE_SCALE } from '@/simulation/constants';
+import { isSurfaceGun } from '@/simulation/surface';
 import { hullRadius } from '@/simulation/slotClearance';
-import { isFixedDefence, orbitalSlots } from '@/simulation/defence';
+import { gridExtent, isFixedDefence, orbitalSlots } from '@/simulation/defence';
 import { assignSlots, fleetSlotSeed, type SlotShip } from '@/simulation/formations';
 import { FORMATION_LABELS, FORMATION_SPACING, type FormationSpacing, type FormationType } from '@/simulation/types';
 import type { Vec3 } from '@/core/vec3';
@@ -49,13 +50,13 @@ function project(fleet: CustomFleetInput, seed: number, orbital:boolean) {
   // Match the local defence arc. Final depth can be compressed by the
   // opposing line and allied fleet clearance when the battle starts.
   if (orbital) {
-    const posts=ships.filter(s=>isFixedDefence(s.classId!)).map(s=>({
+    const posts=ships.filter(s=>isFixedDefence(s.classId!)&&!isSurfaceGun(s.classId!)).map(s=>({
       id:s.id, radiusKm:hullRadius(s.lengthKm), pos:slots.get(s.id)!,
     }));
     if (posts.length>1) {
-      const pitch=Math.max(1.55, posts.reduce((r,p)=>Math.max(r,p.radiusKm),0)*1.1*2.7);
       const rear=posts[0].pos.z;
-      const front=rear+Math.min(6,pitch*Math.min(2.8,Math.sqrt(posts.length)*.42));
+      const { pitch, thickness }=gridExtent(posts.length, posts.reduce((r,p)=>Math.max(r,p.radiusKm),0)*1.1);
+      const front=rear+thickness;
       for (const [s,p] of orbitalSlots(posts,{x:0,y:0,z:1},pitch,rear,front)) slots.set(s.id,p);
     }
   }
@@ -154,7 +155,7 @@ export function formationPreview(fleet: CustomFleetInput, key: string, readSeed:
     pending=window.setTimeout(()=>{
       if(!panel.isConnected) return;
       chart=project(fleet,seed,orbital);
-      if (orbital && chart.groups[3].length>1) caption.textContent='Orbital arcs ahead of the mobile screen. Switch views to inspect altitude.';
+      if (orbital && chart.groups[3].length>1) caption.textContent='Defence sectors ahead of the fleet: guns ring each station, torpedoes stand forward. Switch views to see height.';
       display();
     },65);
   };

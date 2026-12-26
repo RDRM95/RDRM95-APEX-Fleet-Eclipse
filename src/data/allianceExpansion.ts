@@ -34,6 +34,28 @@ import type { ShipClassDef, WeaponDef } from './types';
 const au = <T>(value: T, note = 'Simulator’s own design (AU); not a canonical specification.'): Sourced<T> => ({ value, provenance: 'AU_MODIFIED', note });
 
 export const ALLIANCE_EXPANSION_WEAPONS: Record<string, WeaponDef> = {
+  /** Two thirds of a KRONOS strike, from a gun that never runs out: the rounds come up from a mine, not a magazine. */
+  alliance_teraton_driver: {
+    id: 'alliance_teraton_driver',
+    name: 'Teraton driver — lunar surface accelerator (AU)',
+    kind: 'mass_accelerator',
+    damageType: 'kinetic',
+    damage: 340000,
+    cooldown: 45,
+    range: 300,
+    projectileSpeed: 170,
+    accuracy: 0.86,
+    penetration: 3,
+    heat: 60,
+    antiSmall: false,
+    antiCapital: true,
+    arc: 6,
+    blast: { radius: 12, damage: 26000, armourShred: 0.4 },
+    provenance: au(
+      'A teraton-class mass accelerator emplaced on the lunar surface.',
+      'Not a canon Mass Effect weapon. The yield is a fictional design target; gameplay points are not a conversion from teratons of TNT.',
+    ),
+  },
   /**
    * One rack is twelve disposable tubes. It ripples six, rests, and ripples the other six; then it is empty until
    * the ship is back in dock. The torpedo is the fleet's disruptor torpedo and reaches as far; its strike is a
@@ -196,6 +218,44 @@ export const ALLIANCE_EXPANSION_WEAPONS: Record<string, WeaponDef> = {
 };
 
 export const ALLIANCE_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
+  /**
+   * A gun with a moon for a mounting. Everything a ship has to carry, this one buries: the reactors, the capacitors
+   * and the crew are under the regolith, and Luna takes the recoil. So it is far longer than any hull, reaches
+   * from the ground to well past the fleets above, and cannot leave its crater. It has one barrel, a slow lay and
+   * a reload of three quarters of a minute, and its close defence stops at ten kilometres: what gets down to it
+   * kills it. Deployed only over Luna (simulation/surface.ts). Its origin is the trunnion, not the middle.
+   */
+  alliance_teraton_gun: {
+    id: 'alliance_teraton_gun',
+    name: 'Teraton surface gun (AU)',
+    shortName: 'Teraton gun',
+    faction: 'alliance',
+    role: 'dreadnought',
+    designProvenance: au(
+      'A lunar surface battery: an 8.4 km mass accelerator on a turning carriage in an armoured crater, its reactors and capacitors underground. The simulator’s own design, not a canon installation.',
+      'Simulator’s own (AU). Excluded from strict-lore battles.',
+    ),
+    lengthM: au(8400),
+    hull: au(64000),
+    armour: au(380),
+    barriers: au(42000),
+    barrierRegen: au(260),
+    maxSpeed: au(0, 'Built into the ground.'),
+    acceleration: au(0, 'Built into the ground.'),
+    turnRate: au(6),
+    sensorRange: au(340),
+    signature: 4.5,
+    ecm: 0.1,
+    crewQuality: 1.1,
+    hardpoints: [
+      { weaponId: 'alliance_teraton_driver', offset: [0, 0, 5990], facing: 0, count: 1 },
+      { weaponId: 'alliance_station_gardian', offset: [760, 560, -900], facing: 0, count: 3 },
+      { weaponId: 'alliance_station_gardian', offset: [-760, 560, -900], facing: 0, count: 3 },
+    ],
+    pointValue: 9000,
+    description:
+      'An 8.4-kilometre accelerator in a lunar crater, with the Moon to take the recoil. One round breaks a capital Reaper and scours the hulls beside it. It reaches every part of the sky over the battle, takes most of a minute to reload, and has little to say to anything that comes down to it. Keep the fleet between it and them.',
+  },
   /**
    * Against the F-61 Trident: a sixth shorter, a fifth lighter in hull, a seventh faster and a quarter quicker in
    * the turn, with better guns and no torpedo. A wing of them wins the fight between fighters and can then do

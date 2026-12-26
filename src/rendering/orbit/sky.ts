@@ -359,7 +359,12 @@ vec3 satellite(vec3 v, vec3 center, float r, bool companionBody) {
   float lit = sqrt(max(0.,.28*mu0 + .72*mu0/max(.01,mu0+mu)));
   if (region==16 && mapped && companionBody) {
     vec3 land = atlas(earthMap,chartUV(terrestrial*n,spin),vec2(1.),1.).rgb;
-    return land*(.035+lit)+vec3(.12,.32,.85)*pow(max(0.,1.-mu),3.)*(.09+lit);
+    // Weather, then a bright marine haze: from the Moon, Earth is mostly blue and white.
+    vec2 w = chartUV(terrestrial*n,spin);
+    vec4 front = atlas(noiseMap,w,vec2(3.,2.),1.), wisp = atlas(noiseMap,w+.03*front.rg,vec2(9.,5.),1.);
+    float cloud = smoothstep(.47,.72,.62*front.r+.38*wisp.b);
+    land = mix(land*1.45+vec3(.012,.035,.075),vec3(.93,.95,.97),.86*cloud);
+    return land*(.02+1.1*lit)+vec3(.16,.40,.95)*pow(max(0.,1.-mu),3.)*(.03+1.2*lit);
   }
   if ((region==0 || region==16) && mapped) {
     vec3 local = lunar*n;

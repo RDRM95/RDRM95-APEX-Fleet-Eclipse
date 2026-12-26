@@ -8,6 +8,7 @@ function site(name: string, system: string, cluster: string, note: string, envir
  * A scenery choice never changes forces, rules, time, or the simulation seed. */
 export const LOCATIONS = {
   earth_orbit: site('Earth', 'Sol', 'Local Cluster', 'Alliance fleets converge over the human homeworld. Luna guards the inner approach to Earth.', 'earth_orbit'),
+  luna_orbit: site('Luna', 'Sol', 'Local Cluster', 'Low orbit over the Moon, close enough to see the craters turn below. Teraton guns stand in the regolith and fire up past the fleets. Earth hangs above the horizon.'),
   relay: site('Charon Relay', 'Sol', 'Local Cluster', 'Beyond Pluto, the relay once encased in ice links Sol to Arcturus. A narrow corridor leads back to Earth.', 'relay'),
   citadel: site('The Citadel', 'Widow', 'Serpent Nebula', 'Five immense wards rise from the Presidium ring. The station sits inside a dense nebula at the heart of Council space.', 'citadel'),
   palaven_orbit: site('Palaven', 'Trebia', 'Apien Crest', 'Fires scar the turian homeworld. On Menae, ground forces hold the approach beneath a second moon, Nanus.', 'palaven_orbit'),

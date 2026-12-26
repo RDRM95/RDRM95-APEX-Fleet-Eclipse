@@ -88,8 +88,8 @@ describe('the catalogue', () => {
     expect(lance.magazine).toBe(5);
     expect(lance.blast!.radius).toBeGreaterThan(rail.blast!.radius);
     expect(lance.blast!.damage).toBeGreaterThan(rail.blast!.damage);
-    // Only these two rounds carry a blast.
-    expect(Object.values(WEAPONS).filter(w => w.blast).map(w => w.id).sort()).toEqual(['imperator_siege_rail', 'kronos_lance']);
+    // Only these rounds carry a blast.
+    expect(Object.values(WEAPONS).filter(w => w.blast).map(w => w.id).sort()).toEqual(['alliance_teraton_driver', 'imperator_siege_rail', 'kronos_lance']);
     for (const [cls, weapon] of [[SHIP_CLASSES.alliance_titan, lance], [SHIP_CLASSES.turian_imperator, rail]] as const) {
       const mounted = applyRulesToWeapon(weapon, cls.faction, cls, PRIME_APEX, WEAPONS);
       expect(mounted.id).toBe(weapon.id);
