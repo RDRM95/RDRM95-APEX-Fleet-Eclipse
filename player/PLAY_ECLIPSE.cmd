@@ -19,7 +19,7 @@ echo Open APEX Fleet - Eclipse.html in Edge or Chrome.
 goto error
 :incomplete
 echo Extract the full Eclipse ZIP into its own folder.
-echo https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-07.zip
+echo https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-08.zip
 :error
 popd
 pause

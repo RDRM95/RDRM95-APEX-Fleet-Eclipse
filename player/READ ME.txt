@@ -1,5 +1,5 @@
 APEX FLEET   /   ECLIPSE
-1.6.0   •   Build 07   •   Preview   •   54b2fa7f4e28
+1.7.0   •   Build 08   •   Preview   •   a4bf56bb7c7a
 
 PLAY
 Extract into a separate folder. Close any running Eclipse launcher.
@@ -8,6 +8,33 @@ This preview runs the verified bundled player only. For automatic updates
 double-click PLAY_ECLIPSE.cmd in the Eclipse live folder instead.
 Both use the same browser storage at http://127.0.0.1:5196/
 Export your saves in Settings before switching. Press F11 for full screen.
+
+BATTLE CAM
+Start a battle, then press Y to watch. Press Y again to return to command.
+Use the strip above the image or the keys below. The camera follows the
+action while you change views. Your orders and battle speed stay in place.
+
+2          Enter cinematic view or cut to the next shot
+/          Cycle Director, Close passes, Fleet scale and Action
+Z          Hold this angle on the moving subject or release to a new shot
+.          Change the exterior lens
+,          Change the image treatment
+T          Enter theatre for controls that fade away
+
+Director mixes fighter passes with wider views of the engagement. Close
+passes take you along the hull. Fleet scale opens out to a local formation.
+Action favours shorter takes and exchanges between opposing units.
+The camera moves on if a held subject leaves the fight.
+
+9          Enter the cockpit of a followed unit or cycle fighters
+8          Enter the main battery sight
+Z          Switch between 1x and 2x in the sight
+G          Toggle automatic cuts to the main battery during firing
+1          Return to the tactical map
+
+Choose Full controls on the bridge or in the sight for the full console.
+Reduce camera shake in Settings to soften the response to impacts. Reduced
+flash also disables extra close-up trails, fragments and camera impulses.
 
 SOL DEFENCE
 Choose Sol defence from Operations for a Prime APEX battle. Pick Vancouver,
