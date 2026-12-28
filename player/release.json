@@ -1,8 +1,8 @@
 {
   "format": 1,
   "channel": "eclipse-preview",
-  "build": 9,
-  "revision": "71f93f59507d",
-  "bytes": 32144260,
-  "sha256": "baaada6322949ed94f9b2f0ed7472746edb42e66edf75ca11da898fb391205a3"
+  "build": 10,
+  "revision": "a05ea6cbc68f",
+  "bytes": 32220518,
+  "sha256": "4619a286741e9697f8b77bc925abc99f47f4561dcc1ea47c626757a2cf92705f"
 }

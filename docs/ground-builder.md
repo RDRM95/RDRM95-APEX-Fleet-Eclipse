@@ -4,6 +4,10 @@ Choose **Sol defence → Vancouver → Ground builder**. The selected garrison a
 
 ![A Marine arc on the east bank and a second arc being previewed in the west](vancouver-ground-builder.jpg)
 
+## Try Twin Shores
+
+Open **Layouts → Import JSON** and choose [Twin-Shores.ground.json](Twin-Shores.ground.json) from the docs folder of the GitHub download. This seed 42 defence costs 1,990 of 2,000 points. Six painted formations add 36 squads to the 20 installations and vehicles along the two banks. Open **Squad orders**, choose a Marine team, then **Same group** to move its entire six-team formation.
+
 ## Build a defence
 
 1. Choose a unit in **Deploy** and click land to place it. **Clear** empties the ground roster and keeps the forces. **Layouts** includes three district presets. The grid covers a 5.4 × 3.9 km area. Shorelines, landmarks and large installations need clearance.

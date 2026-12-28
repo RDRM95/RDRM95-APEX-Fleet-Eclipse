@@ -1,5 +1,5 @@
 APEX FLEET   /   ECLIPSE
-1.8.0   •   Build 09   •   Preview   •   71f93f59507d
+1.9.0   •   Build 10   •   Preview   •   a05ea6cbc68f
 
 PLAY
 Extract into a separate folder. Close any running Eclipse launcher.
@@ -8,6 +8,28 @@ This preview runs the verified bundled player only. For automatic updates
 double-click PLAY_ECLIPSE.cmd in the Eclipse live folder instead.
 Both use the same browser storage at http://127.0.0.1:5196/
 Export your saves in Settings before switching. Press F11 for full screen.
+
+VANCOUVER   /   GROUND BUILDER
+Choose Sol defence, Vancouver, Ground builder. Fleet Builder also links
+to this Prime APEX sandbox. Start with a preset or clear the map.
+Deploy individual units or paint a formation. Wheel zooms. Middle drag
+pans. Red sites are skipped. Select a unit or box-select several, then
+move, rotate, group, duplicate or mirror them. Shift-click toggles one.
+R turns 15 degrees. Ctrl+Z undoes. Ctrl+Y redoes. Esc returns to Select.
+
+The optional point limit applies to the ground roster. Forces controls
+the fleet, walkers, airborne assault, seed and objective. Hold ground
+allows a ground-only defence for 90 to 600 seconds. Last flight requires
+a mobile escort for 90 seconds. Protect the terminal in either mode.
+Layouts saves named plans in this browser. Export JSON for a backup
+or to move a deployment between the offline file and launcher.
+
+Open Squad orders in a custom battle to pause. Select teams or a painted
+group and click a street on their bank. They move up to 6 m/s and take
+separate cover. Hold stops them. Seek cover finds the nearest open site.
+Cover reduces direct hull damage by 40%. Warheads and trampling bypass it.
+Edit layout ends the test and restores your starting setup. Replay uses
+the same seed. Give any manual orders again during a new playable run.
 
 VANCOUVER   /   FORTIFY SECTOR
 Choose Sol defence, Vancouver and either Home Guard or APEX.
