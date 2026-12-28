@@ -1,14 +1,15 @@
 # APEX Fleet · Eclipse
 
-**Build 06 preview · 1.5.0**   [War films guide and stills](docs/films/README.md) ·  [Play guide](docs/ECLIPSE.txt) · [War assets](docs/war-assets.md) · [Fleet command](docs/command.md) · [Gallery and timings](docs/showcase/README.md)
+**Build 07 preview · 1.6.0**   [War films guide and stills](docs/films/README.md) ·  [Play guide](docs/ECLIPSE.txt) · [War assets](docs/war-assets.md) · [Fleet command](docs/command.md) · [Gallery and timings](docs/showcase/README.md)
 
-![A capital walks through downtown Vancouver as Aurora fires across the harbour](docs/vancouver.jpg)
+![Sol defence in Vancouver with colour-coded contacts](docs/sol-vancouver.jpg)
 
 ## Play on Windows
 
 | Edition | Download | Updates |
 | --- | --- | --- |
-| **Eclipse 06 Vancouver · City defence** | [Download Vancouver 06](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-06.zip) | Extract all, open PLAY_ECLIPSE.cmd and select Vancouver · Surface → Launch battle. |
+| **Eclipse 07 · Sol defence** | [Download Sol defence](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-07.zip) | Extract all, open PLAY_ECLIPSE.cmd and choose Sol defence. |
+| Eclipse 06 Vancouver · City defence | [Download Vancouver 06](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-06.zip) | Extract all, open PLAY_ECLIPSE.cmd and select Vancouver · Surface → Launch battle. |
 | Eclipse 05 Vancouver | [Download Vancouver](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-05.zip) | Extract all, then open the top-level PLAY_ECLIPSE.cmd. Select Vancouver · Surface → Launch battle. |
 | Eclipse 04 Earth Corridor | [Download Earth Corridor](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-04.zip) | Extract all, then open the top-level PLAY_ECLIPSE.cmd. Choose Fleet Builder → Load Luna · Teraton guns. |
 | Eclipse 04 preview | [War films ZIP](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/feature/eclipse-refuse.zip) | Runs the bundled player at `c52f5ef68708`. Your live cache stays separate. |
@@ -18,13 +19,31 @@
 
 Install Node.js 24, extract each ZIP into its own folder and double-click **PLAY_ECLIPSE.cmd**. Keep the console open. No npm installation is needed to play. Close the other launcher before switching builds. Both use **127.0.0.1:5196** and the same browser storage in the same profile. Export saves in Settings before switching. Opening the HTML directly uses separate browser storage and bypasses updates.
 
+## Sol defence · Prime APEX
+
+Open **Sol defence** to launch one of three standalone battles. Use **Customise** to keep the selected roster and change the seed or forces.
+
+| Theatre | Existing defences | APEX additions |
+| --- | --- | --- |
+| Vancouver | 4 Aurora towers | 16 ground units among the city blocks |
+| Luna | 4 Teraton guns, 3 stations and 44 platforms | 16 ground units on the lunar surface |
+| Earth orbit | 4 stations and 54 platforms | Orbital fleet and a scheduled relief wing |
+
+**Home Guard** adds six mobile hover armour units, four Bastion emplacements and two mass field artillery posts. **APEX** adds two mass effect ICBM silos and two HADES launchers. **Guns only** leaves the original batteries in place. In the Vancouver briefing, Canon ME3 permits the extrapolated Home Guard and hides the extra AU options. Strict Lore omits the fictional surface forces. The five new unit models and their ground shadows use six instanced draw calls, excluding battle effects. Vehicles patrol short routes automatically. A walker’s foot can crush them.
+
+[Sol planning screen](docs/sol-plan.jpg) · [Ground unit gallery](docs/sol-guard.jpg) · [Lunar defence](docs/sol-luna.jpg) · [Teraton camera](docs/sol-teraton.jpg)
+
+Pick a group in the defence panel to watch a unit. Press again to cycle survivors. **Overview** returns to the wider view. The list shows live counts, and its colours match the rings on the map. Allied contacts are blue dots and enemies are red triangles. Hover or select to see a name and integrity. **Dots** switches to labels for the current battle. Settings lets you choose your preferred display style for all battles. Auto uses dots in Sol defence battles up to 900 deployed units. Larger battles use the existing adaptive labels.
+
+**NOVA continuity.** The Alliance NOVA Array is an original APEX alternate-universe system on the Valkyrie. Aegis carries a related NOVA lance. The UNSC NOVA Bomb belongs to Halo canon and remains a separate crossover backlog item. It is absent from this build.
+
 ## Vancouver · Last flight
 
 [District camera](docs/vancouver-district.jpg) · [Battery camera](docs/vancouver-battery.jpg)
 
-Keep the terminal open until the third flight clears the inlet. Flights depart at **25, 55 and 90 seconds**. A walker reaching the gate or losing your last mobile escort ends the defence. Fighters and defence towers alone cannot hold the terminal. You can also win by clearing the enemy early.
+Keep the terminal open until the third flight clears the inlet. Flights depart at **25, 55 and 90 seconds**. A walker reaching the gate or losing your last mobile escort ends the defence. Fighters and ground units alone cannot hold the terminal. You can also win by clearing the enemy early.
 
-For a repeatable first battle, choose **Canon Mass Effect 3**, **Combined assault**, **Harbour guard**, **Aurora network** and seed **42**. Try the same battle with the grid offline.
+For a repeatable first battle, choose **Canon Mass Effect 3**, **Combined assault**, **Harbour guard**, **Aurora network**, **No ground forces** and seed **42**. Try the same battle with the grid offline.
 
 - **Planetary defence guns** deploys four Aurora towers, a waterfront pair, or none. Each is an independent Alliance unit with its own shields, damage and crew. Strict Lore excludes these fictional units.
 - **Reaper formation** lets you isolate the ground or air assault. A walking capital pushes through downtown while destroyers take faster routes. **Alliance strength** changes the escort. Alternate timelines also offer SSV Omaha.
