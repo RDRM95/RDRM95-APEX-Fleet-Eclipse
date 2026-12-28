@@ -382,7 +382,9 @@ export class BattleController {
   }
 
   setCamera(mode: CameraMode, scripted=false): void {
+    const cut = !scripted && mode === 'cinematic' && this.view.rig.mode === mode;
     if (!scripted) this.studio?.stop(false);
+    if (cut) this.view.nextShot();
     if (mode === 'tactical' && this.mapBeforeFlagship) {
       const { followed, yaw, pitch, distance, x, y, z } = this.mapBeforeFlagship;
       if (this.view.followId === this.view.rig.flagshipId) this.view.followId = followed;
@@ -1500,8 +1502,17 @@ export class BattleController {
       case '[':
         this.setSpeed(this.speedIndex - 1);
         break;
+      case '/':
       case 'z':
-        if(this.view.rig.mode==='gunnery' && !e.repeat){e.preventDefault();this.view.rig.toggleGunneryZoom();}
+        if (this.view.rig.mode === 'cinematic' && !this.studio.active) {
+          e.preventDefault();
+          if (e.repeat) break;
+          if (k === '/') this.view.nextShot(true);
+          else this.view.toggleShotHold();
+          if (this.hudLevel === 'full') this.hud.toast(this.view.coverageName + ' · ' + (this.view.shotHeld ? 'Angle held' : this.view.shotLabel));
+          this.hud.refresh();
+        }
+        if(k === 'z' && this.view.rig.mode==='gunnery' && !e.repeat){e.preventDefault();this.view.rig.toggleGunneryZoom();}
         break;
       case 'y':
         if (!e.repeat && !this.theatre.active) this.toggleWatch();
@@ -1533,7 +1544,7 @@ export class BattleController {
         this.setCamera('tactical');
         break;
       case '2':
-        this.setCamera('cinematic');
+        if (!e.repeat) this.setCamera('cinematic');
         break;
       case '3':
         this.setCamera('follow');

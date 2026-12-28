@@ -4,7 +4,9 @@ import { FilmFinish, lensOf, type Grade, type Lens } from './optics';
 import { LongShot } from './longShot';
 import * as THREE from 'three';
 import { Rng } from '@/core/rng';
-import { cinematicWing, planCoverage, type ShotKind } from './director';
+import { BattleOptics } from './battleOptics';
+import { CinematicClearance } from './cinematicClearance';
+import { cinematicWing, planCoverage, DirectorRoster, COVERAGE_STYLES, COVERAGE_LABELS, STAGING_LABELS, type CoverageStyle, type ShotKind } from './director';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { BattleLike } from '@/simulation/battleLike';
 import { StreamRunout } from './streamRunout';
@@ -336,6 +338,7 @@ export class BattleView {
 
   /** Cinematic director state. */
   private earthReplyAt?: number;
+  private readonly roster = new DirectorRoster(id=>this.sim.getShip(id));
   private directorRng = new Rng(1);
   private cine: { fromId?: string; toId?: string; age: number; hold: number; wreck?: boolean; arrivalAt?: number; reply?: boolean; members?: string[]; kind?: ShotKind; move?: ShotMove; shot: number } = { age: 0, hold: 0, shot: 0 };
   /** Battle seconds that pass in one real second (0 while paused), set by the controller: the director plans a
@@ -344,6 +347,45 @@ export class BattleView {
   /** Shots shown so far; each new one has the next number, which is how the camera knows to cut. */
   private shotNumber = 0;
   private cineShot = 0;
+  private closeEffects?: BattleOptics;
+  private readonly clearance = new CinematicClearance();
+  private coverage: CoverageStyle = 'auto';
+  private heldOffset?: THREE.Vector3;
+  private holdFrame = false;
+
+  get shotHeld() { return this.holdFrame; }
+  get coverageName() { return COVERAGE_LABELS[this.coverage]; }
+  get shotSubject() { return this.cine.fromId && this.sim.getShip(this.cine.fromId)?.name; }
+  get shotLabel() {
+    const {move,kind,reply,arrivalAt,wreck} = this.cine;
+    if (move?.staging) return STAGING_LABELS[move.staging];
+    if (arrivalAt !== undefined) return reply ? 'Response' : 'Arrival';
+    if (wreck) return 'Breakup';
+    if (move?.kind === 'flyby') return 'Flyby';
+    const labels = {duel:'Duel',kill:'Final approach',beam:'Beam track',fleet:'Formation',pass:'Pass',solo:'Orbit'};
+    return kind ? labels[kind] : 'Acquiring';
+  }
+  nextShot(changeStyle = false) {
+    if (this.rig.mode !== 'cinematic' || this.filmFrame) return;
+    if (changeStyle) this.coverage = COVERAGE_STYLES[(COVERAGE_STYLES.indexOf(this.coverage)+1) % COVERAGE_STYLES.length];
+    this.earthReplyAt = undefined;
+    this.pickCinematicShot();
+  }
+  toggleShotHold() {
+    if (this.rig.mode !== 'cinematic' || this.filmFrame || !this.cine.fromId) return;
+    if (this.holdFrame) { this.nextShot(); return; }
+    const subject = this.subjectFor(this.sim.getShip(this.cine.fromId));
+    if (!subject) return;
+    this.holdFrame = true;
+    this.earthReplyAt = undefined;
+    // On a flyby, turn the stationary camera into an escort at the
+    // current offset so the subject cannot fly away from the held frame.
+    if (this.cine.move?.anchor)
+      this.heldOffset = this.cine.move.anchor.clone().sub(subject.position);
+  }
+  private get canInterrupt() {
+    return !this.holdFrame && (this.coverage === 'auto' || this.coverage === 'action');
+  }
   private longShot?: LongShot;
   private readonly missileVisible = (id:number) => this.effects.torpedoes.hasTrack(id);
   get flightLabel() { return this.longShot?.label ?? 'Waiting for long flight'; }
@@ -501,6 +543,7 @@ export class BattleView {
     this.fieldFrames.clear();
     this.instances.dispose();
     this.effects.clear();
+    this.closeEffects?.select();
     this.breaches.clear();
     this.arrivals?.dispose();
     this.transit?.dispose();
@@ -583,6 +626,9 @@ export class BattleView {
     this.earthReplyAt = undefined;
     this.shotNumber = 0;
     this.cineShot = 0;
+    this.coverage = 'auto';
+    this.holdFrame = false;
+    this.heldOffset = undefined;
     this.directorRng = new Rng(`director-${sim.config.seed}`);
     // On a lost front, show the occupying fleet instead of empty space.
     const centre = this.rig.focus.set(0, 0, 0);
@@ -889,6 +935,23 @@ export class BattleView {
     }
   }
 
+  // Only the camera subject gets close detail. An authored film and
+  // reduced-flash playback retain their chosen base presentation.
+  private syncOptics() {
+    const mode = this.rig.mode;
+    const owner = this.filmFrame || this.settings.reducedFlash ? undefined :
+      mode === 'cinematic' ? this.cine.fromId :
+      mode === 'gunnery' ? this.gunneryLockedShipId ?? this.followId :
+      mode === 'cockpit' || mode === 'chase' ? this.followId : undefined;
+    if (!owner) { this.closeEffects?.select(); return; }
+    if (!this.closeEffects) {
+      this.closeEffects = new BattleOptics(this.glowTex);
+      this.scene.add(this.closeEffects.sparks.mesh);
+    }
+    this.closeEffects.select(owner, mode === 'cinematic' ? this.cine.shot : -1);
+    return this.closeEffects;
+  }
+
   update(realDt: number, alpha: number): void {
     const dt = this.combatClock.elapsed(this.sim, alpha, this.timeScale, realDt);
     this.alpha = alpha;
@@ -911,7 +974,15 @@ export class BattleView {
       });
       this.scene.add(this.klendagon.group);
     }
-    if (this.eventQueue.length) this.processEvents();
+    if (this.rig.mode !== 'cinematic' && this.holdFrame) {
+      this.holdFrame = false;
+      this.heldOffset = undefined;
+      this.cine.hold = 0;
+    }
+    if (this.eventQueue.length) {
+      this.syncOptics();
+      this.processEvents();
+    }
     this.activeBeams.refresh(this.sim.ships, this.sim.tick);
     // Cull against this frame's lens and position, even on the first frame of a cut.
     if (this.arrivals) {
@@ -925,7 +996,7 @@ export class BattleView {
         if (wing) this.cine = { ...wing, age: 0, hold: EARTH_REPLY_DURATION, arrivalAt: at, reply: true, kind: 'fleet', shot: ++this.shotNumber };
       }
       // Use the same presentation clock for the transit and the cut, including pause or skipped ticks.
-      if (this.cine.arrivalAt !== undefined) {
+      if (this.cine.arrivalAt !== undefined && !this.holdFrame) {
         this.cine.age = Math.max(0, clock - this.cine.arrivalAt);
         this.cine.hold = (this.cine.reply ? EARTH_REPLY_DURATION : this.earthReplyAt !== undefined ? EARTH_REPLY_DELAY : ARRIVAL_SHOT_SECONDS) - this.cine.age;
         if (this.rig.mode !== 'cinematic') {
@@ -934,7 +1005,6 @@ export class BattleView {
         }
       }
     }
-    if (this.cine.arrivalAt === undefined) this.cine.age += realDt;
     if (this.transit) {
       const tracked = this.rig.mode === 'gunnery' ? this.gunneryLockedShipId ?? this.followId :
         this.followId ?? this.selectedIds.values().next().value;
@@ -943,6 +1013,9 @@ export class BattleView {
     if (this.streetSubject) this.followStreet(alpha);
     this.updateCamera(realDt);
     const surfaceTime = Math.max(0,this.sim.time-(1-alpha)*SIM_DT);
+    const optics = this.syncOptics();
+    if (optics && this.rig.mode === 'cinematic')
+      optics.pose(this.rig.camera, surfaceTime, this.rig.shakeScale);
     if(this.city) {
       const camera=this.rig.camera;
       if(camera.position.y<.17) { camera.position.y=.17; camera.updateMatrixWorld(); }
@@ -970,6 +1043,8 @@ export class BattleView {
     this.lodCounts.full = this.lodCounts.reduced = this.lodCounts.point = 0;
     this.fleetRangeCount = 0;
     const filmTarget = this.filmFrame?.lookId;
+    // Stop promoting a whole wing to full detail on return to the map.
+    const shot = this.rig.mode === 'cinematic' || this.rig.mode === 'projectile' ? this.cine : undefined;
     const inspect = inspectSelection(this.selectedIds.size);
     const lead = !inspect && this.selectedIds.size ? this.selectedIds.values().next().value : undefined;
     const cutoff = fleetThreshold(sim.ships.length, this.settings.quality, lodOn);
@@ -1016,8 +1091,7 @@ export class BattleView {
       const priority = walking || (!!this.aurora && cityGun(ship)) || this.followId === ship.id || this.gunneryLockedShipId === ship.id ||
         filmTarget === ship.id ||
         (inspect ? this.selectedIds.has(ship.id) : lead === ship.id) ||
-        this.cine.fromId === ship.id || this.cine.toId === ship.id ||
-        (this.cine.members?.includes(ship.id) ?? false);
+        (!!shot && (shot.fromId === ship.id || shot.toId === ship.id || !!shot.members?.includes(ship.id)));
       const level = priority ? 'full' : lodLevelSquared(distanceSquared, lengthUnits, ship.role, lodOn, reach);
       this.sphere.center.set(px, py, pz);
       this.sphere.radius = lengthUnits * .8 + 2;
@@ -1232,7 +1306,9 @@ export class BattleView {
     }
     beams.length = used;
     this.effects.setBeams(beams);
-    this.effects.setTracers(sim.projectiles, alpha, SIM_DT, this.longShot?.tracerId);
+    optics?.begin(this.rig.camera.position, surfaceTime);
+    this.effects.setTracers(sim.projectiles, alpha, SIM_DT, this.longShot?.tracerId, optics);
+    optics?.end();
     this.drawStreams(alpha);
     this.effects.setPointDefence(sim.flashes, KM);
     this.klendagon?.update(this.sim, alpha);
@@ -1833,7 +1909,7 @@ export class BattleView {
             this.scene.add(this.arrivals.group);
           }
           const reserve = e.type === 'reinforcement_arrival';
-          const direct = this.rig.mode === 'cinematic' && (reserve || this.cine.arrivalAt === undefined);
+          const direct = this.rig.mode === 'cinematic' && this.canInterrupt && (reserve || this.cine.arrivalAt === undefined);
           const cue = this.arrivals.arrive(e, this.sim.ships, this.sim.time, direct,
             reserve && this.sim.config.scenarioId === CONVERGENCE);
           if (cue) {
@@ -1864,7 +1940,7 @@ export class BattleView {
           // high-energy main beam. The camera observes an existing action;
           // it never invents a shot, kill, target or combat order.
           if (this.sim.rules.special.reaperHardcore && e.kind === 'reaper_beam' &&
-              this.rig.mode === 'cinematic' && this.cine.age > 5) {
+              this.rig.mode === 'cinematic' && this.canInterrupt && this.cine.age > 5) {
             const shooter = this.sim.getShip(e.shipId);
             const weapon = shooter?.weapons[e.weaponIndex];
             const target = e.targetId ? this.sim.getShip(e.targetId) : undefined;
@@ -1886,6 +1962,8 @@ export class BattleView {
           if (!ship) break;
           const w = ship.weapons[e.weaponIndex];
           if (!w) break;
+          if (this.closeEffects?.owner === e.shipId && isMainGunShot(ship,e.weaponIndex))
+            this.closeEffects.kick(e.t, w.def.damage);
           const guard = this.guard && guardKind(ship);
           if (guard) {
             this.fireGuard(ship, guard, e.t);
@@ -1991,6 +2069,12 @@ export class BattleView {
           }
           const barrierContact = field && t ? this.effects.barriers.hit(t.id, t.classId, field, pos, e.barrierDamage, !!e.barriersCollapsed, incoming) : undefined;
           if (barrierContact && e.hullDamage <= 0) pos.copy(barrierContact);
+          if (t && incoming && (e.damageType === 'kinetic' || ordnance?.signature === 'mac') &&
+              (this.closeEffects?.owner === e.shipId || this.closeEffects?.owner === e.targetId)) {
+            const damage = e.hullDamage + e.barrierDamage;
+            this.closeEffects.impact(e.t, pos, incoming, t.vel, damage, e.hullDamage <= 0);
+            if (this.closeEffects.owner === e.targetId) this.closeEffects.kick(e.t,damage);
+          }
           if (v && !v.removed && e.hullDamage > 0 && !e.glancing) {
             // The round has reached the plating: it leaves its mark, and if the hull dies of it, this is how.
             const beam = e.damageType === 'reaper_beam' || e.damageType === 'thanix_stream' || e.damageType === 'laser';
@@ -2099,7 +2183,7 @@ export class BattleView {
               if (isStagedDeath(ship.role)) this.onBreakup?.(ship.role, at);
             }
           }
-          if (v && this.rig.mode === 'cinematic' && this.cine.age >= 5 && (e.role === 'dreadnought' || e.role === 'reaper_capital' || e.role === 'carrier')) {
+          if (v && this.rig.mode === 'cinematic' && this.canInterrupt && this.cine.age >= 5 && (e.role === 'dreadnought' || e.role === 'reaper_capital' || e.role === 'carrier')) {
             // Cinematic director jumps to capital ship deaths.
             // Drawing back from the wreck as it breaks up.
             this.cine = { fromId: e.shipId, toId: undefined, age: 0, hold: 7, wreck: true, shot: ++this.shotNumber,
@@ -2173,6 +2257,7 @@ export class BattleView {
       velocity: new THREE.Vector3(ship.vel.x, ship.vel.y, ship.vel.z).multiplyScalar(KM),
       heading,
       size: this.renderedLength(ship, v),
+      surface: !!(grounded(ship) || guardKind(ship) || cityGun(ship) || (this.env.ground && isSurfaceGun(ship.classId))),
       seat: this.rig.mode === 'cockpit' ? this.seatOf(ship) : seatFor(ship.role, ship.faction),
       up: drawnUp(ship, heading, this.sim.time, new THREE.Vector3(), a),
     };
@@ -2298,13 +2383,17 @@ export class BattleView {
       : undefined;
     let cinematic: CinematicFrame | undefined;
     if (this.rig.mode === 'cinematic' || (this.rig.mode==='projectile' && !projectile)) {
-      if (this.cine.arrivalAt === undefined) this.cine.hold -= dt;
+      if (this.cine.arrivalAt === undefined && !this.holdFrame) {
+        this.cine.age += dt;
+        this.cine.hold -= dt;
+      }
       const from = this.cine.fromId ? sim.getShip(this.cine.fromId) : undefined;
-      if (this.cine.hold <= 0 || !from || from.escaped || (from.rearmTimer ?? 0) > 0 || (!from.alive && !this.cine.wreck)) this.pickCinematicShot();
+      if (this.cine.hold <= 0 || !from || from.escaped || (from.rearmTimer ?? 0) > 0 || (!from.alive && (!this.cine.wreck || this.holdFrame))) this.pickCinematicShot();
       const f = this.cine.fromId ? sim.getShip(this.cine.fromId) : undefined;
       const t = this.cine.toId ? sim.getShip(this.cine.toId) : undefined;
       const fs = this.subjectFor(f);
       if (fs) {
+        if (this.heldOffset) this.cine.move?.anchor?.copy(fs.position).add(this.heldOffset);
         cinematic = { from: fs, to: this.subjectFor(t && t.alive && !t.escaped ? t : undefined), age: this.cine.age, move: this.cine.move, shot: this.cine.shot };
         const members = (this.cine.members ?? []).map(id => sim.getShip(id)).filter((s): s is ShipState => !!s && s.alive && !s.escaped);
         if (members.length >= 3 || (this.cine.arrivalAt !== undefined && members.length > 0)) {
@@ -2356,12 +2445,19 @@ export class BattleView {
       (mode === 'cockpit' || mode === 'chase' || mode === 'follow' || mode === 'reaper') && !subject;
     const fleetCentre = fallback ? this.sideCentre(sim.config.perspectiveSide) : this.rig.focus;
     this.rig.update(dt, { subject, cinematic, projectile, gunnery, fleetCentre });
+    if (cinematic && mode === 'cinematic' && !cinematic.group)
+      this.clearance.protect(this.rig.camera, this.rig.cinematicFocus, cinematic.from);
     this.syncInterior(dt, subject);
   }
 
   private pickCinematicShot(): void {
-    const plan = planCoverage(this.sim.ships, this.directorRng, { fromId: this.cine.fromId, move: this.cine.move?.kind, kind: this.cine.kind, count: this.cineShot++ }, this.timeScale);
-    if (!plan) return;
+    this.holdFrame = false;
+    this.heldOffset = undefined;
+    const plan = planCoverage(this.sim.ships, this.directorRng, { fromId: this.cine.fromId, move: this.cine.move?.kind, kind: this.cine.kind, count: this.cineShot++ }, this.timeScale, this.coverage, this.roster);
+    if (!plan) {
+      this.cine = { age: 0, hold: 0, shot: this.shotNumber };
+      return;
+    }
     const members = plan.wide ? cinematicWing(this.sim.ships, plan.fromId) : [];
     const move: ShotMove = { staging: plan.staging, kind: plan.move, side: plan.side, hold: plan.hold };
     if (plan.move === 'flyby') {
@@ -2489,6 +2585,7 @@ export class BattleView {
     this.surfaceWorks.dispose();
     this.defenceGrid.dispose();
     this.molten.dispose();
+    this.closeEffects?.dispose();
     this.effects.dispose();
     this.activeBeams.clear();
     this.beamContacts.clear();

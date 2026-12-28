@@ -48,3 +48,30 @@ export function canopyFrame(faction: string, interceptor: boolean): string {
   return `<svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 1000 500" preserveAspectRatio="none">
     ${half}<g transform="translate(1000 0) scale(-1 1)">${half}</g></svg>`;
 }
+
+/** A wider observation window for the unmodelled bridge option. Each
+ * stanchion sits well outside the central field and holds a narrow light. */
+export function bridgeFrame():string {
+  const post='M191 -12 192 55 249 135 260 373 218 468 218 515';
+  const sill='M-10 402 203 434 266 431 325 450 515 458';
+  const half=`
+    <g stroke-linejoin="bevel" fill="none">
+      <path d="M0 -5H500V20H183L148 34H0Z" fill="#06101c"/>
+      <path d="M0 34H149L182 20H500" stroke="#45576a" stroke-width="2"/>
+      <path d="M0 28H141L166 17" stroke="currentColor" stroke-width="1.2" stroke-dasharray="18 4 2 1"/>
+      <path d="${post}" stroke="#03080f" stroke-width="19"/>
+      <path d="${post}" stroke="#546676" stroke-width="14"/>
+      <path d="${post}" stroke="#152436" stroke-width="12.6" stroke-dasharray="54 2 108 2"/>
+      <path d="${post}" stroke="#08111d" stroke-width="8"/>
+      <path d="${post}" stroke="currentColor" stroke-width=".9" stroke-dasharray="42 10 3 3 11 146" opacity=".74"/>
+      <path d="${sill}V510H0Z" fill="#030812"/>
+      <path d="${sill}" stroke="#050c14" stroke-width="16"/>
+      <path d="${sill}" stroke="#34475b" stroke-width="9"/>
+      <path d="${sill}" stroke="#0b1622" stroke-width="7" stroke-dasharray="96 2"/>
+      <path d="${sill}" stroke="currentColor" stroke-width="1.15" stroke-dasharray="51 3 11 3" opacity=".76"/>
+      <path d="M0 469H213L249 496H500" stroke="#26364a" stroke-width="7"/>
+      <path d="M0 473H212L248 500" stroke="currentColor" stroke-width="1" opacity=".54"/>
+    </g>`;
+  return `<svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 1000 500" preserveAspectRatio="none">
+    ${half}<g transform="translate(1000 0) scale(-1 1)">${half}</g></svg>`;
+}

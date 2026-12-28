@@ -27,7 +27,7 @@ export interface TheatreHost {
 
 /** The cameras offered in the theatre, in the order shown. */
 export const THEATRE_CAMERAS: { mode: CameraMode; label: string; title: string }[] = [
-  { mode: 'cinematic', label: 'Auto', title: 'Automatic director (2) · follow the action from squadrons to capital ships' },
+  { mode: 'cinematic', label: 'Auto', title: 'Automatic director · 2 next cut · / style · Z hold' },
   { mode: 'follow', label: 'Follow', title: 'Stay with one ship; drag to look round it, wheel to close in' },
   { mode: 'free', label: 'Free', title: 'Fly anywhere: drag to look, wheel to fly along the view, middle-drag to slide, WASD and Q/E, Shift for speed' },
   { mode: 'tactical', label: 'Orbit', title: 'Orbit the battle: drag to turn, wheel to zoom' },

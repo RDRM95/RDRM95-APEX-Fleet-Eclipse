@@ -1,5 +1,12 @@
 # Changelog
 
+## Eclipse 08 · Battle cam · 1.7.0 preview
+
+- Fixed the cinematic camera cutting through the Oculus hull. Close shots now allow for the chosen lens, aspect ratio and small craft in tight turns.
+- Added pursuit, overhead, broadside, crossfire, fleet reveal and grand sweep shots. Watch battle includes style, hold and cut controls.
+- Added camera-local tracer detail, fragments, shield glints and a damped response to shots and hits. Tactical mode uses the original effects path.
+- Updated cockpit instruments, target brackets, optical zoom, charge and impact feedback. Full controls reopen the command console on the bridge and in gunnery.
+
 ## Eclipse 07 · Sol defence · 1.6.0 preview
 
 - Added a Prime APEX setup screen for Vancouver, Luna and Earth orbit, with direct access to the existing editors.

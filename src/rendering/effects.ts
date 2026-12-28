@@ -7,6 +7,7 @@ import { Torpedoes } from './torpedoes';
 export { missileScale } from './torpedoes';
 import { projectileBatch, railStreak } from './projectileTrails';
 export { railStreak } from './projectileTrails';
+import type { BattleOptics } from './battleOptics';
 import { SignatureBatch, type FlightDraw } from './signatures';
 import { SIGNATURE_LOOKS } from './visualWeight';
 import { TracerSelection } from './tracerSelection';
@@ -810,7 +811,7 @@ export class EffectsSystem {
   }
 
   /** Update tracers from simulation projectiles (positions in km). */
-  setTracers(items: readonly FlightDraw[], alpha: number, dt: number, pinnedId?:number): void {
+  setTracers(items: readonly FlightDraw[], alpha: number, dt: number, pinnedId?:number, optics?:BattleOptics): void {
     let n = 0;
     const dir = this.tracerAxis;
     let lastTint = -1;
@@ -833,6 +834,8 @@ export class EffectsSystem {
       const speed = dir.length() * KM;
       if (!(speed > 0)) continue;
       dir.multiplyScalar(KM / speed);
+      if (optics && it.shooterId === optics.owner)
+        optics.trace(it, px,py,pz,dir,speed,alpha,dt);
       const signature = it.weapon?.signature;
       if (signature) {
         if (signature === 'mac' || signature === 'plasma_cannon' || signature === 'pulse_laser')

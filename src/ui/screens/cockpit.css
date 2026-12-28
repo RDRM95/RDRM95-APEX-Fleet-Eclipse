@@ -11,7 +11,7 @@
   text-shadow: 0 1px 3px #000d;
 }
 #ui .cockpit[data-faction^='alliance'] { --cockpit: var(--instrument-ice); }
-#ui .cockpit:is([data-style='canopy'],[data-interior='flat']) .cockpit-title {
+#ui .cockpit[data-style='optic'] .cockpit-title {
   padding: .5em 1.7em;
   color: #effbff;
   background: linear-gradient(110deg, transparent 5%, #050c15df 5% 95%, transparent 95%);
@@ -20,27 +20,27 @@
   font-weight: 500;
   opacity: 1;
 }
-#ui .cockpit:not([data-interior='modelled']) .cockpit-read {
+#ui .cockpit[data-style='optic'] .cockpit-read {
   padding: .7em 1.1em 1.05em;
   color: #e0f6ff;
   line-height: 1.58;
   letter-spacing: .05em;
   font-variant-numeric: tabular-nums;
-  background: linear-gradient(135deg, #102b3cef, #050c15d4 80%);
+  background: linear-gradient(135deg,#341516d9,#120a10c7);
   border-top: 2px solid var(--cockpit);
   box-shadow: inset 0 -1px 0 #76c7f533;
   clip-path: polygon(0 0, calc(100% - 1em) 0, 100% 1em, 100% 100%, .7em 100%, 0 calc(100% - .7em));
 }
-#ui .cockpit:not([data-interior='modelled']) .cockpit-read:empty,
-#ui .cockpit:not([data-interior='modelled']) .cockpit-title:empty { display: none; }
-#ui .cockpit:not([data-interior='modelled']) .cockpit-read::first-line { color: var(--cockpit); }
-#ui .cockpit:not([data-interior='modelled']) .cockpit-read.target {
+#ui .cockpit[data-style='optic'] .cockpit-read:empty,
+#ui .cockpit[data-style='optic'] .cockpit-title:empty { display: none; }
+#ui .cockpit[data-style='optic'] .cockpit-read::first-line { color: var(--cockpit); }
+#ui .cockpit[data-style='optic'] .cockpit-read.target {
   border-top-color: var(--instrument-amber);
   min-width: 13em;
   padding-bottom: .7em;
 }
-#ui .cockpit:not([data-interior='modelled']) .cockpit-read.target::first-line { color: var(--instrument-amber); }
-#ui .cockpit:is([data-style='canopy'],[data-style='optic']) .cockpit-read:is(.left,.right)::after {
+#ui .cockpit[data-style='optic'] .cockpit-read.target::first-line { color: var(--instrument-amber); }
+#ui .cockpit[data-style='optic'] .cockpit-read:is(.left,.right)::after {
   content: '';
   position: absolute;
   left: 1.1em;
@@ -54,6 +54,7 @@
 #ui .cockpit .cockpit-read.left { --reading: var(--hull-pct, 0%); }
 #ui .cockpit .cockpit-read.right { --reading: var(--charge-pct, 0%); }
 #ui .cockpit .cockpit-bracket {
+  left: 0; top: 0;
   border-color: var(--instrument-amber);
   border-width: 2px;
   filter: drop-shadow(0 0 3px #070c15);
@@ -68,15 +69,6 @@
 }
 #ui .cockpit[data-style='canopy'] .cockpit-frame::after { content: none; }
 #ui .cockpit[data-style='canopy'] .cockpit-frame svg { display: block; }
-#ui .cockpit[data-style='canopy'] .cockpit-read { bottom: 3.8%; }
-#ui .cockpit[data-style='canopy'] .cockpit-read.left { left: 7.5%; }
-#ui .cockpit[data-style='canopy'] .cockpit-read.right { right: 7.5%; }
-#ui .cockpit[data-style='canopy'] .cockpit-read.target {
-  max-width: 39vw;
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-  bottom: 2.4%;
-}
 #ui .flight-vector {
   position: absolute;
   top: 0;
@@ -130,9 +122,6 @@
   background: repeating-conic-gradient(from -1deg, #ff634db0 0 .32deg, transparent .4deg 4deg);
   mask: radial-gradient(ellipse 62% 64% at center,transparent 0 76%,black 76.1% 77.8%,transparent 78%);
 }
-#ui .cockpit[data-style='optic'] .cockpit-read {
-  background: linear-gradient(135deg,#341516d9,#120a10c7);
-}
 #ui .cockpit[data-style='optic'] .cockpit-read.left { transform: translateX(max(-39vw,-43vh)); }
 #ui .cockpit[data-style='optic'] .cockpit-read.right { transform: translateX(min(39vw,43vh)); }
 #ui .cockpit[data-style='optic'] .cockpit-title { top: max(14%,var(--cockpit-top,0%)); }
@@ -154,72 +143,26 @@
 }
 #ui .cockpit[data-style='optic'] .cockpit-reticle::after { transform: rotate(60deg) scale(.77); }
 @media (max-width: 880px) {
-  #ui .cockpit:not([data-interior='modelled']) .cockpit-read {
+  #ui .cockpit[data-style='optic'] .cockpit-read {
     white-space: pre-line;
     max-width: 33vw;
     font-size: clamp(9px,1.3vw,12px);
     padding-inline: .7em;
     overflow-wrap: anywhere;
   }
-  #ui .cockpit[data-style='canopy'] .cockpit-read.left { left: 3%; }
-  #ui .cockpit[data-style='canopy'] .cockpit-read.right { right: 3%; }
 }
 @media (prefers-reduced-motion: reduce) {
   #ui .cockpit[data-style='optic'] .cockpit-reticle { animation: none; }
 }
 
-@media (max-width: 620px) {
-  #ui .cockpit[data-style='canopy'] .cockpit-read.target {
-    min-width: 0;
-    width: 52vw;
-    max-width: none;
-    bottom: calc(5% + 7.4em);
-  }
-  #ui .cockpit[data-style='canopy'] .cockpit-read:is(.left,.right) {
-    max-width: 45vw;
-    bottom: 3%;
-  }
-}
-@media (max-height: 470px) {
-  #ui .cockpit[data-style='canopy'] .cockpit-read {
-    font-size: clamp(9px,2.25vh,11px);
-    line-height: 1.3;
-    padding-top: .44em;
-  }
-  #ui .cockpit[data-style='canopy'] .cockpit-read.target {
-    font-size: clamp(9px,2.25vh,11px);
-    min-width: 0;
-    max-width: 36vw;
-    bottom: 2.4%;
-  }
-}
-
 /* The canopy replaces command stacks. The top row stays available to leave the seat. */
 #ui .hud.fighter-seat :is(.hud-left, .hud-right, .hud-bottom) { display: none; }
 #ui .cockpit.flight-contacts .cockpit-bracket { display: none; }
-#ui .cockpit[data-style='canopy'] .cockpit-title {
-  padding: .55em 1.65em;
-  max-width: 80vw;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: #bef6ff;
-  opacity: 1;
-  border-bottom: 1px solid #7bcfff6b;
-  background: linear-gradient(90deg,transparent,#071626d1 15% 85%,transparent);
-}
-#ui .cockpit[data-style='canopy'] .cockpit-read.right.rack::after {
-  height: .36em;
-  background:
-    repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--stores) - 3px), var(--instrument-base) calc(100% / var(--stores) - 3px) calc(100% / var(--stores))),
-    linear-gradient(90deg, #ffd58b 0 var(--rounds), #b7def446 var(--rounds) 100%);
-}
-#ui .cockpit[data-style='canopy'].flight-contacts .cockpit-read.target { --instrument-amber: #ff9882; }
 body:has(.theatre.bars:not([hidden])) #ui .cockpit[data-style='canopy'] {
   --bar: max(0px, (100vh - 100vw / 2.39) / 2);
   --cockpit-top: calc(var(--bar) + 2vh);
 }
-body:has(.theatre.bars:not([hidden])) #ui .cockpit[data-style='canopy'] .cockpit-read { bottom: calc(var(--bar) + 1.2vh); }
+
 @media (max-width: 1160px) {
   #ui .theatre-strip { width: max-content; max-width: 96vw; flex-wrap: wrap; justify-content: center; gap: 3px; }
   #ui .theatre-strip .btn { padding: 6px 8px; }
@@ -240,4 +183,411 @@ body:has(.theatre.bars:not([hidden])) #ui .cockpit[data-style='canopy'] .cockpit
 @media (max-height: 550px), (max-width: 640px) {
   #ui .flight-bar .btn { padding: 4px; font-size: 10px; }
   #ui .hud.fighter-seat .radio-caption:not([hidden]) { top: 19vh; }
+}
+
+/* Glass instruments belong to the cockpit, underneath tactical annotations.
+   The physical bridge already carries its own instruments and frame. */
+#ui .cockpit:not([data-style='optic']) :is(.cockpit-title, .cockpit-read),
+#ui .cockpit[data-style='optic'] .flight-glass,
+#ui .cockpit[data-interior='modelled'][data-style='bridge'] { visibility: hidden; }
+#ui .cockpit .flight-glass {
+  --signal: var(--cockpit);
+  --sub: #a8c9df;
+  --head: 'Barlow Condensed', sans-serif;
+  --ink: #f1faff;
+  position: absolute;
+  inset: 0;
+  font: 500 clamp(11px,min(1.04vw,1.82vh),20px)/1.2 'IBM Plex Mono', monospace;
+  color: var(--ink);
+  letter-spacing: .055em;
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+#ui .flight-glass svg { width: 1.85em; color: var(--signal); flex-shrink: 0; }
+#ui .flight-glass .glass-cycle {
+  position: absolute;
+  width: 7.35em;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%,-50%);
+  color: var(--signal);
+  filter: drop-shadow(0 1px 2px #041421);
+}
+#ui .cockpit[data-style='bridge'] .glass-cycle { display:none; }
+#ui .glass-brow {
+  position: absolute;
+  width: min(71%,85em);
+  left: 50%;
+  top: var(--cockpit-top, max(6.9vh, 3.8em));
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: 1fr 1.15fr 1fr;
+  align-items: center;
+  column-gap: 2em;
+  line-height: 1.1;
+}
+#ui .glass-id, #ui .glass-wing {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: .86em;
+  padding: .13em 1em;
+  text-shadow: 0 1px 3px #000, 0 0 6px #020712;
+}
+#ui .glass-id {
+  background: linear-gradient(90deg,#04111ebf,transparent);
+  border-left: 2px solid var(--signal);
+}
+#ui .glass-id svg { width: 2.2em; }
+#ui .glass-id > div { min-width: 0; }
+#ui .glass-brow :is(strong,span) {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#ui .glass-id strong, #ui .glass-wing strong {
+  font: 600 1.43em/1.16 var(--head);
+  letter-spacing: .11em;
+}
+#ui .glass-id span, #ui .glass-wing span {
+  font-size: .85em;
+  color: var(--signal);
+  margin-top: .19em;
+  letter-spacing: .1em;
+}
+#ui .glass-wing {
+  background: linear-gradient(-90deg,#04111ebf,transparent);
+  border-right: 2px solid var(--signal);
+  align-items: end;
+  flex-direction: column;
+  gap: .12em;
+}
+#ui .glass-axis {
+  position: relative;
+  height: 2.9em;
+  color: var(--signal);
+  padding-top: .25em;
+  filter: drop-shadow(0 1px 2px #020a14);
+}
+#ui .glass-tape {
+  height: 100%;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 15% 85%, transparent);
+}
+#ui .glass-tape > div {
+  display: flex;
+  width: 150%;
+  height: 100%;
+  margin-left: -25%;
+  background:
+    linear-gradient(currentColor,currentColor) center top / 100% 1px no-repeat,
+    repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 2.22222%) center top / 100% .41em no-repeat;
+}
+#ui .glass-tape span {
+  flex: 1;
+  text-align: center;
+  padding-top: 1.18em;
+  font-size: .85em;
+  letter-spacing: .075em;
+  background: linear-gradient(currentColor,currentColor) center top / 1px .92em no-repeat;
+}
+#ui .glass-axis .glass-index {
+  position: absolute;
+  color: #f7fdff;
+  font-size: 1.33em;
+  width: 3.8em;
+  text-align: center;
+  letter-spacing: .025em;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+  padding: .26em 0;
+  background: #061827;
+  border: 1px solid var(--signal);
+  box-shadow: 0 0 0 .22em #03101be8, inset 0 -4px 10px #1387b944;
+}
+#ui .glass-axis::after {
+  position: absolute;
+  content: '';
+  left: calc(50% - .36em);
+  top: 2.68em;
+  border: .36em solid transparent;
+  border-top-color: var(--signal);
+}
+#ui .glass-pitch {
+  position: absolute;
+  right: 15%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4em;
+  font-size: .91em;
+  color: var(--signal);
+  text-shadow: 0 1px 3px #01060d;
+}
+#ui .glass-pitch > span {
+  position: absolute;
+  top: -1.8em;
+  font-size: .84em;
+  letter-spacing: .15em;
+}
+#ui .pitch-scale {
+  height: min(23vh,15em);
+  overflow: hidden;
+  mask-image: linear-gradient(180deg,transparent,black 17% 83%,transparent);
+}
+#ui .pitch-scale > div { height: 140%; position: relative; top: -20%; }
+#ui .pitch-scale span {
+  height: 14.285714%;
+  display: flex;
+  align-items: center;
+  gap: .44em;
+}
+#ui .pitch-scale span:not(:empty)::before {
+  content: '';
+  width: 1em;
+  height: 1px;
+  background: currentColor;
+}
+#ui .glass-pitch b {
+  position: absolute;
+  top: 50%;
+  left: -.65em;
+  transform: translateY(-50%);
+  padding: .24em .65em .24em .97em;
+  background: #051425;
+  border-block: 1px solid var(--signal);
+  clip-path: polygon(0 50%, .53em 0, 100% 0, 100% 100%, .53em 100%);
+  font-weight: 500;
+  color: #fff;
+}
+
+/* Sill. Three short displays float over the lower instrument panel.
+   The bright rule and adjacent square identify the active channel. */
+#ui .glass-sill {
+  position: absolute;
+  display: grid;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(83.5%,96em);
+  bottom: calc(var(--bar,0px) + 3.2vh);
+  grid-template-columns: 1fr 1.12fr 1fr;
+  column-gap: min(7vw,8.5em);
+  align-items: end;
+}
+#ui .glass-panel {
+  overflow: hidden;
+  --line: color-mix(in srgb, var(--signal) 69%, transparent);
+  position: relative;
+  padding: .93em 1.35em 1.02em;
+  min-width: 0;
+  background:
+    linear-gradient(90deg,var(--signal) 0 18%, transparent 18.5% 21%, var(--line) 21.5% 100%) 0 0 / 100% 2px no-repeat,
+    linear-gradient(130deg, #103149ed, #051524f7 51%, #061220ee);
+  box-shadow: inset 0 -1px var(--line),inset 0 0 0 1px #83bce42b;
+  clip-path: polygon(0 0,calc(100% - 1.35em) 0,100% 1.35em,100% 100%,.85em 100%,0 calc(100% - .85em));
+}
+#ui .glass-panel::before {
+  position: absolute;
+  content: '';
+  width: 1.5em;
+  height: 1.5em;
+  top: -.8em;
+  right: -.8em;
+  transform: rotate(45deg);
+  border-bottom: 2px solid var(--line);
+}
+#ui .glass-caption {
+  display: flex;
+  align-items: center;
+  gap: .55em;
+  color: var(--signal);
+  height: 2em;
+  letter-spacing: .11em;
+  overflow: hidden;
+  white-space: nowrap;
+}
+#ui .glass-caption strong {
+  font: 600 1.81em/1 var(--head);
+  color: var(--ink);
+  margin-left: auto;
+  letter-spacing: .06em;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#ui .glass-ship .glass-caption strong {
+  font: 500 1.73em/1 var(--cockpit-font);
+  letter-spacing: .01em;
+}
+#ui .glass-systems .glass-caption strong { font-size: 1.56em; }
+#ui .glass-caption .unit { letter-spacing: .02em; font-size: .87em; }
+#ui .glass-meter {
+  --segments: 16;
+  --bar-fill: var(--signal);
+  display: grid;
+  grid-template-columns: max-content minmax(1.1em,1fr) max-content;
+  gap: .7em;
+  align-items: center;
+  margin-top: .59em;
+  font-size: .97em;
+  color: var(--sub);
+}
+#ui .glass-meter b { font-weight: 500; color: var(--ink); font-size: 1.07em; }
+#ui .glass-meter.count { --bar-fill: #ffca7f; }
+#ui .glass-meter.count b { color: var(--bar-fill); }
+#ui .glass-meter span { min-width: 6.9em; }
+#ui .glass-meter b { min-width: 3.2em; text-align: right; }
+#ui .glass-meter i {
+  position: relative;
+  height: .58em;
+  background: #94cdff29;
+  mask-image: repeating-linear-gradient(90deg, #000 0 calc(100% / var(--segments) - 1.5px), transparent calc(100% / var(--segments) - 1.5px) calc(100% / var(--segments)));
+}
+#ui .glass-meter u {
+  position: absolute;
+  inset: 0;
+  background: var(--bar-fill);
+  transform-origin: left;
+}
+#ui .glass-target {
+  --signal: #ffc77d;
+  top: 1.05em;
+  background:
+    linear-gradient(90deg, transparent, var(--signal) 35% 65%, transparent) 0 0 / 100% 2px no-repeat,
+    linear-gradient(145deg,#152535f7,#091322f5 75%);
+}
+#ui .glass-target .glass-caption strong {
+  margin-left: 0;
+  text-align: center;
+  width: 100%;
+  font-size: 1.48em;
+  padding-right: 1.3em;
+  color: var(--signal);
+}
+#ui .glass-solution {
+  font-size: .9em;
+  display: flex;
+  justify-content: space-between;
+  gap: .32em;
+  white-space: nowrap;
+  color: var(--sub);
+}
+#ui .glass-solution b { color: var(--ink); font-size: 1.21em; font-weight: 500; }
+#ui .glass-close { margin-left: auto; }
+#ui .glass-target.idle { --signal: var(--sub); }
+#ui .glass-target.idle :is(.glass-solution,.glass-meter) { display:none; }
+#ui .flight-glass .alert { --signal: #ff9177; --bar-fill: var(--signal); color: var(--signal); }
+
+/* Keep the instrument bank above the lower canopy without crowding a
+   short landscape view. Narrow portrait glass stacks the target centrally. */
+@media (max-width: 1020px), (max-height: 540px) {
+  #ui .glass-brow { width: 74%; column-gap: .8em; }
+  #ui .glass-sill { width: 91%; column-gap: 2vw; }
+  #ui .glass-panel { padding: .75em 1em .8em; }
+  #ui .glass-meter { gap: .42em; }
+  #ui .glass-meter span { min-width: 5em; }
+  #ui .glass-id svg { width: 1.7em; }
+  #ui .glass-caption strong { font-size: 1.58em; }
+}
+@media (max-width: 760px), (max-height: 470px) {
+  #ui .cockpit .flight-glass { font-size: 10px; }
+  #ui .glass-brow { top: var(--cockpit-top, max(8vh, 3.3em)); }
+  #ui .glass-sill { column-gap: .96vw; width: 95%; }
+  #ui .glass-panel { padding: .65em .94em .74em; }
+  #ui .glass-meter { margin-top: .42em; font-size: .93em; }
+  #ui .glass-axis .glass-index { font-size: 1.24em; width: 3.32em; }
+  #ui .glass-pitch { right: 12%; }
+  #ui .glass-caption { gap: .34em; }
+  #ui .glass-caption svg { width: 1.42em; }
+  #ui .glass-wing strong, #ui .glass-id strong { font-size: 1.23em; letter-spacing: .06em; }
+  #ui .glass-id { padding-left: .45em; gap: .44em; }
+  #ui .glass-id svg { display:none; }
+  #ui .glass-target { top: .42em; }
+  #ui .glass-target .glass-caption strong { font-size: 1.39em; }
+  #ui .glass-solution { letter-spacing: .025em; }
+}
+@media (max-width: 630px) {
+  #ui .glass-brow { grid-template-columns: 1fr 1.4fr; width: 78%; }
+  #ui .glass-wing { display:none; }
+  #ui .glass-sill { grid-template-columns: 1fr 1fr; width: 92%; gap: .84em; }
+  #ui .glass-target {
+    grid-row: 1;
+    grid-column: span 2;
+    justify-self: center;
+    width: min(26em,83%);
+    top: 0;
+    display:grid;
+    grid-template-columns: minmax(0,1fr) max-content;
+    gap: .1em .64em;
+    align-items: center;
+    padding-block: .45em;
+  }
+  #ui .glass-target .glass-caption strong { padding: 0; text-align:left; }
+  #ui .glass-target .glass-meter { grid-column: span 2; margin:0; }
+  #ui .glass-target .glass-close { display:none; }
+  #ui .glass-target.idle { display:flex; width:fit-content; }
+  #ui .glass-solution { font-size:1em; }
+  #ui .glass-wing strong { max-width:100%; }
+  #ui .glass-systems .glass-caption strong { font-size:1.35em; }
+  #ui .glass-id strong { font-size: 1.35em; }
+  #ui .glass-ship .glass-caption strong { font-size: 1.52em; }
+  #ui .glass-pitch { right: 11%; }
+}
+@media (max-width: 420px) {
+  #ui .glass-caption svg { display:none; }
+  #ui .glass-brow { width:76%; }
+  #ui .glass-meter { letter-spacing:0; }
+  #ui .glass-meter span { min-width:0; }
+  #ui .glass-id { padding-right:0; }
+  #ui .glass-tape > div { width: 225%; margin-left:-62.5%; }
+  #ui .glass-sill { width:95%; gap:.62em; }
+  #ui .glass-panel { padding-inline:.74em; }
+  #ui .glass-pitch { right: 10%; }
+  #ui .glass-caption { letter-spacing:.05em; }
+}
+@media (max-height: 420px) and (max-width: 630px) {
+  #ui .glass-sill { gap: .45em; }
+  #ui .glass-target .glass-meter { display:none; }
+  #ui .glass-panel { padding-block:.43em; }
+}
+@media (max-height: 355px) {
+  #ui .glass-pitch { display:none; }
+  #ui .glass-brow { top: var(--cockpit-top, 3em); }
+  #ui .glass-meter { margin-top:.26em; }
+  #ui .glass-sill { bottom: 1.5vh; }
+}
+#ui .cockpit[data-style='bridge'][data-interior='flat'] .cockpit-frame {
+  background: radial-gradient(ellipse at center,transparent 52%,#09213a35 88%,#030b1b9c);
+  color: var(--cockpit);
+}
+#ui .cockpit[data-style='bridge'] .cockpit-frame svg { display:block; }
+@media (max-width: 475px) {
+  #ui .glass-id span {
+    white-space: normal;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+    max-height: 2.5em;
+  }
+}
+@media (min-width: 360px) and (max-width: 630px) and (min-height: 550px) {
+  #ui .cockpit .flight-glass { font-size: 11px; }
+  #ui .glass-target .glass-close { display:inline; }
+  #ui .glass-target .glass-solution { display:flex; font-size:.9em; }
+  #ui .glass-target { display:block; }
+  #ui .glass-target .glass-caption strong { text-align: center; }
+}
+
+/* On a portrait bridge the camera crops away the side consoles. Restore
+   the two lower readouts while the physical compass and plot stay clear. */
+@media (max-aspect-ratio: 1/1) {
+  #ui .cockpit[data-interior='modelled'][data-style='bridge'] .glass-sill {
+    visibility: visible;
+    grid-template-columns: 1fr 1fr;
+    width: min(95%, 48em);
+    column-gap: 1.7vw;
+    bottom: calc(var(--bar,0px) + 1.3vh);
+  }
+  #ui .cockpit[data-interior='modelled'] .glass-target { display: none; }
 }

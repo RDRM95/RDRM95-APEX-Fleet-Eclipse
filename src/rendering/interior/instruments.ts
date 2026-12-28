@@ -583,7 +583,7 @@ export const bearingOf = (c: Pick<PlotContact, 'x' | 'y'>): number => Math.atan2
  * by its reload; the range to the target and the rate of closing on ladders at either edge. The canvas is clear
  * where nothing is drawn: the display adds its light to the battle behind it.
  */
-export function paintDisplay(ctx: CanvasRenderingContext2D, d: InstrumentData, ink: InstrumentInk, seconds: number, glass: DisplayGlass): void {
+export function paintDisplay(ctx: CanvasRenderingContext2D, d: InstrumentData, ink: InstrumentInk, seconds: number, glass: DisplayGlass, halfWidth = Infinity): void {
   const [W, H] = DISPLAY_SIZE, cx = W / 2, eye = H * glass.tanUp / (glass.tanUp + glass.tanDown);
   const hostile = '#ff7060', marked = '#ffbe66';
   ctx.clearRect(0, 0, W, H);
@@ -671,11 +671,15 @@ export function paintDisplay(ctx: CanvasRenderingContext2D, d: InstrumentData, i
   }
   for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * 28, eye + Math.sin(a) * 28); ctx.lineTo(cx + Math.cos(a) * 12, eye + Math.sin(a) * 12); ctx.stroke(); }
   ctx.globalAlpha = 0.35;
-  for (const side of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + side * 70, eye); ctx.lineTo(cx + side * 190, eye); ctx.lineTo(cx + side * 190, eye + 10); ctx.stroke(); }
+  // Shorten the rails on portrait screens without changing the optical
+  // centre, range ladder or bearing-to-screen projection.
+  const rail = Math.max(74, Math.min(190, halfWidth - 136));
+  const textWidth = Math.max(40,Math.min(128,halfWidth - rail - 22));
+  for (const side of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + side * 70, eye); ctx.lineTo(cx + side * rail, eye); ctx.lineTo(cx + side * rail, eye + 10); ctx.stroke(); }
   ctx.globalAlpha = 0.94; ctx.fillStyle = ink.plot; ctx.font = `bold 16px ${FONT}`; ctx.textAlign = 'left';
-  ctx.fillText(`CLIMB ${d.climb >= 0 ? '+' : '−'}${Math.abs(d.climb).toFixed(0).padStart(2, '0')}`, cx + 200, eye + 5);
+  ctx.fillText(`CLIMB ${d.climb >= 0 ? '+' : '−'}${Math.abs(d.climb).toFixed(0).padStart(2, '0')}`, cx + rail + 10, eye + 5, textWidth);
   ctx.textAlign = 'right';
-  ctx.fillText(`${d.speed.toFixed(2)} KM/S`, cx - 200, eye + 5);
+  ctx.fillText(`${d.speed.toFixed(2)} KM/S`, cx - rail - 10, eye + 5, textWidth);
   if (gun) {
     const ready = gun.ready >= 1, colour = gun.firing ? '#ffffff' : ready ? ink.plot : ink.haptic;
     ctx.strokeStyle = colour; ctx.lineWidth = 5; ctx.globalAlpha = gun.firing ? 1 : ready ? 0.7 + 0.25 * Math.sin(seconds * 4) : 0.9;

@@ -9,6 +9,7 @@ import { PROJECTOR_CORE, SIGNATURE_LOOKS, macRound, plasmaBoltSize, plasmaTorped
 
 /** What a round or a missile in flight is drawn from: the simulation's own projectile or missile serves. */
 export interface FlightDraw {
+  shooterId?: string;
   id?: number;
   prevPos?: Vec3;
   pos: { x: number; y: number; z: number };

@@ -1,14 +1,15 @@
 # APEX Fleet · Eclipse
 
-**Build 07 preview · 1.6.0**   [War films guide and stills](docs/films/README.md) ·  [Play guide](docs/ECLIPSE.txt) · [War assets](docs/war-assets.md) · [Fleet command](docs/command.md) · [Gallery and timings](docs/showcase/README.md)
+**Build 08 preview · 1.7.0**   [War films guide and stills](docs/films/README.md) ·  [Play guide](docs/ECLIPSE.txt) · [War assets](docs/war-assets.md) · [Fleet command](docs/command.md) · [Gallery and timings](docs/showcase/README.md)
 
-![Sol defence in Vancouver with colour-coded contacts](docs/sol-vancouver.jpg)
+![Main battery optical view over Vancouver](docs/battle-optics.jpg)
 
 ## Play on Windows
 
 | Edition | Download | Updates |
 | --- | --- | --- |
-| **Eclipse 07 · Sol defence** | [Download Sol defence](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-07.zip) | Extract all, open PLAY_ECLIPSE.cmd and choose Sol defence. |
+| **Eclipse 08 · Battle cam** | [Download Battle cam](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-08.zip) | Extract all, open PLAY_ECLIPSE.cmd and press Y in battle. |
+| Eclipse 07 · Sol defence | [Download Sol defence](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-07.zip) | Extract all, open PLAY_ECLIPSE.cmd and choose Sol defence. |
 | Eclipse 06 Vancouver · City defence | [Download Vancouver 06](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-06.zip) | Extract all, open PLAY_ECLIPSE.cmd and select Vancouver · Surface → Launch battle. |
 | Eclipse 05 Vancouver | [Download Vancouver](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-05.zip) | Extract all, then open the top-level PLAY_ECLIPSE.cmd. Select Vancouver · Surface → Launch battle. |
 | Eclipse 04 Earth Corridor | [Download Earth Corridor](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-04.zip) | Extract all, then open the top-level PLAY_ECLIPSE.cmd. Choose Fleet Builder → Load Luna · Teraton guns. |
@@ -18,6 +19,21 @@
 | Eclipse 02 live | [Live player ZIP](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/eclipse-live.zip) | Checks the Eclipse release channel each time you launch. The original offline-only launcher needs this one-time replacement. |
 
 Install Node.js 24, extract each ZIP into its own folder and double-click **PLAY_ECLIPSE.cmd**. Keep the console open. No npm installation is needed to play. Close the other launcher before switching builds. Both use **127.0.0.1:5196** and the same browser storage in the same profile. Export saves in Settings before switching. Opening the HTML directly uses separate browser storage and bypasses updates.
+
+## Battle cam
+
+Press **Y** in a battle. The top strip identifies the current shot and subject. **2** cuts immediately, **Z** holds the angle on the moving subject, and **/** changes how the director chooses the next shot. Press **Y** to return to command. **T** hides the strip for theatre.
+
+| Style | What to watch for |
+| --- | --- |
+| Director | Close passes between wider views, arrivals and breakups |
+| Close passes | Pursuit across a fighter’s wake, overhead, wingtip, broadside, reverse and keel passes |
+| Fleet scale | A reveal from the lead unit into formation or a sweep across the group |
+| Action | Shorter takes that favour combat and show both sides of an exchange |
+
+Follow a unit with **3**. **9** enters its cockpit and **8** opens the main battery sight. In that sight **Z** changes optical magnification. The split ring shows recharge. The readout distinguishes a launch from a confirmed hit. Select **Full controls** for the command console. **G** enables automatic gun-camera cuts.
+
+[Oculus tracking view](docs/battle-oculus.jpg) · [Fighter canopy](docs/battle-canopy.jpg) · [Vancouver optics](docs/battle-optics.jpg)
 
 ## Sol defence · Prime APEX
 
@@ -31,7 +47,7 @@ Open **Sol defence** to launch one of three standalone battles. Use **Customise*
 
 **Home Guard** adds six mobile hover armour units, four Bastion emplacements and two mass field artillery posts. **APEX** adds two mass effect ICBM silos and two HADES launchers. **Guns only** leaves the original batteries in place. In the Vancouver briefing, Canon ME3 permits the extrapolated Home Guard and hides the extra AU options. Strict Lore omits the fictional surface forces. The five new unit models and their ground shadows use six instanced draw calls, excluding battle effects. Vehicles patrol short routes automatically. A walker’s foot can crush them.
 
-[Sol planning screen](docs/sol-plan.jpg) · [Ground unit gallery](docs/sol-guard.jpg) · [Lunar defence](docs/sol-luna.jpg) · [Teraton camera](docs/sol-teraton.jpg)
+[Vancouver contacts](docs/sol-vancouver.jpg) · [Sol planning screen](docs/sol-plan.jpg) · [Ground unit gallery](docs/sol-guard.jpg) · [Lunar defence](docs/sol-luna.jpg) · [Teraton camera](docs/sol-teraton.jpg)
 
 Pick a group in the defence panel to watch a unit. Press again to cycle survivors. **Overview** returns to the wider view. The list shows live counts, and its colours match the rings on the map. Allied contacts are blue dots and enemies are red triangles. Hover or select to see a name and integrity. **Dots** switches to labels for the current battle. Settings lets you choose your preferred display style for all battles. Auto uses dots in Sol defence battles up to 900 deployed units. Larger battles use the existing adaptive labels.
 

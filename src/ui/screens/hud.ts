@@ -1,3 +1,4 @@
+import { battleCamera } from './battleCamera';
 import { solDock } from './solDock';
 import { CONTACT, postKind, solTheatre } from '../sol';
 import { guardKind } from '@/simulation/homeGuard';
@@ -276,7 +277,20 @@ export function createHud(app: App, ctrl: BattleController): Hud {
   const site = city ? {name:'Vancouver',system:'Earth',cluster:'Burrard Inlet'} : ctrl.system ? { name:getSite(ctrl.system.site).name, system:'Sol', cluster:'Local Cluster' } : LOCATIONS[battleLocation(ctrl.config)];
   const plotBtn = el('button', { class:'btn small', 'data-action':'sensors', onclick:()=>ctrl.sensors.active?ctrl.sensors.close():ctrl.sensors.open() }, 'Sensors (U)');
   const systemBtn = ctrl.system ? el('button',{class:'btn small primary','data-action':'system-map',onclick:()=>app.toggleSystemMap(true)},'Sol (Shift U)') : null;
+  const cameraStrip = battleCamera(ctrl);
+  let consoleExpanded = false;
+  const stationToggle = () => { consoleExpanded = !consoleExpanded; refresh(); };
+  const collapse = el('button',{class:'btn small', onclick:stationToggle,hidden:true},'Compact');
+  const stationButton = (text:string, onclick:()=>void)=>el('button',{type:'button',onclick},text);
+  const switchSeat = stationButton('',()=>ctrl.setCamera(ctrl.cameraMode === 'gunnery'?'cockpit':'gunnery'));
+  const autoShot = stationButton('Auto gun',()=>ctrl.toggleAutoGunCam());
+  const stationPause = stationButton('Pause',()=>ctrl.togglePause());
+  const station = el('div',{class:'station-strip',role:'group','aria-label':'Station controls',hidden:true},[
+    stationButton('Command',()=>ctrl.setCamera('tactical')), switchSeat, autoShot, stationPause,
+    stationButton('Full controls',stationToggle)
+  ]);
   const header = el('div', { class: 'hud-top' }, [
+    cameraStrip.bar, station,
     el('div', { class: 'panel mission', title: `${ctrl.config.name} · Seed ${ctrl.config.seed}` }, [
       el('div', { class: 'panel-title' }, [el('span', {}, ctrl.config.name), el('span', { class: `badge ${rules.category}` }, rules.category === 'canon' ? 'CANON' : 'AU')]),
       clock, statusLine,
@@ -293,7 +307,7 @@ export function createHud(app: App, ctrl: BattleController): Hud {
         title:'Shuffle cinematic shots (Shift + T) · T or Esc to leave', onclick:()=>ctrl.studio.shuffle()}, 'Shuffle'),
       overlayBtn, plotBtn, systemBtn, gunCamBtn, panelsBtn, radio.toggle,
       el('button', { class: 'btn small', title: 'Battle menu (Esc)', 'data-action': 'menu', onclick: () => toggleMenu() }, 'Menu'),
-      shortcutsBtn,
+      shortcutsBtn, collapse,
     ]),
     railTabs,
   ]);
@@ -822,6 +836,19 @@ export function createHud(app: App, ctrl: BattleController): Hud {
     }
     overlayBtn.classList.toggle('active', ctrl.overlay.visible);
     overlayBtn.setAttribute('aria-pressed', String(ctrl.overlay.visible));
+    cameraStrip.update();
+    const atStation = ctrl.cameraMode === 'gunnery' || (ctrl.cameraMode === 'cockpit' && !root.classList.contains('fighter-seat'));
+    if (!atStation) consoleExpanded = false;
+    const compactStation = atStation && !consoleExpanded && !panelsVisible();
+    station.hidden = !compactStation;
+    collapse.hidden = !consoleExpanded;
+    header.classList.toggle('at-station', compactStation);
+    if (compactStation) {
+      switchSeat.textContent = ctrl.cameraMode === 'gunnery' ? 'Cockpit' : 'Gunnery';
+      stationPause.textContent = ctrl.paused ? 'Resume' : 'Pause';
+      autoShot.setAttribute('aria-pressed', String(ctrl.autoGunCam));
+    }
+    header.classList.toggle('watching', !cameraStrip.bar.hidden);
     if (signal) root.classList.toggle('cv-viewing', ctrl.view.rig.mode === 'cinematic' && ctrl.hudLevel === 'minimal');
     watchBtn.textContent = ctrl.view.rig.mode === 'cinematic' && ctrl.hudLevel !== 'full' ? 'Return to command' : 'Watch battle';
     watchBtn.classList.toggle('active', ctrl.view.rig.mode === 'cinematic' && ctrl.hudLevel !== 'full');
@@ -852,7 +879,7 @@ export function createHud(app: App, ctrl: BattleController): Hud {
       cockpit: `${ship} · 9 fighters · O contacts · Arrows look`,
       chase: `${ship} · ${CHASE_VIEWS[rig.chaseIndex].name} · 0 angle · N fighter`,
       follow: `${ship} · J/K ships`,
-      cinematic: 'N fighter · J/K ships · T theatre',
+      cinematic: '2 cut · / style · Z hold · Y watch',
       gunnery: `${ship} · 1 tactical`,
       projectile: ctrl.view.flightLabel+' · 1 tactical',
       reaper: 'Reaper view · 1 tactical',

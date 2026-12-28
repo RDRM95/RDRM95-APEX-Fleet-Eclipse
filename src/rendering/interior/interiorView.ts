@@ -345,6 +345,7 @@ export class InteriorView {
   update(dt: number, frame: InteriorFrame): void {
     const bridge = this.bridge;
     if (!this.active || !bridge) return;
+    if (this.camera.aspect !== frame.aspect || this.camera.fov !== frame.fov) this.nextPaint = frame.seconds;
     this.camera.fov = frame.fov;
     this.camera.aspect = frame.aspect;
     this.camera.rotation.set(frame.glancePitch, -frame.glanceYaw, 0, 'YXZ');
@@ -380,7 +381,11 @@ export class InteriorView {
       this.volume.paint(read.contacts, bridge.spec.palette.plot, frame.seconds);
       paintInstruments(this.ctx, read, ink, frame.seconds);
       this.atlas.needsUpdate = true;
-      if (this.glassCtx && this.tactical) { paintDisplay(this.glassCtx, read, ink, frame.seconds, bridge.display); this.tactical.needsUpdate = true; }
+      if (this.glassCtx && this.tactical) {
+        const halfWidth = DISPLAY_SIZE[0] * .5 * frame.aspect * Math.tan(THREE.MathUtils.degToRad(frame.fov*.5)) / bridge.display.tanHalfWidth;
+        paintDisplay(this.glassCtx, read, ink, frame.seconds, bridge.display, halfWidth);
+        this.tactical.needsUpdate = true;
+      }
     }
   }
 

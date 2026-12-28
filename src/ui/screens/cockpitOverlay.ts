@@ -1,6 +1,7 @@
 import { displayGun as primaryGun, reloadLabel, trackPoint } from '@/rendering/sight';
 import './cockpit.css';
-import { canopyFrame } from './flightGlass';
+import { CockpitGlass, crewLabel } from './cockpitGlass';
+import { bridgeFrame, canopyFrame } from './flightGlass';
 import { el } from '../dom';
 import { cockpitStyle, type CockpitStyle } from '@/rendering/cockpit';
 import { displayScale } from '@/simulation/constants';
@@ -21,7 +22,6 @@ export interface CockpitHost {
 
 export interface CockpitReadout { style: CockpitStyle; title: string; left: string[]; right: string[]; target: string[] }
 
-const gaugeRounds = (shots: number, capacity: number) => 100 * shots / Math.max(1,capacity) + '%';
 const pct = (now: number, full: number): string => `${full > 0 ? Math.round(100 * Math.max(0, now) / full) : 0} %`;
 
 /** The words on the instruments, from the ship's own state. Pure, so it can be tested. */
@@ -43,8 +43,7 @@ export function cockpitReadout(ship: ShipState, target: ShipState | undefined): 
       right: [`EMITTER ${gunLine}`, ship.barriers > 0 ? `FIELD ${field}` : 'FIELD DOWN'],
       target: target ? [`HARVEST ${target.name.toUpperCase()}`, `${km(range)} KM`] : ['SEEKING'] };
   }
-  const crew = ship.isNormandy ? ' · SHEPARD / JOKER' : ship.classId === 'normandy_sr2' ? ' · SR-2' : '';
-  return { style, title: ship.name.toUpperCase() + crew,
+  return { style, title: crewLabel(ship),
     left: [`${travel ? 'TRAVEL' : 'SPD'} ${speed.toFixed(2)} km/s`, `HULL ${pct(ship.hull, ship.maxHull)}`, ship.maxBarriers > 0 ? `BARRIER ${field}` : 'NO BARRIER'],
     right: [`GUN ${gunLine}`, ...(torpedoes.length ? [`TORPEDOES ${rounds}`] : []), ship.rearming ? 'RETURNING TO REARM' : ''].filter(Boolean),
     target: target ? [`TARGET ${target.name.toUpperCase()}`, `RANGE ${km(range)} km`, target.maxBarriers > 0 && target.barriers > 0 ? `BARRIER ${pct(target.barriers, target.maxBarriers)}` : `HULL ${pct(target.hull, target.maxHull)}`] : ['NO TARGET'] };
@@ -63,6 +62,9 @@ export class CockpitOverlay {
   private readonly bracket = el('div', { class: 'cockpit-bracket' });
   private nextAt = 0;
   private lastShipId?: string;
+  private lastTargetId?: string;
+  private lastTop = '';
+  private glass?: CockpitGlass;
 
   constructor(parent: HTMLElement) {
     this.root = el('div', { class: 'cockpit', 'data-style': 'canopy' }, [
@@ -83,6 +85,8 @@ export class CockpitOverlay {
    * Without this the ship's name and its target's range were written across the camera buttons.
    */
   clearOf(top: string): void {
+    if (top === this.lastTop) return;
+    this.lastTop = top;
     if (top) this.root.style.setProperty('--cockpit-top', top);
     else this.root.style.removeProperty('--cockpit-top');
   }
@@ -99,16 +103,30 @@ export class CockpitOverlay {
       this.left.textContent = '';
       this.right.textContent = '';
       this.target.textContent = '';
+      if (this.glass) this.glass.root.hidden = true;
       this.nextAt = 0;
+      this.lastShipId = this.lastTargetId = undefined;
       return;
     }
     const target = ship.targetId ? host.getShip(ship.targetId) : undefined;
     const live = target?.alive && !target.escaped ? target : undefined;
+    const style = cockpitStyle(ship.role, ship.faction);
+    const modelled = style === 'bridge' && this.root.dataset.interior === 'modelled';
+    if (this.root.dataset.style !== style) this.root.dataset.style = style;
+    if (this.root.dataset.faction !== ship.faction) this.root.dataset.faction = ship.faction;
     const w = this.root.clientWidth, h = this.root.clientHeight;
-    const at = live && !host.marked ? host.project(trackPoint(live,host.alpha), w, h) : undefined;
+    // The modelled room has its own instruments. Only portrait screens
+    // need a compact copy of the consoles cropped off either side.
+    if (modelled && w > h) {
+      if (!this.vector.hidden) this.vector.hidden = true;
+      if (this.bracket.style.display !== 'none') this.bracket.style.display = 'none';
+      this.nextAt = 0;
+      return;
+    }
+    const at = live && !modelled && !host.marked ? host.project(trackPoint(live,host.alpha), w, h) : undefined;
     const inFrame = !!at && at.x > 0 && at.y > 0 && at.x < w && at.y < h;
     this.bracket.style.display = inFrame ? 'block' : 'none';
-    if (inFrame) { this.bracket.style.left = `${at!.x}px`; this.bracket.style.top = `${at!.y}px`; }
+    if (inFrame) this.bracket.style.transform = `translate3d(${at.x}px,${at.y}px,0)`;
     let showVector = false;
     if (ship.role === 'fighter' && ship.faction !== 'reaper') {
       // A hollow velocity cue shows drift during a bank. It belongs to the
@@ -129,37 +147,32 @@ export class CockpitOverlay {
       }
     }
     if (this.vector.hidden === showVector) this.vector.hidden = !showVector;
-    if (now < this.nextAt && ship.id === this.lastShipId) return;
+    if (now < this.nextAt && ship.id === this.lastShipId && live?.id === this.lastTargetId) return;
     this.lastShipId = ship.id;
+    this.lastTargetId = live?.id;
     this.nextAt = now + 100;
-    const read = cockpitReadout(ship, live);
-    this.root.dataset.style = read.style;
-    this.root.dataset.faction = ship.faction;
-    const frameClass = read.style === 'canopy' ? ship.classId : '';
+    const frameClass = style === 'canopy' ? ship.classId : style;
     if (this.frameClass !== frameClass) {
       this.frameClass = frameClass;
-      this.frame.innerHTML = frameClass ? canopyFrame(ship.faction, ship.classId === 'alliance_interceptor') : '';
+      this.frame.innerHTML = style === 'canopy' ? canopyFrame(ship.faction, ship.classId === 'alliance_interceptor') :
+        style === 'bridge' ? bridgeFrame() : '';
     }
-    if (read.style !== 'bridge') {
-      const gun = primaryGun(ship);
-      const charge = !gun ? 0 : gun.def.cooldown > 0 ? 1 - gun.cooldown / gun.def.cooldown : 1;
-      const gauge = (ratio: number) => `${Math.round(Math.min(1, Math.max(0, ratio)) * 100)}%`;
-      this.root.style.setProperty('--hull-pct', gauge(ship.hull / Math.max(1, ship.maxHull)));
-      this.root.style.setProperty('--charge-pct', gauge(charge));
-    }
-    const wing = ship.squadron;
-    this.title.textContent = wing && read.style === 'canopy'
-      ? (wing.callsign + ' / ' + wing.seat + '    ·    ' + wing.shape).toUpperCase() + '    ·    ' + read.title : read.title;
-    if (read.style === 'canopy') {
-      let shots = 0, capacity = 0;
-      for (const w of ship.weapons) if (w.def.kind === 'disruptor_torpedo' || w.def.kind === 'missile') {
-        shots += w.ammo ?? 0;
-        capacity += w.def.magazine ?? 0;
+    if (style !== 'optic') {
+      if (!this.glass) {
+        this.glass = new CockpitGlass();
+        this.root.appendChild(this.glass.root);
       }
-      this.right.classList.toggle('rack', !!capacity);
-      this.right.style.setProperty('--stores', String(Math.max(1,capacity)));
-      this.right.style.setProperty('--rounds', gaugeRounds(shots, capacity));
+      this.glass.root.hidden = false;
+      this.glass.update(ship, live);
+      return;
     }
+    const read = cockpitReadout(ship, live);
+    const gun = primaryGun(ship);
+    const charge = !gun ? 0 : gun.def.cooldown > 0 ? 1 - gun.cooldown / gun.def.cooldown : 1;
+    const gauge = (ratio: number) => `${Math.round(Math.min(1, Math.max(0, ratio)) * 100)}%`;
+    this.root.style.setProperty('--hull-pct', gauge(ship.hull / Math.max(1, ship.maxHull)));
+    this.root.style.setProperty('--charge-pct', gauge(charge));
+    this.title.textContent = read.title;
     this.left.textContent = read.left.join('\n');
     this.right.textContent = read.right.join('\n');
     this.target.textContent = read.target.join('\n');

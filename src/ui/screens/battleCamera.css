@@ -1,0 +1,68 @@
+/* Keep the middle of the frame clear on the minimal HUD. */
+#ui .hud .hud-top.watching { display:flex; justify-content:center; }
+#ui .hud .hud-top.watching > :not(.battle-camera) { display:none }
+.battle-camera:not([hidden]) {
+  --ice:#91eaff;
+  display:flex; align-items:stretch; gap:.32em; min-width:0;
+  padding:.45em .55em .45em .95em;
+  background:linear-gradient(105deg,#07111cf5,#061526de 50%,#06111aee);
+  border-top:1px solid #80caff80;
+  border-bottom:1px solid #6596bd66; box-shadow:inset 3px 0 var(--ice),0 4px 15px #0004;
+  clip-path:polygon(0 0, calc(100% - .7em) 0, 100% .7em,100% 100%,.7em 100%,0 calc(100% - .7em));
+  color:#edf8ff; text-transform:uppercase;
+  font-size:clamp(12px, .94cqw, 17px);
+}
+.battle-camera > div { display:grid; gap:.18em; align-content:center; padding:.2em .85em .2em 0 }
+.battle-camera > div > span { color:var(--ice); font:600 .79em var(--mono); letter-spacing:.14em }
+.battle-camera .bc-clock b {font:500 .99em var(--mono);white-space:pre}
+.bc-clock span::before {content:'';display:inline-block;width:.56em;height:.56em;margin-right:.48em;background:#ff9957;border-radius:50%}
+.battle-camera .bc-subject { width:clamp(145px,19cqw,310px); min-width:0; border-left:1px solid #8bc5dd38;padding-left:1em }
+.bc-subject > * { white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+.bc-subject strong {font:600 1.06em var(--head);letter-spacing:.055em}
+.battle-camera button {
+  color:inherit; font:600 1em var(--head); text-transform:uppercase; letter-spacing:.04em;
+  cursor:pointer; background:#87caff0a; border:1px solid #91eaff29;
+  padding:.55em .82em; white-space:nowrap;
+}
+.battle-camera button:is(:hover,:focus-visible,[aria-pressed=true]) { background:#25557cba;border-color:var(--ice); }
+.battle-camera kbd {color:var(--ice);font:600 .89em var(--mono);margin-right:.55em}
+.battle-camera [data-shot=style] { width:10em; background:#19547863; }
+.battle-camera [data-shot=exit] kbd {color:#ffc48d}
+@container (max-width:940px){
+  .battle-camera button {padding:.55em}
+  .battle-camera .bc-subject {width:15cqw}
+  .battle-camera [data-shot=style] {width:auto}
+}
+@container (max-width:794px){
+  .battle-camera:not([hidden]) {display:grid;grid-template-columns:repeat(6,1fr);width:100%;max-width:560px}
+  .battle-camera .bc-clock {grid-column:span 2}
+  .battle-camera .bc-subject {grid-column:span 4;width:auto}
+  .battle-camera button {padding:.58em .2em;display:grid;gap:.22em;justify-content:center}
+  .battle-camera kbd {margin-right:0}
+}
+@container (max-width:509px){
+  .battle-camera:not([hidden]){grid-template-columns:repeat(3,1fr)}
+  .battle-camera .bc-clock {grid-column:span 1}
+  .battle-camera .bc-subject {grid-column:span 2}
+  .battle-camera button {display:block;white-space:normal}
+  .battle-camera kbd {display:none}
+}
+
+/* A mounted camera needs the centreline clear up to the horizon. */
+#ui .hud .hud-top.at-station {display:flex;justify-content:center;opacity:1}
+#ui .hud .hud-top.at-station > :not(.station-strip) {display:none}
+.station-strip:not([hidden]) {
+  display:flex;align-items:stretch;
+  background:#031425db;
+  border-top:1px solid #7ebce699;
+  border-bottom:1px solid #91eaff40;
+}
+.station-strip button {
+  font:600 clamp(11px,1cqw,17px) var(--head);letter-spacing:.055em;
+  padding:.54em 1em;border:0;background:none;color:#cbe9fb;cursor:pointer;text-transform:uppercase;
+}
+.station-strip button + button {border-left:1px solid #91eaff26}
+.station-strip button:is(:focus-visible,:hover,[aria-pressed=true]){background:#164064;color:white}
+@container(max-width:530px) {
+  .station-strip button {font-size:10px;padding:.65em .48em;letter-spacing:0}
+}

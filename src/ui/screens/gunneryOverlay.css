@@ -1,0 +1,210 @@
+/* Battery optics stay outside the canvas so the glass is sharp at every
+   render quality. Only the optical switch accepts input. */
+#ui > .battery-optics {
+  --opt-accent: #85e6ff;
+  --opt-bold: #c9f7ff;
+  --opt-amber: #ffca81;
+  --opt-ink: #03111e;
+  --opt-now: var(--opt-accent);
+  --opt-pad: clamp(15px, 2.8cqw, 68px);
+  --opt-label: clamp(10px, 1.2cqh, 16px);
+  --opt-roof: calc(var(--gunnery-top, 120px) + 10px);
+  color: var(--opt-bold);
+  font: 500 var(--opt-label)/1.3 var(--mono);
+  text-transform: uppercase;
+  text-shadow: 0 1px 4px #01080f;
+  background: radial-gradient(ellipse 86% 75% at center,transparent 48%,#04142335 84%,#05111d73),
+    linear-gradient(0deg,#010913a3,transparent 23%);
+}
+#ui > .battery-optics.reaper-hud { --opt-accent:#ff897a; --opt-bold:#ffd1bf; --opt-ink:#21090e }
+#ui > .battery-optics.cerberus-hud { --opt-accent:#ffc173; --opt-bold:#ffecd6; --opt-ink:#191009 }
+#ui > .battery-optics.firing { --opt-now:#f4fbff }
+#ui > .battery-optics.impact { --opt-now:var(--opt-amber) }
+
+.battery-optics .opt-top {
+  position:absolute;
+  top:var(--opt-roof);
+  left:50%;
+  transform:translateX(-50%);
+  display:flex;
+  align-items:center;
+  gap:.85em;
+  white-space:nowrap;
+  background:linear-gradient(90deg,#040d18a8,#071827e8);
+  border-top:1px solid color-mix(in srgb,var(--opt-accent) 54%,transparent);
+  padding:0 1.7em;
+  clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,10px 100%);
+  letter-spacing:.16em;
+}
+.battery-optics .opt-top svg {
+  width:1.65em;fill:none;stroke:var(--opt-accent);stroke-width:1.4;
+}
+.battery-optics .opt-top .gunnery-zoom {
+  position:static;
+  display:flex;align-items:center;gap:.25em;
+  color:#b3cada;
+  line-height:1;
+  font:inherit;
+  border:0;
+  border-left:1px solid #8cd9ff40;
+  background:none;
+  letter-spacing:.06em;
+  padding:.45em .5em .45em 1.1em;
+  text-transform:uppercase;
+  clip-path:none;
+}
+.battery-optics .gunnery-zoom span { margin-right:.45em }
+.battery-optics .gunnery-zoom b { padding:.2em .5em;font-size:1.05em;font-weight:500 }
+.battery-optics .gunnery-zoom:is(:hover,:focus-visible) { background:#67ceff21; outline:1px solid var(--opt-accent) }
+.battery-optics .gunnery-zoom[aria-pressed=false] b:first-of-type,
+.battery-optics .gunnery-zoom[aria-pressed=true] b:last-of-type { background:var(--opt-accent); color:var(--opt-ink); text-shadow:none }
+.battery-optics .gunnery-zoom kbd {
+  margin-left:.6em;padding:0 .33em; color:white;
+  font:inherit; border:1px solid #bbcddd80;
+}
+.battery-optics .gunnery-warning:not(:empty) {
+  top:calc(var(--opt-roof) + 3.75em);
+  font:inherit;
+  padding:.45em 1.4em;
+  background:#190c09d9;
+  color:var(--opt-amber);
+  opacity:1;
+}
+.battery-optics .opt-glass { position:absolute;inset:0;overflow:hidden }
+.battery-optics .opt-dial {
+  position:absolute;top:50%;left:50%;
+  width:clamp(230px,51cqmin,700px);
+  transform:translate(-50%,-50%) scale(calc(var(--opt-scale,1) + var(--opt-pulse,0)*.065));
+  color:var(--opt-now);
+  fill:none;stroke:currentColor;stroke-width:1.1;
+  filter:drop-shadow(0 1px 1px #001120d9);
+}
+.battery-optics .opt-hair { opacity:.5;stroke-width:.8 }
+.battery-optics .opt-engraving { opacity:.75;stroke-width:3;stroke-dasharray:.75 6 }
+.battery-optics .opt-base { opacity:.48;stroke-width:1.65 }
+.battery-optics .opt-power { stroke-width:2.5;stroke-dashoffset:calc(100 - var(--opt-power,0)) }
+.battery-optics .opt-bead { fill:currentColor;stroke-width:.4 }
+.battery-optics .opt-glass .target-marker {
+  top:0; left:0;
+  opacity:.85;
+  color:#dcefff;
+  filter:drop-shadow(0 1px 1px #001120);
+}
+.battery-optics:is(.opt-lock,.firing,.impact) .opt-glass .target-marker { color:var(--opt-now);opacity:1 }
+.battery-optics .opt-glass .target-marker::before,
+.battery-optics .opt-glass .target-marker::after { content:none }
+.battery-optics .target-marker svg { overflow:visible; width:100%; height:100%; display:block }
+.battery-optics .target-marker svg path { fill:none;stroke:currentColor;stroke-width:calc(1.5px + var(--opt-pulse,0)*1.5px);vector-effect:non-scaling-stroke }
+
+.battery-optics .opt-deck {
+  position:absolute;
+  left:var(--opt-pad);
+  right:var(--opt-pad);
+  bottom:clamp(22px,5.75cqh,78px);
+  display:grid;align-items:end;
+  grid-template-columns:minmax(0,1fr) minmax(170px,24%) minmax(0,1fr);
+  gap:2cqw;
+}
+.battery-optics .opt-deck .opt-card {
+  position:relative;
+  left:auto;right:auto;bottom:auto;
+  width:clamp(245px,30cqw,34em);
+  max-width:100%;min-width:0;
+  padding:1.05em 1.5em 1.2em;
+  border:0;
+  background:linear-gradient(105deg,color-mix(in srgb,var(--opt-ink) 92%,transparent),#0715259c);
+  font:inherit;
+  border-left:2px solid var(--opt-accent);
+  clip-path:polygon(0 0,calc(100% - 20px) 0,100% 20px,100% 100%,0 100%);
+}
+.battery-optics .opt-deck .fire-readout {
+  justify-self:end;text-align:right;
+  background:linear-gradient(255deg,color-mix(in srgb,var(--opt-ink) 92%,transparent),#0715259c);
+  border-left:0;border-right:2px solid var(--opt-accent);
+  clip-path:polygon(0 20px,20px 0,100% 0,100% 100%,0 100%);
+}
+.battery-optics .opt-card header, .battery-optics .opt-card footer {
+  display:flex;align-items:baseline;justify-content:space-between;gap:.35em;
+  color:var(--opt-accent);letter-spacing:.11em;
+}
+.battery-optics .fire-readout :is(header,footer) { flex-direction:row-reverse }
+.battery-optics .opt-card header b { color:#cfe1ed;letter-spacing:.05em;font:inherit }
+.battery-optics .opt-card :is(strong,p) { display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden }
+.battery-optics .opt-deck .opt-card strong {
+  margin-top:.13em;
+  font:600 2.1em/1.1 var(--head);
+  color:white;
+  letter-spacing:.028em;
+}
+.battery-optics .opt-card p { margin:.1em 0 .6em;color:#c4d9e7;font:500 1.18em/1.35 var(--sans);letter-spacing:.01em;text-transform:none }
+.battery-optics .opt-card footer { border-top:1px solid #b3deff40;padding-top:.6em;color:#a7c6da;letter-spacing:.045em }
+.battery-optics .opt-card footer b { color:white;font-weight:500 }
+.battery-optics .opt-cycle {
+  justify-self:center;
+  width:100%;
+  position:relative;
+  padding:.9em 1em;
+  text-align:center;
+  background:linear-gradient(90deg,transparent,#061322ac 16% 84%,transparent);
+}
+.battery-optics .opt-cycle .gunnery-line {
+  position:static;transform:none;
+  font:600 1.65em/1.2 var(--head);letter-spacing:.095em;
+  color:var(--opt-now);
+}
+.battery-optics .opt-cycle .charge-track {
+  position:static;
+  margin:.6em 0;
+  width:100%;height:.45em;
+  background:#84c3eb42;
+  border:0;
+  mask-image:repeating-linear-gradient(90deg,black 0 calc(5% - 2px),transparent calc(5% - 2px) 5%);
+}
+.battery-optics .opt-cycle .charge-fill { width:calc(var(--opt-power,0)*1%);background:var(--opt-now) }
+.battery-optics .opt-load { color:#b7d6e8;letter-spacing:.16em }
+.battery-optics .opt-load b { color:white;font:inherit }
+.battery-optics .opt-disconnect { display:none }
+#ui > .battery-optics:is(.signal-lost,.opt-wait) { background:#010b19a8 }
+.battery-optics:is(.signal-lost,.opt-wait) :is(.opt-top,.opt-glass,.opt-deck) { display:none }
+.battery-optics:is(.signal-lost,.opt-wait) .opt-disconnect {
+  display:grid;gap:.5em;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:min(90%,42em);
+  padding:1.4em 2em;
+  text-align:center;letter-spacing:.16em;
+  background:linear-gradient(90deg,transparent,#020e1cdc 20% 80%,transparent);
+}
+.battery-optics .opt-disconnect strong { font:600 3em/1.1 var(--head); color:var(--opt-amber); letter-spacing:.06em }
+.battery-optics .opt-disconnect p { margin:0; font:500 1.25em var(--sans); color:#dae4ee; text-transform:none; letter-spacing:.02em }
+
+@container (max-width: 850px) {
+  .battery-optics .opt-deck { grid-template-columns:repeat(2,minmax(0,1fr));gap:1.2em 2cqw;bottom:1.25em }
+  .battery-optics .opt-cycle { grid-area:1 / 1 / 2 / 3; width:min(64%,26em); padding:.55em 1.5em }
+  .battery-optics .opt-deck .opt-card { padding:.8em 1em; width:100% }
+  .battery-optics .opt-deck .opt-card strong { font-size:1.65em }
+}
+@container (max-width: 570px) {
+  .battery-optics .opt-card footer { letter-spacing:0;display:grid;gap:.2em }
+  .battery-optics .fire-readout footer { justify-content:end }
+  .battery-optics .opt-deck { gap:.65em 2cqw }
+  .battery-optics .opt-top { gap:.45em }
+  .battery-optics .opt-top .gunnery-zoom { padding-left:.5em }
+}
+@container (max-height: 620px) {
+  .battery-optics .opt-deck { bottom:1em;grid-template-columns:1fr minmax(14em,25%) 1fr;gap:.6em }
+  .battery-optics .opt-cycle { grid-area:auto; width:100%; padding:.6em }
+  .battery-optics .opt-deck .opt-card { padding:.55em .8em }
+  .battery-optics .opt-deck .opt-card p,.battery-optics .opt-card footer { display:none }
+  .battery-optics .opt-deck .opt-card strong { font-size:1.45em }
+  .battery-optics .opt-cycle .gunnery-line { font-size:1.35em }
+  .battery-optics .opt-top { top:auto;bottom:7.3em }
+  .battery-optics .gunnery-warning:not(:empty) { top:auto;bottom:11em }
+}
+@container (max-width: 540px) and (max-height: 620px) {
+  .battery-optics .opt-deck { grid-template-columns:repeat(2,minmax(0,1fr));gap:.5em }
+  .battery-optics .opt-cycle { grid-area:1 / 1 / 2 / 3; width:70% }
+  .battery-optics .opt-top { top:min(var(--opt-roof), 22cqh);bottom:auto }
+  .battery-optics .gunnery-warning:not(:empty) { top:calc(min(var(--opt-roof), 22cqh) + 3.45em); bottom:auto }
+}
+@media(prefers-reduced-motion:reduce) {
+  .battery-optics .opt-dial { transform:translate(-50%,-50%) scale(var(--opt-scale,1)) }
+}
