@@ -1,9 +1,11 @@
 import * as T from 'three';
 import { GUARD_LABEL, GUARD_SPECS, guardKind, type GuardKind } from '@/simulation/homeGuard';
+import type { GroundPlan } from '@/simulation/groundPlan';
 import type { ShipState } from '@/simulation/types';
 import { guardModel, Joint } from './guardModels';
 import { SCENE_COLOUR_GLSL, sceneDefines } from './sceneColour';
 import { KM } from './geometry';
+import type { SectorTroops } from './sectorTroops';
 
 const vertex=/* glsl */ `
   #include <common>
@@ -176,9 +178,27 @@ export class HomeGuard {
   private readonly heading=new T.Vector3();
   private readonly tint=new T.Color();
   private readonly contact:T.InstancedMesh<T.PlaneGeometry,T.ShaderMaterial>;
-  constructor(private readonly quality:'low'|'medium'|'high'|'ultra',private readonly hdr=false,private readonly luna=false){
+  private readonly capacity=new Map<GuardKind,number>();
+  private readonly baseYaw=new Map<string,number>();
+  constructor(private readonly quality:'low'|'medium'|'high'|'ultra',private readonly hdr=false,private readonly luna=false,
+    ships:readonly ShipState[]=[],plan?:GroundPlan,private readonly squads?:SectorTroops){
+    // The turret can have slewed since deployment, especially when scrubbing.
+    // Resolve bases by formation order once and keep them stable by ID.
+    const bearings:Partial<Record<GuardKind,number[]>>={};
+    if(plan)for(const p of plan.units){
+      if(p.kind!=='tower' && p.kind!=='infantry')(bearings[p.kind]??=[]).push(p.yaw);
+    }
+    for(const s of ships){
+      const kind=guardKind(s);
+      if(!kind)continue;
+      const i=this.capacity.get(kind)??0;
+      const yaw=bearings[kind]?.[i];
+      if(yaw!==undefined)this.baseYaw.set(s.id,yaw);
+      this.capacity.set(kind,i+1);
+    }
     this.group.name='Alliance home guard';
-    const max=Object.values(GUARD_SPECS).reduce((sum,spec)=>sum+spec.count,0);
+    const max=(Object.keys(GUARD_SPECS) as GuardKind[]).reduce(
+      (sum,k)=>sum+(this.capacity.get(k)??GUARD_SPECS[k].count),squads?.maxContacts??0);
     this.contact=new T.InstancedMesh(
       new T.PlaneGeometry(2,2).rotateX(-Math.PI/2),
       new T.ShaderMaterial({defines:sceneDefines(hdr),vertexShader:shadowVertex,fragmentShader:shadowFragment,
@@ -193,7 +213,8 @@ export class HomeGuard {
   private create(kind:GuardKind){
     const spec=GUARD_SPECS[kind];
     const g=guardModel(kind,this.quality==='low');
-    const pose=new T.InstancedBufferAttribute(new Float32Array(spec.count*4),4).setUsage(T.DynamicDrawUsage);
+    const count=this.capacity.get(kind)??spec.count;
+    const pose=new T.InstancedBufferAttribute(new Float32Array(count*4),4).setUsage(T.DynamicDrawUsage);
     g.setAttribute('pose',pose);
     const defines=sceneDefines(this.hdr);
     defines[kind.toUpperCase()]='';
@@ -202,7 +223,7 @@ export class HomeGuard {
       defines, vertexShader:vertex, fragmentShader:fragment,
       uniforms:{clock:this.time,pivot:{value:100*spec.pivotKm/spec.lengthKm}},
     });
-    const mesh=new T.InstancedMesh(g,mat,spec.count);
+    const mesh=new T.InstancedMesh(g,mat,count);
     mesh.name=GUARD_LABEL[kind];
     mesh.frustumCulled=false;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -225,13 +246,13 @@ export class HomeGuard {
       pos.y-=spec.pivotKm*KM;
       if(pos.distanceToSquared(camera.position)>(length*265)**2)continue;
       const {mesh,pose}=this.batches.get(kind)??this.create(kind);
-      if(mesh.count>=spec.count)continue;
+      if(mesh.count>=pose.count)continue;
       const i=mesh.count++;
       const heading=this.heading.lerpVectors(s.prevHeading??s.heading,s.heading,alpha).normalize();
       const yaw=Math.atan2(heading.x,heading.z);
       const pitch=Math.max(0,Math.atan2(heading.y,Math.hypot(heading.x,heading.z)));
       const rover=kind==='rover';
-      const base=rover?Math.sign(s.pos.x)*Math.PI*T.MathUtils.smoothstep(-s.vel.z,-.007,.007):0;
+      const base=this.baseYaw.get(s.id)??(rover?Math.sign(s.pos.x)*Math.PI*T.MathUtils.smoothstep(-s.vel.z,-.007,.007):0);
       const age=time-(this.fired.get(s.id)??-Infinity);
       const kick=age<0?0:kind==='silo'||kind==='hades'
         ?1-T.MathUtils.smoothstep(age,.42,1.73)
@@ -250,6 +271,7 @@ export class HomeGuard {
       mesh.instanceMatrix.needsUpdate=true;
       pose.needsUpdate=true;
     }
+    if(this.squads)count=this.squads.appendContacts(this.contact,count);
     this.contact.count=count;
     this.contact.visible=count>0;
     if(!count)return;

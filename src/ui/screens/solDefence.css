@@ -130,3 +130,9 @@
   .sol-plan[data-sector=vancouver] .sol-go {margin-top:.7em}
   .sol-plan[data-sector=vancouver] nav {padding-bottom:.7em}
 }
+.sol-plan:not([data-sector=vancouver]) [data-action=ground-builder] {display:none}
+.sol-plan[data-sector=vancouver] .sol-go button {padding-inline:.4em}
+.sol-plan [data-action=ground-builder] {color:#c4f8ff;background:#104461;border-color:#4db8d9}
+.sol-plan[data-sector=vancouver] .sol-go {align-items:stretch;gap:.48em}
+.sol-plan[data-sector=vancouver] .sol-go button {font-size:.91em;letter-spacing:.055em}
+.sol-plan[data-sector=vancouver] .sol-go button:first-child {flex:1.36}

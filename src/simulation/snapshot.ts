@@ -45,8 +45,8 @@ export interface SimSnapshot {
   events: BattleEvent[];
   /** Every fleet's state, in the simulation's order. */
   fleets: FleetState[];
-  /** Replaced only by player commands and formation changes. */
-  orders: { index: number; command?: ShipState['command']; openingSlot?: Vec3 }[];
+  /** Replaced by player commands, formation changes and squad cover transitions. */
+  orders: { index: number; command?: ShipState['command']; openingSlot?: Vec3; squadStatus?: ShipState['squadStatus'] }[];
   /** Uncommon piercing rounds can hit several ships. */
   piercing: { index: number; struck?: string[]; power?: number }[];
 }
@@ -125,6 +125,7 @@ export class SnapshotEncoder {
   private readonly lastLock: (number | undefined)[] = [];
   private readonly lastBlocks: number[] = [];
   private readonly commands: ShipState['command'][] = [];
+  private readonly squadStatus: ShipState['squadStatus'][] = [];
   private readonly openingSlots: (Vec3 | undefined)[] = [];
   private readonly shipIndex = new Map<string, number>();
   private readonly definitionIndex = new Map<EffectiveWeapon, number>();
@@ -157,6 +158,7 @@ export class SnapshotEncoder {
       this.lastLock.push(s.targetLockUntil);
       this.lastBlocks.push(shipBlocks(s));
       this.commands.push(s.command);
+      if (s.squadStatus) this.squadStatus[i] = s.squadStatus;
       this.openingSlots.push(s.openingSlot);
     }
     this.sentShips = ships.length;
@@ -229,10 +231,12 @@ export class SnapshotEncoder {
     let o = 0;
     for (let index = 0; index < sim.ships.length; index++) {
       const s = sim.ships[index];
-      if (this.commands[index] !== s.command || this.openingSlots[index] !== s.openingSlot) {
+      if (this.commands[index] !== s.command || this.openingSlots[index] !== s.openingSlot ||
+          (s.squadStatus && this.squadStatus[index] !== s.squadStatus)) {
         this.commands[index] = s.command;
         this.openingSlots[index] = s.openingSlot;
-        orders.push({ index, command: s.command, openingSlot: s.openingSlot });
+        if (s.squadStatus) this.squadStatus[index] = s.squadStatus;
+        orders.push({ index, command: s.command, openingSlot: s.openingSlot, squadStatus: s.squadStatus });
       }
       ships[o++] = s.pos.x; ships[o++] = s.pos.y; ships[o++] = s.pos.z;
       ships[o++] = s.prevPos.x; ships[o++] = s.prevPos.y; ships[o++] = s.prevPos.z;
@@ -383,6 +387,7 @@ export class SimMirror {
       const ship = this.ships[change.index];
       ship.command = change.command;
       ship.openingSlot = change.openingSlot;
+      if (change.squadStatus) ship.squadStatus = change.squadStatus;
     }
     this.definitions.push(...snapshot.definitions);
     this.tick = snapshot.tick; this.time = snapshot.time; this.finished = snapshot.finished; this.result = snapshot.result; this.solDefence = snapshot.solDefence;

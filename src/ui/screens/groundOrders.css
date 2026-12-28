@@ -1,0 +1,107 @@
+.hud .sol-dock button.go-open {
+  width:100%; display:flex; align-items:center; justify-content:center; gap:.6em;
+  padding:.7em .4em; background:linear-gradient(95deg,#1d647a82,#17415c);
+  font:600 1.16em/1 var(--head); color:#cbf7ff; letter-spacing:.09em;
+  text-transform:uppercase; border-bottom:1px solid #84cded40;
+}
+.hud .sol-dock button.go-open i,.go-unit i {
+  display:flex; width:1.24em; height:1.24em; color:#c9ff80; background:none; box-shadow:none;
+}
+.hud .go-open svg,.go-unit svg {width:100%;height:100%}
+#ui > .hud .go-dialog[open] {
+  --go-line:#98c9e538;
+  display:grid !important; grid-template-rows:auto minmax(0,1fr) auto; pointer-events:auto;
+  margin:auto; padding:0; height:min(94dvh,970px); width:min(96vw,1520px); max-width:96vw;
+  border:1px solid #78bdd081; border-top:2px solid #9be6ff; background:#091525;
+  box-shadow:0 12px 58px #000b; color:#e1f1fd; cursor:default;
+  font:500 clamp(13px,.99vw,17px)/1.3 var(--sans);
+}
+.go-dialog::backdrop {background:#000814ce}
+.go-dialog [hidden] {display:none!important}
+.go-dialog header,.go-dialog footer,.go-prompt,.go-help,.go-tools,.go-actions,.go-legend {
+  display:flex; align-items:center; gap:.5em;
+}
+.go-dialog header,.go-dialog footer {
+  gap:1.4em; padding:.9em 1.2em; background:linear-gradient(104deg,#123045,#0e2033 53%,#081625);
+}
+.go-dialog header {border-bottom:1px solid var(--go-line)}
+.go-dialog header small,.go-time {
+  font:500 .86em var(--mono); color:#92cdf0; letter-spacing:.1em; text-transform:uppercase;
+}
+.go-time {margin-left:auto; color:#ffcd86; letter-spacing:.05em}
+.go-dialog h2 {font:600 2.1em/1.06 var(--head); letter-spacing:.045em; text-transform:uppercase; margin:0}
+.go-dialog button {
+  font:600 1em/1.15 var(--sans); color:#c9e8ff; background:#123046;
+  padding:.6em .8em; border:1px solid #649dc068; white-space:nowrap; cursor:pointer;
+}
+.go-dialog button:disabled {opacity:.4; cursor:default}
+.go-dialog button:hover:enabled {background:#245574; color:white; border-color:#85dafd}
+.go-dialog button:focus-visible {outline:2px solid #aff0ff; outline-offset:-2px}
+.go-dialog .go-close,.go-dialog .go-cover {background:#98e2fa; color:#061927; border-color:#adf3ff}
+.go-dialog .go-close {font:600 1.16em var(--head); letter-spacing:.06em; text-transform:uppercase; padding:.61em 1.2em}
+.go-body {display:grid; grid-template-columns:minmax(0,1fr) 22em; min-height:0}
+.go-chart {display:grid; grid-template-rows:minmax(0,1fr) auto; min-width:0; min-height:0}
+.go-map canvas.go-ready:not(.panning) {cursor:crosshair}
+.go-map .gb-zoom button {padding:0}
+.go-feedback {padding:.85em 1.2em; background:#0d2437; color:#b5e7ff; border-top:1px solid var(--go-line)}
+.go-sidebar {
+  display:grid; grid-template-rows:auto auto minmax(0,1fr) auto auto auto; min-height:0;
+  gap:.78em; padding:1em; background:linear-gradient(143deg,#10253c,transparent 65%); border-left:1px solid var(--go-line);
+}
+.go-sidebar strong {font:500 1.23em var(--head); text-transform:uppercase; letter-spacing:.1em}
+.go-tools button,.go-actions button {flex:1 1 auto}
+.go-roster {
+  overflow:auto; scrollbar-width:thin; scrollbar-color:#45708c #0a1826;
+  background:#050f1c; border-block:1px solid var(--go-line);
+}
+.go-roster .go-unit {
+  display:grid; align-items:center; grid-template-columns:1.2em auto 1fr auto 3.5em;
+  gap:.34em; width:100%; padding:.78em .5em; background:#091a2b; color:#deefff;
+  border:0; border-bottom:1px solid var(--go-line); border-left:3px solid transparent;
+  font:500 .96em var(--sans);
+}
+.go-unit[aria-pressed=true] {background:#20425a; border-left-color:#b2efff}
+.go-unit em,.go-unit small {font:500 .86em var(--mono); color:#97b2c8}
+.go-unit em {text-align:left; padding-left:.3em; overflow:hidden; text-overflow:ellipsis}
+.go-unit small {text-align:right; color:#d1e7f2}
+.go-unit span {color:#88dcff}
+.go-unit i,.go-unit[data-state=cover] span {color:#c9ff80}
+.go-unit[data-state=blocked] span,.go-unit[data-state=exposed] span {color:#ffb86b}
+.go-sidebar p {margin:0; font-size:.94em; color:#a8c3da}
+.go-legend {justify-content:space-between; font-size:.95em; color:#ff9789}
+.go-legend b {color:#a1edff}
+.go-dialog footer {border-top:1px solid var(--go-line); font-size:.96em}
+.go-help,.go-prompt {flex:1}
+.go-help {justify-content:space-between; color:#aecde1}
+.go-prompt span {margin-right:auto}
+.go-dialog .go-confirm {background:#6b3427; border-color:#efb177; color:#fff1d5}
+@media (max-width:930px) {
+  .go-body {grid-template-columns:minmax(0,1fr) 19em}
+  .go-sidebar {padding:.68em; gap:.55em}
+  .go-sidebar button {padding-inline:.5em}
+  .go-dialog .go-unit {padding:.64em .25em; gap:.2em}
+  .go-help {display:grid; gap:0}
+}
+@media (max-height:570px) {
+  .go-sidebar p,.go-legend,.go-dialog header small {display:none}
+  .go-dialog header,.go-dialog footer,.go-feedback {padding:.54em .85em}
+  .go-dialog h2 {font-size:1.6em}
+  .go-sidebar {gap:.45em; padding:.5em}
+}
+@media (max-width:635px) {
+  .go-dialog header,.go-dialog footer {gap:.6em; padding:.55em .7em}
+  .go-time,.go-sidebar p,.go-legend,.go-help span+span {display:none}
+  .go-dialog .go-close {margin-left:auto; padding:.55em .7em}
+  .go-body {grid-template-columns:1fr; grid-template-rows:minmax(0,1fr) min(30vh,195px)}
+  .go-sidebar {grid-template-columns:1fr 1fr; grid-template-rows:auto minmax(0,1fr); padding:.5em}
+  .go-roster {grid-column:1/-1; grid-row:2}
+  .go-tools button,.go-actions button {padding:.6em .3em; font-size:.93em}
+  .go-sidebar strong {display:none}
+}
+@media (max-width:395px) {
+  .go-dialog h2 {font-size:1.55em}
+  .go-dialog header small,.go-unit em {display:none}
+  .go-dialog .go-unit {grid-template-columns:1.2em 1fr auto 3.5em; text-align:left}
+  .go-sidebar {grid-template-columns:1fr; grid-template-rows:auto minmax(0,1fr) auto}
+  .go-prompt {flex-wrap:wrap}
+}

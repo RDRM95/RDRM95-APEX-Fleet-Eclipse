@@ -581,7 +581,7 @@ export class BattleView {
     this.endPrewarm(true);
     if (this.env) { this.scene.remove(this.env.group); disposeEnvironment(this.env); }
     this.releaseCity();
-    this.city = sim.config.worldState?.surface_site === 'vancouver' ? new VancouverCity(this.settings.quality,!!this.bloom,sim.ships) : undefined;
+    this.city = sim.config.worldState?.surface_site === 'vancouver' ? new VancouverCity(this.settings.quality,!!this.bloom,sim.ships,sim.config.groundPlan) : undefined;
     this.cityDirector = this.city && new VancouverDirector((eye,look)=>this.city!.clearSight(eye,look));
     this.scene.fog = this.city ? new THREE.FogExp2(0x957d88,.005) : null;
     this.sunLight.color.setHex(this.city?0xffc089:this.solar?0xffefde:0xffedd8);
@@ -593,7 +593,7 @@ export class BattleView {
       : buildEnvironment(battleLocation(sim.config), this.bloom !== undefined, this.settings.quality, sim.config.worldState);
     if(this.city) {
       if (sim.ships.some(s=>s.fleetId==='van-infantry')) {
-        this.marines=new SectorTroops(sim.ships,!!this.bloom);
+        this.marines=new SectorTroops(sim.ships,!!this.bloom,sim.config.groundPlan);
         this.scene.add(this.marines.group);
       }
       this.street=new SurfaceFX(!!this.settings.reducedFlash,this.settings.quality==='low');
@@ -621,7 +621,7 @@ export class BattleView {
     }
     this.scene.add(this.env.group);
     if ((this.city || this.env.ground) && sim.ships.some(groundUnit)) {
-      this.guard = new HomeGuard(this.settings.quality, !!this.bloom, !!this.env.ground);
+      this.guard = new HomeGuard(this.settings.quality, !!this.bloom, !!this.env.ground, sim.ships, sim.config.groundPlan, this.marines);
       this.scene.add(this.guard.group);
     }
     this.surfaceWorks.clear();
@@ -717,30 +717,29 @@ export class BattleView {
     const side = Math.sign(x) || 1;
     const outer = terra && !this.sim.ships.some(other => isSurfaceGun(other.classId) &&
       other.alive && other.pos.x * KM * side > Math.abs(x) + 1);
-    const yaw = side * (this.env.ground ? (outer ? 1.38 : -1.68)
+    const yaw = ship.squadStatus && this.marines ? this.marines.bearing(id)+side*2.66 :
+      side * (this.env.ground ? (outer ? 1.38 : -1.68)
       : aurora ? (z > 0 ? 2.12 : 2.68) : kind === 'rover' ? (x < 0 ? 2.95 : 2.66)
       : kind === 'artillery' ? 2.08 : kind === 'bastion' ? 2.26 : 2.5);
-    const pitch = kind==='infantry' ? .045 : kind === 'silo' ? .28 : .112;
+    const pitch = ship.squadStatus ? .032 : kind==='infantry' ? .045 : kind === 'silo' ? .28 : .112;
     const lift = kind==='infantry' ? .012 : aurora ? -.06 : kind === 'rover' ? .03 : kind === 'silo' ? .06 : kind === 'bastion' ? .05 : .115;
     look.y += length * lift;
-    const range = kind==='infantry' ? .94 : kind === 'rover' ? 1.55 : kind === 'artillery' || kind === 'hades' ? 1.86 : 1.68;
+    const range = ship.squadStatus ? .8 : kind==='infantry' ? .94 : kind === 'rover' ? 1.55 : kind === 'artillery' || kind === 'hades' ? 1.86 : 1.68;
     const distance = length * range / Math.min(1, Math.max(.5, this.rig.camera.aspect));
     const eye = new THREE.Vector3();
     const place = (angle: number, elevation: number) => eye.set(Math.sin(angle) * Math.cos(elevation),
       Math.sin(elevation), Math.cos(angle) * Math.cos(elevation)).multiplyScalar(distance).add(look);
     place(yaw, pitch);
-    if (aurora && this.city) {
-      // Towers are wider than the street clearings. Test only on a cut, and
-      // before the user takes over the orbit. A damaged skyline can change.
-      const buildings = this.city.group.children.filter(obj => obj.name === 'Downtown buildings');
-      const ray = new THREE.Raycaster(look, new THREE.Vector3(), 0, distance + .2);
-      for (const turn of [.38, -.42, .78, -1.1, Math.PI]) {
-        ray.ray.direction.subVectors(eye, look).normalize();
-        if (!ray.intersectObjects(buildings, false).length) break;
-        place(yaw + side * turn, turn === Math.PI ? .64 : .2);
+    if (this.city && (aurora || this.sim.config?.groundPlan)) {
+      // Sample the local collision grid only on a cut. A free placement
+      // might put the usual eye inside a building or another emplacement.
+      for (const turn of [.38, -.42, .78, -1.1, 1.57, -1.57, Math.PI]) {
+        if(this.city.clearSight(eye,look))break;
+        place(yaw + side * turn, turn === Math.PI ? .64 : pitch+.07);
       }
+      if(!this.city.clearSight(eye,look))place(yaw,1.4);
     }
-    this.rig.frameSurface(eye, look, length * (terra ? .9 : .76));
+    this.rig.frameSurface(eye, look, length * (ship.squadStatus ? .26 : terra ? .9 : .76));
     this.streetSubject = { id, x, y, z, focus:look, guard:true };
   }
 
@@ -766,7 +765,7 @@ export class BattleView {
     const z = THREE.MathUtils.lerp(s.prevPos.z,s.pos.z,alpha)*KM;
     if (track.guard) {
       const y = THREE.MathUtils.lerp(s.prevPos.y,s.pos.y,alpha)*KM;
-      this.rig.pitch = Math.max(.11, this.rig.pitch);
+      this.rig.pitch = Math.max(s.squadStatus ? .032 : .11, this.rig.pitch);
       // Move eye and look together. Smoothing the focus alone trails a fast rover.
       if (x !== track.x || y !== track.y || z !== track.z) {
         this.rig.translateFrame(this.tmpA.set(x-track.x, y-track.y, z-track.z));
@@ -1040,13 +1039,14 @@ export class BattleView {
       optics.pose(this.rig.camera, surfaceTime, this.rig.shakeScale);
     if(this.city) {
       const camera=this.rig.camera;
-      const atPost=this.marines && this.watchedGuardId?.startsWith('van-infantry-');
+      const watched=this.marines && this.watchedGuardId;
+      const atPost=watched?.startsWith('van-infantry-');
       const floor=atPost || (this.rig.mode==='cinematic' && this.cine.city && !this.filmFrame) ? .014 : .17;
       if(camera.position.y<floor) { camera.position.y=floor; camera.updateMatrixWorld(); }
       if(this.rig.mode==='free') this.rig.freeGoal.y=Math.max(.17,this.rig.freeGoal.y);
       this.city.update(surfaceTime,camera,this.sim.ships);
       this.terminal?.update(surfaceTime);
-      this.marines?.update(surfaceTime,camera,this.sim.ships);
+      this.marines?.update(surfaceTime,camera,this.sim.ships,alpha,watched);
       this.aurora?.update(surfaceTime);
       const shock = this.street?.update(surfaceTime,camera,this.sim.ships);
       if (shock) this.rig.addShake(shock);

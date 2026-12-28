@@ -1,5 +1,12 @@
 # Changelog
 
+## Eclipse 10 · Vancouver Ground Builder · 1.9.0 preview
+
+- Added free placement and formation painting for seven ground roles. Layouts support groups, rotation, mirroring, undo, named saves and JSON exchange.
+- Added optional ground points, editable assault and support counts, a seed and timed Hold Ground or Last Flight objectives.
+- Added paused squad orders, street routing, separate cover positions and direct-fire protection. Preset sector battles keep their fixed deployments.
+- Matched city clearings and camera checks to each deployment. Detailed moving squads share a four-team rendering budget. The orders map pauses underlying 3D rendering.
+
 ## Eclipse 09 · Vancouver · 1.8.0 preview
 
 - Added street, flyby, battery and lift or landing controls to Vancouver Battle Cam. Street sightlines use the city's existing collision grid when the shot starts.

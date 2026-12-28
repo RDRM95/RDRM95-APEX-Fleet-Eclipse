@@ -1,19 +1,44 @@
-# APEX Fleet · Ground builder proposal
+# Vancouver · Ground Builder
 
-Build 09 has six fortified Marine positions per sector preset. The editor below is a proposal for the next build. The existing Vancouver presets would stay playable.
+Choose **Sol defence → Vancouver → Ground builder**. The selected garrison and district open as editable placements. The **Fleet Builder** shortcut opens a fresh Vancouver plan using its current seed. Ground Builder uses Prime APEX rules and its own rosters. Save any separate fleet design before changing screens.
 
-## First session
+![A Marine arc on the east bank and a second arc being previewed in the west](vancouver-ground-builder.jpg)
 
-Choose Vancouver in Fleet Builder. Load the West End plan or start empty. The same view lets you pan from the harbour to a block, select one emplacement or a whole formation, and preview the layout from street level. Press **Test** to start a disposable copy of the battle. **Back to plan** restores the exact deployment, camera and seed.
+## Build a defence
 
-| Feature | What it would let you do |
+1. Choose a unit in **Deploy** and click land to place it. **Clear** empties the ground roster and keeps the forces. **Layouts** includes three district presets. The grid covers a 5.4 × 3.9 km area. Shorelines, landmarks and large installations need clearance.
+2. Select **Paint**, choose a spacing in metres, then drag across the map. **Line** joins the endpoints. **Arc** bows to one side, so reverse your drag to bend the other way. **Ranks** paints two rows. **Trace** follows the pointer. Snap to streets is optional. Only green placements commit when you release.
+3. Click **Select** and drag any member to move a painted group. Shift-click toggles one member. Drag a box for a custom selection. Group, ungroup, rotate, duplicate or mirror it across the inlet. The whole selection must fit. If one post is blocked, the original formation stays put.
+4. Open **Forces** to set the Alliance escort, fighters, walkers, airborne assault, objective and seed. **Walkers** shows their starting positions. Machines arriving from outside the district appear at the northern edge. The largest triangle marks the walking capital.
+5. Save a named layout under **Layouts**. A draft is also kept after an edit if local storage is available. Export JSON to share a plan or move it between browser profiles. Files store placements, groups, forces, objective, point limit and seed. Import checks positions and limits again.
+
+| Control | Action |
 | --- | --- |
-| Unit palette | Mix squads, hover armour, bastions, artillery, silos, HADES launchers and Aurora towers. Set facing, group and name, with the active timeline shown. |
-| Free placement | Drag, rotate, duplicate or mirror a selection. Optional snapping to roads and platforms helps with small teams. Show the entire footprint, including gun clearance. Undo and redo work on a group as one edit. |
-| Draw a line | Drag a line along several blocks and choose an interval or unit count. Preview the result before placing it. Move each unit freely afterwards. |
-| Save a formation | Save a group independently of the map. When stamping it elsewhere, mark blocked positions and offer a nearest-clear alternative. Never move placements silently. |
-| Ground and fleet layers | Show terrain, ground, air and orbit separately or together. Keep the same position when changing layers. Align a relief wave with an evacuation or a landing. |
-| Scenario controls | Choose arrivals, landing zones, evacuation goals and which side to command. Save the seed with the layout. Offer an optional point budget alongside an unrestricted sandbox. |
+| Wheel or + / − | Zoom, centred on the pointer when using the wheel |
+| Middle drag, right drag or Pan | Move around the editor |
+| Crosshair | Fit both banks |
+| R / Shift+R | Turn 15° in either direction |
+| Esc | Cancel a stroke and return to selection |
+| Ctrl+A / Ctrl+D / Delete | Select all, duplicate, remove |
+| Ctrl+Z / Ctrl+Y | Undo or redo an edit, including a whole stroke |
+
+## Choose the stakes
+
+**Hold ground** allows zero ships. Keep at least one ground unit or non-fighter escort alive for 90–600 seconds. **Last flight** requires a mobile escort and ends at 90 seconds. Both objectives fail if a walker reaches the evacuation line. Destroy the assault early to win.
+
+Points are off by default. The limit counts the displayed ground roster only. Unit values use their existing battle costs. If the limit is lowered, the editor keeps the current deployment and shows the excess. Remove units, increase the limit or switch it off before launch.
+
+## Command squads
+
+Open **Squad orders** on the Vancouver defence panel. Time pauses. Select a squad on the map or in the roster, Shift-click more, drag a box or use **Same group** for a painted formation. Click or right-click the destination. Only squads on that bank receive the order. Diamonds mark assigned cover positions. The connecting lines indicate destinations, while squads follow streets around pads. At 6 m/s a straight 90 m leg takes about 15 seconds. A longer street route may outlast the battle.
+
+**Hold position** stops the squad immediately, even while exposed. **Seek cover** sends it to the nearest available roadside position. Squads deploy shields in half a second. Cover reduces direct hull damage by 40%. Warheads and trampling bypass cover. Moving teams can pass through one another. Each team shares one launcher, shield and damage record.
+
+Close orders to continue. A battle that was already paused stays paused. **Edit layout** ends this run after confirmation and restores the starting setup. **Edit deployment** does the same from results. Replay restarts from the original seed without recording your manual orders.
+
+## Performance limits
+
+Each deployment allows **96 ground units**, including up to **48 four-person Marine squads**, **12 Aurora towers** and **32 of each other type**. Ground vehicles remain at their chosen positions. The renderer prioritizes the watched team among four detailed squads. Other nearby teams share a simpler batched model. Navigation runs on new orders. The orders panel reuses a cached city map and suspends the underlying 3D draw while paused.
 
 ## Ideas worth testing
 
@@ -24,15 +49,4 @@ Choose Vancouver in Fleet Builder. Load the West End plan or start empty. The sa
 5. **Power and repairs.** Optional links to field generators, depots or engineers would give the player a reason to defend buildings. A destroyed link should be visible and recoverable.
 6. **Carry a result forward.** A surviving Luna battery could appear as optional support over Earth. Keep standalone battles independent of campaign outcomes.
 
-## Scale and performance
-
-Keep Vancouver in city kilometres. A 1.8 m observer, a 14 m squad position, a 160 m destroyer and a 2 km capital share the same world scale. Increase far-map marker size independently of model size. Use terrain and roads for placement clearance. Let artists choose a small set of lighting and cloud presets per map. Keep environmental detail cosmetic unless weather rules are enabled later.
-
-Simulate teams as groups. Draw close poses only where they can be seen. Cache placement checks and refresh affected tiles after an edit. Use a preview counter for simulated groups and visible detail. Compare the same camera path and seed with and without troops. Record median frame time, slow-frame percentiles, worst frame, draw calls and simulation speed.
-
-## Decisions to settle before expanding combat
-
-- Free placement alone or an optional line tool alongside it.
-- Fixed positions, squad movement between cover, or a larger ground war with enemy infantry and transports.
-- Sandbox limits, optional fleet points, or a supply system with resupply and repair.
-- Which effects should change combat outcomes, especially buildings blocking fire, weather and cross-map support.
+A future ground war could add opposing infantry, transports and vehicle manoeuvres. Decisions still open include resupply, damage to occupied buildings and which support can carry over from Luna.

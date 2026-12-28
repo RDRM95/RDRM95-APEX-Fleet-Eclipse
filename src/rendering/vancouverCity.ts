@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { groundRadius, type GroundPlan } from '@/simulation/groundPlan';
 import type { ShipState } from '@/simulation/types';
 import { GUARD_SPECS, guardKind } from '@/simulation/homeGuard';
 import { CITY_SITES, grounded } from '@/simulation/vancouver';
@@ -482,7 +483,15 @@ export class VancouverCity {
   private readonly atmosphere:T.Mesh;
   private readonly collapse:CityCollapse;
   private readonly size=new T.Vector3();
-  clearSight(eye:T.Vector3,look:T.Vector3){return this.collapse.clearSight(eye,look);}
+  private readonly installations:{x:number;z:number;r:number;height:number}[]=[];
+  clearSight(eye:T.Vector3,look:T.Vector3){
+    // A free deployment can occupy a street corner or a neighbouring
+    // battery's usual camera. Check the eye only, as the target may be a gun.
+    for(const s of this.installations){
+      if(eye.y<s.height && (eye.x-s.x)**2+(eye.z-s.z)**2<s.r*s.r)return false;
+    }
+    return this.collapse.clearSight(eye,look);
+  }
   get collapsedBuildings():number {return this.collapse.collapsed;}
   get collapsingBuildings():number {return this.collapse.moving;}
   set onCollapse(f:((point:T.Vector3,strength:number)=>void)|undefined){this.collapse.onCollapse=f;}
@@ -490,7 +499,7 @@ export class VancouverCity {
   private readonly shapes=new Set<T.BufferGeometry>();
   private readonly matrix=new T.Matrix4();
 
-  constructor(quality:Quality,hdr=false,ships:readonly ShipState[]=[]){
+  constructor(quality:Quality,hdr=false,ships:readonly ShipState[]=[],plan?:GroundPlan){
     this.group.name='Vancouver • Burrard Inlet';
     const material=(frag:string,vert=vertex)=>{
       const mat=new T.ShaderMaterial({
@@ -536,15 +545,51 @@ export class VancouverCity {
     const box=(arr:Block[],x:number,y:number,z:number,w:number,h:number,d:number,style:number,yaw=0)=>{
       arr.push({x,y,z,w,h,d,style,yaw,seed:rng.next(),lot:arr===blocks?undefined:lot});
     };
-    // Only clear occupied sites. An unguarded Vancouver retains all of
-    // its downtown blocks. Rovers need room for their full patrol path.
-    const clearings=ships.flatMap(ship=>{
-      const kind=guardKind(ship);
-      if(!kind)return [];
-      const length=GUARD_SPECS[kind].lengthKm*10;
-      return [{x:ship.pos.x*10,z:ship.pos.z*10,length,rover:kind==='rover'}];
-    });
+    // Index only the affected parcels at deployment. The rest of the
+    // skyline keeps its deterministic per-lot seed at every quality level.
     const tile=1.65;
+    const vacant=new Set<number>();
+    const reserve=(x:number,z:number,r:number,patrol=0)=>{
+      const x1=Math.floor((x+r)/tile),z1=Math.floor((z+r+patrol)/tile);
+      for(let i=Math.ceil((x-r)/tile);i<=x1;i++)for(let j=Math.ceil((z-r-patrol)/tile);j<=z1;j++){
+        if((i*tile-x)**2+Math.max(0,Math.abs(j*tile-z)-patrol)**2<r*r)vacant.add(i*1024+j);
+      }
+    };
+    const pads:{x:number;z:number;diameter:number;yaw:number;patrol?:boolean}[]=[];
+    const squads:{x:number;z:number;r:number}[]=[];
+    if(plan){
+      for(const post of plan.units){
+        // Use the original order, even on replay after a squad has moved.
+        const x=post.x*10,z=post.z*10,r=groundRadius(post.kind)*10;
+        if(post.kind==='infantry'){
+          // One possible occupied block between the squad and the nearest
+          // road. Leave neighbouring blocks intact on both sides of a lane.
+          squads.push({x,z,r});
+          const i=Math.round(x/tile),j=Math.round(z/tile);
+          if(Math.abs(x-i*tile)<.78 && Math.abs(z-j*tile)<.78)vacant.add(i*1024+j);
+          continue;
+        }
+        const tower=post.kind==='tower';
+        this.installations.push({x,z,r,height:tower?2.6:1.25*r});
+        // The podium's half diagonal is 93 m. Reserve room for the longest
+        // barrel to traverse as well as the octagonal pad, which fits inside r.
+        reserve(x,z,post.kind==='tower'?2.49:.93+Math.max(r,GUARD_SPECS[post.kind].lengthKm*8.5));
+        if(!tower)pads.push({x,z,diameter:1.84*r,yaw:post.yaw});
+      }
+    }else{
+      for(const {x,z} of CITY_SITES){
+        this.installations.push({x:10*x,z:10*z,r:1.55,height:2.6});
+        reserve(x*10,z*10,2.49);
+      }
+      for(const ship of ships){
+        const kind=guardKind(ship);
+        if(!kind)continue;
+        const length=GUARD_SPECS[kind].lengthKm*10;
+        const x=ship.pos.x*10,z=ship.pos.z*10,patrol=kind==='rover';
+        reserve(x,z,1.95*length+.93,patrol?.6:0);
+        pads.push({x,z,diameter:1.68*length,yaw:0,patrol});
+      }
+    }
     const radius=quality==='low'?33:quality==='medium'?41:52;
     // Two inner-city shores and the low skyline across the harbour.
     for(const side of [-1,1]){
@@ -560,9 +605,7 @@ export class VancouverCity {
       const ax=Math.abs(x);
       if((ax<8 && z<32 && z>-46) || (z>19&&z<33) || Math.hypot(x,z)>radius*tile) continue;
       if(x>0&&x<13&&z>5&&z<15)continue;
-      if(ax<26&&z<7&&z> -19&&clearings.some(s=>
-        Math.hypot(x-s.x,Math.max(0,Math.abs(z-s.z)-(s.rover?.6:0)))<1.95*s.length+.93))continue;
-      if(CITY_SITES.some(site=>Math.hypot(x-site.x*10,z-site.z*10)<2.49))continue;
+      if(vacant.has(ix*1024+iz))continue;
       if(Math.hypot(ax-15,z+9)<2.04 || Math.hypot(ax-21,z-4)<2.04)continue;
       rng=new Rng(Math.imul(ix+520,13441)^Math.imul(iz+17,270013));
       // Outside downtown, the roads follow the valley rather than extending
@@ -649,11 +692,11 @@ export class VancouverCity {
     lot=undefined;
     // Cover the traffic shader under occupied sites and along the patrol.
     const lanes=new Set<number>();
-    for(const {x,z,length,rover} of clearings){
-      if(rover){
+    for(const {x,z,diameter,yaw,patrol} of pads){
+      if(patrol){
         if(!lanes.has(Math.sign(x)))box(blocks,x,0,.9,.87,.0012,9.1,17);
         lanes.add(Math.sign(x));
-      } else box(blocks,x,0,z,1.68*length,.0012,1.68*length,16);
+      } else box(blocks,x,0,z,diameter,.0012,diameter,16,yaw);
     }
     // Canada Place. Five white fabric peaks set into the waterfront.
     box(blocks,8.9,.06,10,3.9,.12,8,6);
@@ -733,11 +776,12 @@ export class VancouverCity {
     lot=undefined;
     // Pedestrian crossings along the two transit spines. A six-metre
     // signal arm, beacon and crash rail share the waterfront draw call.
+    const occupied=[...this.installations,...squads];
     for(const side of [-1,1]) for(const avenue of [7.5,9.5,12.5]){
       const x=side*avenue*tile;
       for(let j=-3;j<=11;j+=3){
         const z=(j+.5)*tile;
-        if (CITY_SITES.some(s=>Math.hypot(s.x*10-x,s.z*10-z)<1.8)) continue;
+        if (occupied.some(s=>(s.x-x)**2+(s.z-z)**2<(s.r+.37)**2)) continue;
         for(const sign of [-1,1]){
           const a=x+sign*.128, b=z+sign*.194;
           box(blocks,a,.009,b,.012,.018,.012,6);

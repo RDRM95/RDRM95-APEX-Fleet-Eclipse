@@ -2,6 +2,7 @@ import type { BattleController } from '../app';
 import type { ShipState } from '@/simulation/types';
 import { el } from '../dom';
 import { CONTACT, orbitalPost, postKind, solTheatre, type Post } from '../sol';
+import { groundOrders, squadState } from './groundOrders';
 
 /** One stable control per role, independent of the number of contacts.
  * The HUD refreshes these at telemetry cadence, including while paused. */
@@ -34,7 +35,10 @@ export function solDock(ctrl:BattleController) {
   const groups=el('div',{class:'sol-groups'});
   const status=el('div',{class:'sol-current'},[foot,overview]);
   const key=el('div',{class:'sol-key'},[el('span',{},'●  Allies'),el('span',{},'▲  Hostiles')]);
-  panel.append(el('header',{},[title,mode]),groups,key,status);
+  const orders=ctrl.config.groundPlan?groundOrders(ctrl):undefined;
+  panel.append(el('header',{},[title,mode]));
+  if(orders)panel.append(orders.button);
+  panel.append(groups,key,status);
   const rows=new Map<Post,{units:ShipState[];button:HTMLButtonElement;count:HTMLElement; index:number}>();
   let known=-1;
   function add(role:Post,ship:ShipState) {
@@ -90,7 +94,8 @@ export function solDock(ctrl:BattleController) {
       row.button.setAttribute('aria-pressed',String(active));
     }
     status.hidden=!watched&&!saved;
-    if(!status.hidden)foot.textContent=watched ? watched.name+' · '+Math.ceil(100*watched.hull/watched.maxHull)+'%' : 'Return to fleet';
+    if(!status.hidden)foot.textContent=watched ? watched.name+' · '+Math.ceil(100*watched.hull/watched.maxHull)+'%'+
+      (watched.squadStatus?' · '+squadState(watched):'') : 'Return to fleet';
   }
-  return {panel,refresh};
+  return {panel,refresh,orders};
 }

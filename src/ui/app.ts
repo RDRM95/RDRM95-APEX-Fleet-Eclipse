@@ -47,6 +47,7 @@ import { applyUiScale, normaliseUiScale } from './tvDisplay';
 import { helmDue, helmSent, steerHelm, takeHelm, type Helm } from './helm';
 import { TacticalOverlay, type OrderMark } from './overlay';
 import { createHud, type Hud } from './screens/hud';
+import { renderGroundBuilder } from './screens/groundBuilder';
 import { renderSol } from './screens/solDefence';
 import { postKind } from './sol';
 import { renderMenu } from './screens/menu';
@@ -80,7 +81,7 @@ import { DirectorStudio } from './director/studio';
 import { Theatre } from './screens/theatre';
 import { primaryGunneryMount,isMainGunShot } from '@/rendering/gunnery';
 
-export type ScreenName = 'sol' | 'war_films' | 'apex_war' | 'arrival' | 'convergence' | 'menu' | 'briefing' | 'battle' | 'results' | 'comparison' | 'codex' | 'database' | 'custom' | 'timelines' | 'settings' | 'campaign' | 'campaign_setup' | 'postwar' | 'saves' | 'au_hub' | 'civilization';
+export type ScreenName = 'ground' | 'sol' | 'war_films' | 'apex_war' | 'arrival' | 'convergence' | 'menu' | 'briefing' | 'battle' | 'results' | 'comparison' | 'codex' | 'database' | 'custom' | 'timelines' | 'settings' | 'campaign' | 'campaign_setup' | 'postwar' | 'saves' | 'au_hub' | 'civilization';
 
 export interface CivilizationBattleLink { civilizationId: string; }
 
@@ -196,7 +197,8 @@ export class BattleController {
         const worker = new Worker(new URL('../simulation/simWorker.ts', import.meta.url), { type: 'module' });
         this.worker = worker;
         const remote = new RemoteBattle(config, (message, transfer = []) => worker.postMessage(message, transfer), SIM_DT);
-        this.streamAtDeployment = remote.ships.length >= 256;
+        // Paused squad orders need zero-step acknowledgments even above 255 units.
+        this.streamAtDeployment = !config.groundPlan && remote.ships.length >= 256;
         worker.onmessage = (event: MessageEvent<FromWorker>) => {
           if (!this.pacer) remote.receive(event.data);
           else if (event.data.advanced && (this.paused || document.hidden)) {
@@ -1063,7 +1065,7 @@ export class BattleController {
     const frameMs = now - this.lastFrame;
     const dtReal = Math.min(0.1, frameMs / 1000);
     this.lastFrame = now;
-    if (!this.studio.isOpen) this.handleKeys(dtReal);
+    if (!this.studio.isOpen && !this.hud.groundOrders?.open) this.handleKeys(dtReal);
     if (this.hoverAt && !this.dragging) {
       const at = this.hoverAt;
       const hit = this.pickContact(at.x, at.y, at.width, at.height);
@@ -1122,6 +1124,21 @@ export class BattleController {
     if (this.system?.battle.result && !this.endShown) {
       this.endShown = this.paused = true;
       this.app.toggleSystemMap(true);
+    }
+    // The modal owns the whole view. Keep zero-step worker replies flowing,
+    // but leave the paused city in the compositor until orders close.
+    if (this.paused && this.hud.groundOrders?.open && !probe && !this.ended && !this.studio.active) {
+      this.hudTimer -= dtReal;
+      if (this.hudTimer <= 0) {
+        this.hudTimer = .08;
+        this.hud.groundOrders.refresh();
+        audio.setHarbour(undefined, this.view.rig.camera.position.y / KM, this.horn);
+        this.footfalls?.reset();
+        this.acoustics.flush(0,null);
+        this.soundScene(dtReal);
+      }
+      this.raf = requestAnimationFrame(this.loop);
+      return;
     }
     this.sensors.tick(dtReal);
     const alpha = this.paused ? 1 : Math.min(1, this.accumulator / SIM_DT);
@@ -1860,6 +1877,9 @@ export class App {
     switch (screen) {
       case 'menu':
         node = renderMenu(this);
+        break;
+      case 'ground':
+        node = renderGroundBuilder(this, params as Parameters<typeof renderGroundBuilder>[1]);
         break;
       case 'sol':
         node = renderSol(this);

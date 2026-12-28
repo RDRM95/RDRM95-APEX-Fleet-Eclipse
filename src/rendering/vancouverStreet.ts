@@ -1,5 +1,4 @@
 import { MathUtils, Vector3 } from 'three';
-import { CITY_SITES } from '@/simulation/vancouver';
 import type { CityFrame, CityPose } from './vancouverShots';
 
 type Clear = (eye:Vector3, look:Vector3)=>boolean;
@@ -22,10 +21,10 @@ export class StreetCamera {
     const aim = p.clone(), end = new Vector3(), eye = new Vector3();
     let best = -Infinity;
     const tryCorner = (x:number,z:number,priority:number) => {
-      // Cut the search off at the shore, cruise terminal and gun aprons.
+      // Cut the search off at the shore and cruise terminal. The city
+      // sightline test checks the actual deployment at each end of the walk.
       if (Math.abs(x)<7.8 || Math.abs(x)>34 || z>19.3 || z< -30 ||
-          (x>0 && x<10.5 && z>5.6 && z<14.4) ||
-          CITY_SITES.some(s=>(x-10*s.x)**2+(z-10*s.z)**2<2.4)) return;
+          (x>0 && x<10.5 && z>5.6 && z<14.4)) return;
       const distance = Math.hypot(p.x-x,p.z-z);
       if (!air && distance < size*.38+.32) return;
       eye.set(x,.018,z);

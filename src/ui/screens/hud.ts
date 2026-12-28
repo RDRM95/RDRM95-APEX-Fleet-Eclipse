@@ -1,5 +1,6 @@
 import { battleCamera } from './battleCamera';
 import { solDock } from './solDock';
+import { squadState } from './groundOrders';
 import { CONTACT, postKind, solTheatre } from '../sol';
 import { groundUnit } from '@/simulation/homeGuard';
 import { createCommandStrip } from './commandStrip';
@@ -41,6 +42,7 @@ export interface Hud {
   tick(dt: number, events: BattleEvent[]): void;
   toast(text: string): void;
   showEnd(result: BattleResult): void;
+  readonly groundOrders?: {readonly open:boolean;refresh():void};
   readonly menuOpen: boolean;
   readonly shortcutsOpen: boolean;
   toggleShortcuts(): void;
@@ -714,7 +716,7 @@ export function createHud(app: App, ctrl: BattleController): Hud {
     const movement = !s.alive ? 'Destroyed' : s.escaped ? 'Escaped'
       : s.travel ? (s.maxBarriers > 0 ? 'TRAVEL · Barrier drain' : 'TRAVEL · Sublight')
       : s.rearming ? 'Rearming' : s.withdrawing ? 'Recovering'
-      : landingPhase(s) ?? (grounded(s) ? 'Advancing on foot' : groundUnit(s)==='infantry' ? 'Fortified squad' : groundUnit(s)==='rover' ? 'Surface patrol' : isFixedDefence(s.classId) ? 'Fixed defence'
+      : landingPhase(s) ?? (grounded(s) ? 'Advancing on foot' : groundUnit(s)==='infantry' ? squadState(s) : groundUnit(s)==='rover' ? 'Surface patrol' : isFixedDefence(s.classId) ? 'Fixed defence'
       : fleet?.guarding && !s.command ? 'Guarding defence line'
       : fleet?.orders.order === 'retreat' ? 'Retreating' : fleet?.orders.order === 'withdraw' ? 'Withdrawing'
       : fleet?.orders.order === 'escort' || s.escortId ? 'Escorting'
@@ -799,6 +801,7 @@ export function createHud(app: App, ctrl: BattleController): Hud {
     glassPause.textContent = ctrl.paused ? 'Resume' : 'Pause';
     plotBtn.classList.toggle('active',ctrl.sensors.active);
     if(dock) {
+      dock.orders?.refresh();
       dock.panel.hidden=ctrl.hudLevel!=='full'||ctrl.theatre?.active||menuOpen||ctrl.sensors.active||
         ctrl.view.rig.mode==='cockpit'||ctrl.view.rig.mode==='gunnery'||!radio.panel.hidden||!formationBoard.board.hidden;
       if(!dock.panel.hidden) dock.refresh();
@@ -819,10 +822,11 @@ export function createHud(app: App, ctrl: BattleController): Hud {
       }
       const t=ctrl.sim.time, clear=flightsClear(t);
       const next=LIFTS[clear];
-      liftCount.textContent='Evacuation  '+clear+' / 3';
+      const hold=ctrl.config.groundPlan?.objective==='hold';
+      liftCount.textContent=hold?'Hold terminal  '+Math.max(0,Math.ceil(ctrl.config.maxDuration-t))+'s':'Evacuation  '+clear+' / 3';
       let gap=Infinity;
       for(const s of ctrl.sim.ships) if(grounded(s)&&s.alive)gap=Math.min(gap,s.pos.z-PIER);
-      liftStatus.textContent=(next?'Next '+Math.ceil(next-t)+'s':'Flights clear')+
+      liftStatus.textContent=(hold?clear+' / 3 flights':next?'Next '+Math.ceil(next-t)+'s':'Flights clear')+
         (gap<Infinity?'   ·   Gate '+Math.max(0,Math.round(1000*gap))+' m':'   ·   Inlet clear');
     }
     if(defence){
@@ -1033,6 +1037,7 @@ export function createHud(app: App, ctrl: BattleController): Hud {
   };
 
   const showEnd = (result: BattleResult) => {
+    dock?.orders?.close();
     formationBoard.close();
     radio.dismiss();
     if (endShown) return;
@@ -1065,6 +1070,7 @@ export function createHud(app: App, ctrl: BattleController): Hud {
     closeFormation: formationBoard.close,
     toggleShortcuts,
     togglePanels,
+    groundOrders:dock?.orders,
     get menuOpen() { return menuOpen; },
     get shortcutsOpen() { return guide?.dialog.open ?? false; },
     setComparison: (r, side) => {

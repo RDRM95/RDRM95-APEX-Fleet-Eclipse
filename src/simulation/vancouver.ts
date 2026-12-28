@@ -1,4 +1,5 @@
-import { v3, type Vec3 } from '@/core/vec3';
+import type { GroundPlan } from './groundPlan';
+import { normalize, v3, type Vec3 } from '@/core/vec3';
 import type { ShipState, BattleEvent } from './types';
 
 export const LAST_LIFT = 90;
@@ -30,23 +31,26 @@ export const flightsClear = (t: number) => LIFTS.filter(at => t + 1e-8 >= at).le
 
 // A few short routes across both the waterfront and the downtown blocks.
 // x and z refer to the body centre. Only the first two machines wade along the inlet.
-const approaches = [
+export const capitalApproach=[-1.25,1.17] as const;
+export const approaches = [
   [-.32, 1.67], [.43, 1.73], [1.54, 1.74], [-2.1, 1.78],
   [.99, 2.30], [-.96, 2.52], [2.2, 2.06], [-1.52, 2.87],
 ];
 
-export function placeVancouver(ships: ShipState[]) {
+export function placeVancouver(ships: ShipState[], plan?:GroundPlan) {
+  const towers=plan?.units.filter(u=>u.kind==='tower');
   let walkers = 0, air = 0, capitals = 0, scouts = 0, posts = 0;
   const mixed = ships.some(s => s.fleetId==='van-sky') && ships.some(s => s.fleetId==='van-ground');
   for (const s of ships) {
     const capital = s.role === 'reaper_capital';
     if (cityGun(s)) {
-      const site = CITY_SITES[posts++];
-      s.pos = v3(site.x, CITY_PIVOT, site.z);
-      s.heading = v3(-Math.sign(site.x)*.48, .36, .8);
-      s.name = site.name;
+      const post=towers?.[posts];
+      const site=CITY_SITES[posts++];
+      s.pos = v3(post?.x ?? site.x, CITY_PIVOT, post?.z ?? site.z);
+      s.heading = post ? normalize(v3(Math.sin(post.yaw),.36,Math.cos(post.yaw))) : v3(-Math.sign(site.x)*.48, .36, .8);
+      if (!post) s.name = site.name;
     } else if (grounded(s)) {
-      const [x,z] = capital ? [-1.25, 1.17] : approaches[walkers++];
+      const [x,z] = capital ? capitalApproach : approaches[walkers++];
       s.pos = v3(x, s.lengthKm*.44, z);
       s.maxSpeed = capital ? .018 : .024;
       // In the combined assault two machines clear the inlet under power

@@ -1,14 +1,15 @@
 # APEX Fleet · Eclipse
 
-**Build 09 preview · 1.8.0**   [War films guide and stills](docs/films/README.md) ·  [Play guide](docs/ECLIPSE.txt) · [War assets](docs/war-assets.md) · [Fleet command](docs/command.md) · [Gallery and timings](docs/showcase/README.md)
+**Build 10 preview · 1.9.0**   [Ground Builder guide](docs/ground-builder.md) ·   [War films guide and stills](docs/films/README.md) ·  [Play guide](docs/ECLIPSE.txt) · [War assets](docs/war-assets.md) · [Fleet command](docs/command.md) · [Gallery and timings](docs/showcase/README.md)
 
-![Street view of the West End during a combined assault](docs/vancouver-west-end.jpg)
+![Painting two Marine formations along Burrard Inlet](docs/vancouver-ground-builder.jpg)
 
 ## Play on Windows
 
 | Edition | Download | Updates |
 | --- | --- | --- |
-| **Eclipse 09 · Vancouver** | [Download Vancouver 09](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-09.zip) | Extract all, open PLAY_ECLIPSE.cmd and choose Sol defence → Vancouver. |
+| **Eclipse 10 · Ground Builder** | [Download Build 10](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-10.zip) | Extract all, open PLAY_ECLIPSE.cmd and choose Sol defence → Vancouver → Ground builder. |
+| Eclipse 09 · Vancouver | [Download Vancouver 09](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-09.zip) | Extract all, open PLAY_ECLIPSE.cmd and choose Sol defence → Vancouver. |
 | Eclipse 08 · Battle cam | [Download Battle cam](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-08.zip) | Extract all, open PLAY_ECLIPSE.cmd and press Y in battle. |
 | Eclipse 07 · Sol defence | [Download Sol defence](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-07.zip) | Extract all, open PLAY_ECLIPSE.cmd and choose Sol defence. |
 | Eclipse 06 Vancouver · City defence | [Download Vancouver 06](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-06.zip) | Extract all, open PLAY_ECLIPSE.cmd and select Vancouver · Surface → Launch battle. |
@@ -21,6 +22,14 @@
 
 Install Node.js 24, extract each ZIP into its own folder and double-click **PLAY_ECLIPSE.cmd**. Keep the console open. No npm installation is needed to play. Close the other launcher before switching builds. Both use **127.0.0.1:5196** and the same browser storage in the same profile. Export saves in Settings before switching. Opening the HTML directly uses separate browser storage and bypasses updates.
 
+## Vancouver · Ground Builder
+
+Open **Sol defence → Vancouver → Ground builder** or **Fleet Builder → Vancouver · Ground builder**. Place a single unit or paint a line, arc, pair of ranks or freehand trace. Set both forces and a seed. Points are optional and apply to the ground roster. Save and share your layout from **Layouts**.
+
+Launch and open **Squad orders** in the defence panel. Select a squad or a painted group and click a street on the same bank. Teams move to separate cover positions. **Edit layout** lets you end the test and reopen the starting deployment.
+
+[Controls, limits and objectives](docs/ground-builder.md) · [West End street view](docs/vancouver-west-end.jpg)
+
 ## Vancouver · Fortify sector
 
 In **Sol defence → Vancouver**, choose Home Guard or APEX and pick **West End**, **East bank** or **Waterfront**. West End puts the first position in the path of the walking capital. East bank covers the destroyers. Waterfront splits the line across the terminal approaches. **Off** leaves infantry out. Each position holds a four-person fireteam with one tracked launcher, cover and a shared defensive field. The six teams fight and take casualties at squad level.
@@ -30,8 +39,6 @@ Select **Marine squad** in the defence panel to cycle through the positions. Kee
 Press **Y** for Battle Cam. **Street** looks up from 1.8 metres above the road. **Flyby** follows a live fighter or changes to **Escort** once the wing is lost. **Guns** cycles through gun decks and flanking views. On a combined assault, **Lift / Land** tracks a machine departing or arriving while one is available. Use **Z** to stay with the shot.
 
 [Marine position](docs/vancouver-sector.jpg) · [Flyby](docs/vancouver-flyby.jpg) · [Gun deck](docs/vancouver-deck.jpg) · [Entry wound](docs/vancouver-entry.jpg) · [Exit wound](docs/vancouver-exit.jpg)
-
-[Ground builder proposal for the next build](docs/ground-builder.md)
 
 ## Battle cam
 

@@ -1,3 +1,4 @@
+import type { GroundPlan } from './groundPlan';
 import { SQUAD_POST, squadSites, type District } from './sectorDefence';
 import { v3, normalize, sub } from '@/core/vec3';
 import type { EffectiveShipStats, EffectiveWeapon, RuleSet } from '@/timelines/rules';
@@ -92,12 +93,16 @@ export function guardMount(kind:GroundUnit) {
 }
 
 /** Feed the same local unit values to both live combat and the aggregate estimate. */
+export function groundPoints(kind:GroundUnit, points:number) {
+  return Math.round(points*PROFILE[kind].body);
+}
+
 export function guardStats(kind:GroundUnit, base:Pick<EffectiveShipStats,'hull'|'barriers'|'armour'>, points:number) {
   const body = PROFILE[kind].body;
   return {
     role:kind === 'rover' ? 'frigate' as const : 'cruiser' as const,
     hull:Math.round(base.hull*body), barriers:Math.round(base.barriers*body),
-    armour:Math.round(base.armour*Math.sqrt(body)), pointValue:Math.round(points*body),
+    armour:Math.round(base.armour*Math.sqrt(body)), pointValue:groundPoints(kind,points),
   };
 }
 
@@ -153,18 +158,27 @@ export class HomeGuard {
   private readonly rovers = new Map<ShipState,Site>();
   private readonly foot = v3();
 
-  constructor(ships:readonly ShipState[], fleets:ReadonlyMap<string,FleetState>, private readonly surface?:BattleSurface, sector:District='off') {
+  constructor(ships:readonly ShipState[], fleets:ReadonlyMap<string,FleetState>, private readonly surface?:BattleSurface, sector:District='off', plan?:GroundPlan) {
     const sites=squadSites(sector);
+    const byKind=plan?new Map<GroundUnit,typeof plan.units>():undefined;
+    if(plan&&byKind)for(const post of plan.units){
+      if(post.kind==='tower')continue;
+      const row=byKind.get(post.kind);
+      if(row)row.push(post);else byKind.set(post.kind,[post]);
+    }
     const next = {infantry:0,rover:0,bastion:0,artillery:0,silo:0,hades:0};
     for (const s of ships) {
       if (walkingRig(s)) this.walkers.push(s);
       const kind = groundUnit(s);
       if (!kind) continue;
-      const site = (kind==='infantry'?sites:GUARD_SITES[kind])[next[kind]++];
+      const index = next[kind]++;
+      const post = byKind?.get(kind)?.[index];
+      const site = post ?? (kind==='infantry'?sites:GUARD_SITES[kind])[index];
       const {x,z} = site;
       const {pivotKm} = kind==='infantry' ? SQUAD_POST : GUARD_SPECS[kind];
       s.pos = surface ? onGround(surface,x,z,pivotKm) : v3(x,pivotKm,z);
-      s.heading = normalize(v3(-Math.sign(x)*.3,surface ? 1.8 : .5,1));
+      s.heading = normalize(post ? v3(Math.sin(post.yaw),.2,Math.cos(post.yaw))
+        : v3(-Math.sign(x)*.3,surface ? 1.8 : .5,1));
       s.prevPos = {...s.pos};
       s.prevHeading = {...s.heading};
       const fleet = fleets.get(s.fleetId)!;
@@ -172,7 +186,7 @@ export class HomeGuard {
       s.slot = sub(s.pos,fleet.anchor);
       s.openingSlot = undefined;
       this.units.push(s);
-      if (kind === 'rover') this.rovers.set(s,site);
+      if (kind === 'rover' && !post) this.rovers.set(s,site);
     }
   }
 

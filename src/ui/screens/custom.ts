@@ -6,6 +6,7 @@ import { OCULUS_DEFAULT } from '@/scenarios/oculus';
 import { allowedGarrison, homeGuardFleets } from '@/simulation/homeGuard';
 import { isSurfaceGun } from '@/simulation/surface';
 import { lunarDefence, orbitalDefence } from './orbitalDefence';
+import { groundPreset } from '@/scenarios/groundBattle';
 import { freshSeed } from '@/core/rng';
 import { FTL_COMMAND_KM, FTL_MIN_EXIT_KM, FTL_MIN_OPENING_KM, FTL_SPOOL_SECONDS } from '@/simulation/constants';
 import { fleetNumbers } from './fleetNumbers';
@@ -615,6 +616,8 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
               el('button', { class:'btn small view-location', 'data-action':'preset-orbital-grid',
                 title:'Replace both fleets and waves with an Alliance defence of Earth. Keeps your seed.',
                 onclick:()=>loadDeployment(orbitalDefence(input.seed)) }, 'Load Earth defence grid'),
+              el('button', { class:'btn small view-location', 'data-action':'ground-builder',
+                onclick:()=>app.show('ground',groundPreset(input.seed)) }, 'Vancouver · Ground builder'),
               el('button', { class:'btn small view-location', 'data-action':'preset-lunar-guns',
                 title:'Replace both fleets and waves with an Alliance defence of Luna and its four Teraton guns. Keeps your seed.',
                 onclick:()=>loadDeployment(lunarDefence(input.seed)) }, 'Load Luna · Teraton guns'),

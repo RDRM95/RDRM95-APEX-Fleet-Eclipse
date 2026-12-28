@@ -934,7 +934,10 @@ export class CameraRig {
     // A fixed .02 plane could remove almost seven percent of a short
     // fighter, exposing the inner faces of its fairing on a glance down.
     const directed = this.mode === 'cinematic' || (this.mode === 'projectile' && this.lastShot !== undefined);
-    cam.near = mounted ? .001 : directed && ride && !this.film.active
+    // A squad can be watched from a few metres. A three-metre cut there
+    // would remove the nearest marine, or the screen directly ahead.
+    const atSquad=this.surfaceOrbitMin!==undefined && this.surfaceOrbitMin<.1;
+    cam.near = mounted || atSquad ? .001 : directed && ride && !this.film.active
       ? THREE.MathUtils.clamp(d*.002,.001,50)
       : this.mode === 'cockpit' && ride?.role === 'fighter'
       ? THREE.MathUtils.clamp(ride.size * .005, .001, .006)

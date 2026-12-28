@@ -1,5 +1,6 @@
 import { APEX_CAMPAIGN } from '@/scenarios/apexCampaign';
 import type { App } from '../app';
+import { editGroundBattle } from '@/scenarios/groundBattle';
 import { freshSeed } from '@/core/rng';
 import { el, fmtNum, fmtTime } from '../dom';
 import type { SideSummary } from '@/simulation/types';
@@ -63,6 +64,7 @@ export function renderResults(app: App): HTMLElement {
   const footer = el('div', { class: 'screen-footer' }, [
     el('button', { class: 'btn', onclick: () => app.show('menu') }, '← Main menu'),
     index>=0?el('button',{class:'btn primary',onclick:()=>app.show('apex_war',next?.id??APEX_CAMPAIGN[index].id)},next?'Next · '+next.name:'War record'):null,
+    config.groundPlan ? el('button',{class:'btn','data-action':'edit-ground',onclick:()=>app.show('ground',editGroundBattle(config))},'Edit deployment') : null,
     el('button', { class: 'btn', 'data-action': 'replay', onclick: () => app.startBattle(config, { replay: true, comparison: lb.comparison, comparisonSide: lb.comparisonSide, civilization: lb.civilization }) }, 'Replay battle (same seed)'),
     lb.campaign || lb.civilization ? null : el('button', { class: 'btn', onclick: () => app.startBattle({ ...config, seed: freshSeed(), id: `${config.id}-r` }) }, 'Re-run with new seed'),
     lb.comparison ? el('button', { class: 'btn primary', onclick: () => app.show('comparison', { report: lb.comparison }) }, 'Back to comparison') : null,

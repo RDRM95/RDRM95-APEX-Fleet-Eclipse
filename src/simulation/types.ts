@@ -139,6 +139,8 @@ export interface CarriedShip {
 }
 
 export interface BattleConfig {
+  /** Only editable ground scenarios carry a deployment. */
+  groundPlan?: import('./groundPlan').GroundPlan;
   /** A local engagement in a wider system. The system decides victory. */
   openEnded?: boolean;
   /** The first SR-2 always carries Shepard. False removes both protection and Joker’s emergency escape. */
@@ -211,6 +213,7 @@ export interface ShipStats {
 }
 
 export interface ShipState {
+  squadStatus?: 'moving' | 'seeking' | 'cover' | 'exposed' | 'blocked';
   /** Fixed Vancouver flight plan. Sent once with the spawn, including to replay mirrors. */
   surfaceRoute?: { lift?: number; land: number; height: number; speed: number; bearing: number };
   /** Only the first deployed SR-2 carries Shepard and Joker. Immutable even after loss. */

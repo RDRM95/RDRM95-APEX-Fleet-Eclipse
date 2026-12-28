@@ -72,6 +72,9 @@ export function applyDamage(target: ShipState, raw: number, weapon: EffectiveWea
   if (amount <= 0) return out;
 
   let hullDamage = throughArmour(amount, armourReduction(target.armour, weapon));
+  // A deployed squad screen shelters the team from direct fire. Blasts
+  // still reach around it and a walker's feet crush the entire position.
+  if (target.squadStatus === 'cover' && weapon.damageType !== 'warhead') hullDamage *= .6;
   // A close shave still spends the actual barrier and leaves a real scar.
   // Clamp before ablation, scoring and death. Never heal an almost-lost ship.
   // She is battered, never a burning wreck still flying: the cover holds at NORMANDY_FLOOR.

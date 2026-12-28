@@ -1,4 +1,5 @@
 import * as T from 'three';
+import type { GroundPlan } from '@/simulation/groundPlan';
 import type { ShipState } from '@/simulation/types';
 import { KM, M } from './geometry';
 import { SCENE_COLOUR_GLSL, sceneDefines } from './sceneColour';
@@ -7,6 +8,9 @@ import { SCENE_COLOUR_GLSL, sceneDefines } from './sceneColour';
 // barricade, distance behind its face, and the drop from a standing pose.
 const team = [[-4.68,-.37,.39],[-1.54,.08,0],[1.15,-.08,.34],[4.36,-.31,.085]] as const;
 const gunner=1;
+// Lateral and fore/aft offsets in the open formation, in metres.
+const wedgeX=(x:number)=>.55*x;
+const wedgeZ=(x:number)=>1.27-.57*Math.abs(x)+.33*Math.sign(x);
 const shoulder=1.46, muzzle=1.196;
 const graphite=0x131b27, suit=0x252c39, alloy=0x5d6979, slate=0x374356;
 const pearl=0x99a9bd, blue=0x244985, cyan=0x5bdcfb, amber=0xffad56;
@@ -20,6 +24,10 @@ class Pattern {
   private points:number[]=[];
   private colours:number[]=[];
   private joints:number[]=[];
+  private legs:number[]=[];
+  private anchors:number[]=[];
+  private limb=0;
+  private axis=new T.Vector4();
   private faces:number[]=[];
   private edge:number[]=[];
   private direction=new T.Vector3();
@@ -34,6 +42,15 @@ class Pattern {
       colour===cyan||colour===amber ? 255 : 0);
     const [a,b,c]=team[this.member];
     this.joints.push(this.bone,a,b,c);
+    this.legs.push(this.limb);
+    this.anchors.push(this.axis.x,this.axis.y,this.axis.z,this.axis.w);
+  }
+
+  // Signed side, pivot and rest vector in the sagittal plane. Keep plate,
+  // undersuit and knee guard on the same bone throughout the stride.
+  private segment(limb:number,a:Point,b:Point){
+    this.limb=limb;
+    this.axis.set(a[2],a[1],b[2]-a[2],b[1]-a[1]);
   }
 
   // An indexed sweep keeps adjacent sections smooth and adjoining armour
@@ -71,7 +88,7 @@ class Pattern {
       this.faces.push(first+a,first+b,first+c,first+c,first+d,first+a);
   }
 
-  marine(i:number){
+  marine(i:number,distant=false){
     this.member=i;
     const drop=team[i][2], low=drop>.2, heavy=i===gunner;
     const hand=heavy?pearl:blue;
@@ -83,20 +100,45 @@ class Pattern {
       const hip:Point=[s*.106,.923-drop,-.04];
       const knee:Point=[x,planted?.51-drop*.24:.112,planted?foot+.105:-.089];
       const ankle:Point=[s*.22,.113,foot];
-      this.shell(knee,hip,.111,.122,suit,[0,.57,.31,.81,.72,1,1,.86]);
-      this.shell(knee,hip,.119,.128,slate,[.18,.8,.28,.98,.73,1,.78,.9]);
-      this.shell(ankle,knee,.092,.10,alloy,[0,.62,.16,.73,.63,1,.93,.85,1,.61]);
-      this.oval(x,knee[1],knee[2]+.063,.097,.112,.085,graphite);
-      this.oval(x,knee[1]+.014,knee[2]+.104,.086,.093,.055,slate);
-      this.shell(ankle,knee,.095,.105,blue,[.62,1,.71,1]);
-      this.shell([ankle[0],0,foot+.062],[ankle[0],.157,foot],.095,.175,graphite,[0,.96,.27,1,.72,.88,1,.64]);
-      this.shell(knee,hip,.124,.136,graphite,[.21,.91,.26,.97]);
-      this.shell(knee,hip,.124,.136,graphite,[.65,.98,.72,.98]);
-      this.shell(ankle,knee,.096,.104,graphite,[.23,.86,.36,.98]);
-      this.shell(ankle,knee,.091,.107,suit,[.77,.96,.86,.94]);
+      this.segment(s,hip,knee);
+      if(distant)this.shell(knee,hip,.12,.13,slate,[0,.75,1,1],5);
+      else {
+        this.shell(knee,hip,.111,.122,suit,[0,.57,.31,.81,.72,1,1,.86]);
+        this.shell(knee,hip,.119,.128,slate,[.18,.8,.28,.98,.73,1,.78,.9]);
+        this.shell(knee,hip,.124,.136,graphite,[.21,.91,.26,.97]);
+        this.shell(knee,hip,.124,.136,graphite,[.65,.98,.72,.98]);
+      }
+      this.segment(s*2,knee,ankle);
+      if(distant)this.shell(ankle,knee,.097,.11,slate,[0,.78,1,1],5);
+      else {
+        this.shell(ankle,knee,.092,.10,alloy,[0,.62,.16,.73,.63,1,.93,.85,1,.61]);
+        this.oval(x,knee[1],knee[2]+.063,.097,.112,.085,graphite);
+        this.oval(x,knee[1]+.014,knee[2]+.104,.086,.093,.055,slate);
+        this.shell(ankle,knee,.095,.105,blue,[.62,1,.71,1]);
+        this.shell(ankle,knee,.096,.104,graphite,[.23,.86,.36,.98]);
+        this.shell(ankle,knee,.091,.107,suit,[.77,.96,.86,.94]);
+      }
+      this.segment(s*3,ankle,ankle);
+      if(distant)this.panel(ankle[0],.077,foot+.04,.19,.14,.32,graphite);
+      else this.shell([ankle[0],0,foot+.062],[ankle[0],.157,foot],.095,.175,graphite,[0,.96,.27,1,.72,.88,1,.64]);
+      this.limb=0;
+      if(distant)continue;
       this.panel(x,.82-drop,-.019,.086,.17,.148,graphite,0,-s*.21);
       this.panel(x,.856-drop,-.022,.094,.029,.159,slate,0,-s*.21);
       this.panel(x,.79-drop,.033,.095,.04,.038,alloy,0,-s*.21);
+    }
+    if(distant){
+      this.bone=Bone.Body;
+      this.shell([0,.83,-.05],[0,1.54,.029],.32,.21,slate,[0,.7,.84,1,1,.85],6);
+      this.panel(0,1.31,-.21,.29,.45,.18,graphite);
+      this.panel(0,1.37,-.31,.06,.25,.015,cyan);
+      this.bone=Bone.Head;
+      this.shell([-.04,1.54,.09],[-.04,1.84,.062],.15,.18,alloy,[0,.9,.6,1,1,.7],6);
+      this.panel(-.04,1.69,.23,.21,.065,.04,amber);
+      this.bone=Bone.Rifle;
+      this.panel(0,1.365,.17,.72,.28,.37,hand);
+      this.panel(-.178,1.46,.71,.145,.14,.96,alloy);
+      return;
     }
     this.oval(0,.935-drop,-.036,.221,.139,.152,graphite);
     this.bone=Bone.Body;
@@ -240,6 +282,8 @@ class Pattern {
     g.setAttribute('position',new T.Float32BufferAttribute(this.points,3));
     g.setAttribute('coat',new T.Uint8BufferAttribute(this.colours,4,true));
     g.setAttribute('joint',new T.Float32BufferAttribute(this.joints,4));
+    g.setAttribute('limb',new T.Int8BufferAttribute(this.legs,1));
+    g.setAttribute('anchor',new T.Float32BufferAttribute(this.anchors,4));
     g.setIndex(this.faces);
     g.computeVertexNormals();
     // Keep panel faces planar, while the armour sweeps retain smooth normals.
@@ -253,8 +297,9 @@ class Pattern {
 const vertex=/* glsl */`
   #include <common>
   #include <logdepthbuf_pars_vertex>
-  attribute vec4 joint,coat,command;
-  attribute float panel;
+  attribute vec4 joint,coat,command,anchor;
+  attribute vec3 motion;
+  attribute float panel,limb;
   varying vec4 paint;
   varying vec3 world,face;
   varying float hard;
@@ -274,10 +319,41 @@ const vertex=/* glsl */`
       float wave=sin(clock*2.68+joint.y*2.);
       bool lead=abs(joint.y+1.54)<.01;
       float kick=lead?exp(-age*13.)*(1.-exp(-age*154.)):0.;
-      float yaw=command.x+(lead?0.:.016*wave);
-      float pitch=command.y+(lead?0.:.019*wave);
+      float run=motion.x,cover=motion.y;
+      float phase=motion.z+joint.y*1.62;
+      float swing=sin(phase);
+      float drop=mix(.06,.055+.068*swing*swing,run);
+      // Recover from either kneeling pose into a staggered running wedge.
+      // The heavy launcher levels with the target for an actual discharge.
+      float moving=run*(lead?smoothstep(.04,.28,age):1.);
+      float yaw=mix(command.x+(lead?0.:.016*wave),.09*swing,moving);
+      float pitch=mix(command.y+(lead?0.:.019*wave),-.3+.06*swing,moving);
+      if(abs(limb)>.5 && cover<1.){
+        float side=sign(limb);
+        float lift=max(0.,side*swing+.36);
+        vec2 hip=vec2(-.04,.923-drop);
+        vec2 ankle=vec2(mix(.22*side,-.04-.465*side*cos(phase),run),.113+.217*run*lift*lift);
+        if(abs(limb)>2.5){
+          mat2 foot=spin(-.46*run*lift);
+          p.zy=mix(p.zy,ankle+foot*(p.zy-anchor.xy),1.-cover);
+          n.zy=mix(n.zy,foot*n.zy,1.-cover);
+        } else {
+          // Solve the knee from a planted foot and a moving pelvis. At the
+          // front and back of the swing the two links approach full extension.
+          vec2 d=ankle-hip;
+          float d2=max(.0001,dot(d,d));
+          vec2 knee=.5*(hip+ankle)+vec2(-d.y,d.x)*sqrt(max(.002,.1936-.25*d2)/d2);
+          vec2 origin=abs(limb)<1.5?hip:knee;
+          vec2 target=abs(limb)<1.5?knee:ankle;
+          vec2 axis=target-origin,base=anchor.zw;
+          mat2 bend=mat2(axis,vec2(-axis.y,axis.x))*mat2(base.x,-base.y,base.y,base.x)/dot(base,base);
+          p.zy=mix(p.zy,origin+bend*(p.zy-anchor.xy),1.-cover);
+          n.zy=mix(n.zy,bend*n.zy,1.-cover);
+        }
+        p.x-=side*.081*(1.-cover)*run;
+      } else if(part<1.5)p.y+=(joint.w-drop)*(1.-cover);
       if(part>1.5){
-        float body=.26*pitch+.008*wave;
+        float body=.26*pitch+.008*wave-.137*moving;
         if(part>3.5){
           p.zy-=vec2(.046,1.46);
           p.z-=.058*kick;
@@ -290,16 +366,20 @@ const vertex=/* glsl */`
           n.zy=head*n.zy;
         }
         mat2 spine=spin(body);
-        p.zy=spine*(p.zy-vec2(0.,.965))+vec2(0.,.965-joint.w);
+        p.zy=spine*(p.zy-vec2(0.,.965))+vec2(0.,.965-mix(drop,joint.w,cover));
         n.zy=spine*n.zy;
       }
       mat2 turn=spin(yaw);
-      p.zx=turn*p.zx+joint.zy;
+      vec2 wedge=vec2(1.27-.57*abs(joint.y)+.33*sign(joint.y),joint.y*.55);
+      p.zx=turn*p.zx+mix(joint.zy,wedge,run);
       n.zx=turn*n.zx;
     }
-    else if(command.w<.5){
-      p.y*=.55;
-      paint=vec4(.08,.101,.134,0.);
+    else {
+      p.y*=smoothstep(0.,1.,motion.y);
+      if(command.w<.5){
+        p.y*=.55;
+        paint=vec4(.08,.101,.134,0.);
+      }
     }
     world=(instanceMatrix*vec4(p,1.)).xyz;
     face=mat3(instanceMatrix)*n;
@@ -341,6 +421,12 @@ interface Post {
   centre:T.Vector3;
   fired:number;
   range:number;
+  bearing:number;
+  run:number;
+  cover:number;
+  phase:number;
+  time:number;
+  detailed:boolean;
 }
 const closeLimit=4;
 const liveRange=1.86, coverRange=8.2;
@@ -348,6 +434,7 @@ const liveRange=1.86, coverRange=8.2;
 class Batch {
   readonly mesh:T.InstancedMesh<T.BufferGeometry,T.ShaderMaterial>;
   private readonly command:T.InstancedBufferAttribute;
+  private readonly motion:T.InstancedBufferAttribute;
   constructor(pattern:Pattern,count:number,material:T.ShaderMaterial,name:string){
     this.mesh=new T.InstancedMesh(pattern.build(),material,count);
     this.mesh.name=name;
@@ -356,12 +443,15 @@ class Batch {
     this.mesh.frustumCulled=false;
     this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     this.command=new T.InstancedBufferAttribute(new Float32Array(count*4),4).setUsage(T.DynamicDrawUsage);
+    this.motion=new T.InstancedBufferAttribute(new Float32Array(count*3),3).setUsage(T.DynamicDrawUsage);
     this.mesh.geometry.setAttribute('command',this.command);
+    this.mesh.geometry.setAttribute('motion',this.motion);
   }
-  add(matrix:T.Matrix4,yaw:number,pitch:number,age:number,live:boolean){
+  add(matrix:T.Matrix4,post:Post,yaw:number,pitch:number,age:number,live:boolean){
     const i=this.mesh.count++;
     this.mesh.setMatrixAt(i,matrix);
     this.command.setXYZW(i,yaw,pitch,age,live?1:0);
+    this.motion.setXYZ(i,post.run,post.cover,post.phase);
   }
   flush(){
     const mesh=this.mesh;
@@ -369,6 +459,7 @@ class Batch {
     if(mesh.visible){
       mesh.instanceMatrix.needsUpdate=true;
       this.command.needsUpdate=true;
+      this.motion.needsUpdate=true;
     }
     return mesh.visible;
   }
@@ -378,12 +469,17 @@ class Batch {
   }
 }
 
-/** The viewport culls posts before any targeting work. The distant view
- * costs no draws, equipment one, and up to four nearby squads one more. */
+// Return the signed turn along the shorter arc, including across north.
+const turn=(angle:number)=>Math.atan2(Math.sin(angle),Math.cos(angle));
+
+/** The viewport culls posts before any targeting work. Four nearby teams
+ * share the detailed mesh. In custom formations a third draw keeps the
+ * rest of the column visible between camera cuts, even without shields. */
 export class SectorTroops {
   readonly group=new T.Group();
   private readonly sites:Post[]=[];
   private readonly near:Post[]=[];
+  private readonly visible:Post[]=[];
   private readonly matrix=new T.Matrix4();
   private readonly frustum=new T.Frustum();
   private readonly bounds=new T.Sphere(new T.Vector3(),.075);
@@ -391,14 +487,19 @@ export class SectorTroops {
   private readonly clock={value:0};
   private readonly shelters:Batch;
   private readonly teams:Batch;
-  private readonly aim=new T.Vector3();
+  private readonly column?:Batch;
+  private readonly size=new T.Vector3(M,M,M);
+  private readonly footShadow=new T.Vector3(.54,1,.79);
+  private readonly ink=new T.Color(0);
 
-  constructor(ships:readonly ShipState[],hdr=false){
+  constructor(ships:readonly ShipState[],hdr=false,plan?:GroundPlan){
+    const positions=plan?.units.filter(p=>p.kind==='infantry');
     this.group.name='Vancouver defensive positions';
     ships.forEach((ship,index)=>{
       if(ship.fleetId!=='van-infantry') return;
       const centre=new T.Vector3(ship.pos.x*KM,0,ship.pos.z*KM);
-      this.sites.push({id:ship.id,index,centre,fired:-Infinity,range:0});
+      const bearing=positions?.[this.sites.length]?.yaw??(ship.squadStatus?Math.atan2(ship.heading.x,ship.heading.z):0);
+      this.sites.push({id:ship.id,index,centre,fired:-Infinity,range:0,bearing,run:0,cover:1,phase:index*1.37,time:-1,detailed:false});
     });
     this.material=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,
       defines:sceneDefines(hdr),uniforms:{clock:this.clock}});
@@ -410,51 +511,124 @@ export class SectorTroops {
     this.shelters=new Batch(walls,this.sites.length,this.material,'Portable shields');
     this.teams=new Batch(squad,Math.min(closeLimit,this.sites.length),this.material,'Fireteams');
     this.group.add(this.shelters.mesh,this.teams.mesh);
+    if(this.sites.length && (plan || this.sites.some(p=>ships[p.index].squadStatus))){
+      const low=new Pattern();
+      for(let i=0;i<team.length;i++)low.marine(i,true);
+      this.column=new Batch(low,this.sites.length,this.material,'Marching column');
+      this.group.add(this.column.mesh);
+    }
     this.group.visible=false;
   }
 
-  update(time:number,camera:T.PerspectiveCamera,ships:readonly ShipState[]){
+  bearing(id:string){
+    return this.sites.find(p=>p.id===id)?.bearing??0;
+  }
+
+  private track(post:Post,ship:ShipState,time:number,alpha:number){
+    const before=ship.prevPos??ship.pos;
+    const x=T.MathUtils.lerp(before.x,ship.pos.x,alpha)*KM;
+    const z=T.MathUtils.lerp(before.z,ship.pos.z,alpha)*KM;
+    if(ship.squadStatus){
+      const snap=post.time<0 || time<post.time || time-post.time>1;
+      const dt=snap?1:time-post.time;
+      const moving=(ship.squadStatus==='moving'||ship.squadStatus==='seeking') &&
+        (Math.abs(ship.vel.x)+Math.abs(ship.vel.z)>1e-7);
+      const deploying=ship.squadStatus==='seeking' && !moving;
+      // March to distance travelled, not the display clock. Disabled engines,
+      // pause, interpolation and a change of simulation rate all keep step.
+      if(moving){
+        const metres=Math.hypot(x-post.centre.x,z-post.centre.z)/M;
+        post.phase=(post.phase+metres*(2*Math.PI/3.05))%(2*Math.PI);
+      }
+      if(moving||deploying){
+        const h=moving?ship.vel:ship.heading;
+        const angle=turn(Math.atan2(h.x,h.z)-post.bearing);
+        post.bearing+=T.MathUtils.clamp(angle,-6.4*dt,6.4*dt);
+      }
+      post.run=T.MathUtils.clamp(post.run+dt*(moving?3:-2.6),0,1);
+      post.cover=ship.squadStatus==='cover'?1:T.MathUtils.clamp(post.cover+dt*(deploying?2:-6),0,1);
+    }
+    post.centre.set(x,0,z);
+    post.time=time;
+  }
+
+  private transform(post:Post){
+    return this.matrix.makeRotationY(post.bearing).scale(this.size).setPosition(post.centre);
+  }
+
+  update(time:number,camera:T.PerspectiveCamera,ships:readonly ShipState[],alpha=1,watched?:string){
     if(!this.sites.length)return;
     this.clock.value=time;
-    this.shelters.mesh.count=this.teams.mesh.count=this.near.length=0;
+    this.shelters.mesh.count=this.teams.mesh.count=this.near.length=this.visible.length=0;
+    if(this.column)this.column.mesh.count=0;
     let ready=false;
     for(const post of this.sites){
+      // Worker updates replace state objects. Refresh by index, and only
+      // search the roster if its order changed since the last observation.
+      if(ships[post.index]?.id!==post.id)post.index=ships.findIndex(s=>s.id===post.id);
+      const ship=ships[post.index];
+      if(!ship||ship.escaped)continue;
+      this.track(post,ship,time,alpha);
       post.range=post.centre.distanceToSquared(camera.position);
       if(post.range>coverRange**2)continue;
       if(!ready) {
         camera.updateMatrixWorld();
         this.frustum.setFromProjectionMatrix(this.matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-        this.matrix.makeScale(M,M,M);
         ready=true;
       }
       this.bounds.center.copy(post.centre);
       if(!this.frustum.intersectsSphere(this.bounds))continue;
-      // Worker updates replace state objects. Refresh by index, and only
-      // search the roster if its order changed since the last observation.
-      if(ships[post.index]?.id!==post.id) post.index=ships.findIndex(s=>s.id===post.id);
-      const ship=ships[post.index];
-      if(!ship||ship.escaped)continue;
-      this.shelters.add(this.matrix.setPosition(post.centre),0,0,0,ship.alive);
-      if(!ship.alive || post.range>liveRange**2)continue;
-      let i=this.near.length;
-      while(i>0 && post.range<this.near[i-1].range)i--;
+      if(post.cover>0)this.shelters.add(this.transform(post),post,0,0,0,ship.alive);
+      if(!ship.alive)continue;
+      post.detailed=false;
+      this.visible.push(post);
+      if(post.range>liveRange**2)continue;
+      // Keep the selected team detailed when several columns converge.
+      let i=post.id===watched ? 0 : this.near.length;
+      while(i>0 && this.near[i-1].id!==watched && post.range<this.near[i-1].range)i--;
       if(i<closeLimit){
-        for(let j=Math.min(this.near.length,closeLimit-1);j>i;j--) this.near[j]=this.near[j-1];
+        for(let j=Math.min(this.near.length,closeLimit-1);j>i;j--)this.near[j]=this.near[j-1];
         this.near[i]=post;
       }
     }
-    for(const post of this.near){
-      const ship=ships[post.index];
-      // HomeGuard turns the shared mount onto its target. Follow that
-      // heading through the traverse rather than snapping to the target.
-      this.aim.copy(ship.heading);
-      const yaw=Math.atan2(this.aim.x,this.aim.z);
-      const pitch=T.MathUtils.clamp(Math.atan2(this.aim.y,Math.hypot(this.aim.x,this.aim.z)),0,1.5);
+    for(const post of this.near)post.detailed=true;
+    for(const post of this.visible){
+      const batch=post.detailed?this.teams:this.column;
+      if(!batch)continue;
+      const h=ships[post.index].heading;
+      const yaw=turn(Math.atan2(h.x,h.z)-post.bearing);
+      const pitch=T.MathUtils.clamp(Math.atan2(h.y,Math.hypot(h.x,h.z)),0,1.5);
       const age=time-post.fired;
-      this.teams.add(this.matrix.setPosition(post.centre),yaw,pitch,age<0||age>1?1:age,true);
+      batch.add(this.transform(post),post,yaw,pitch,age<0||age>1?1:age,true);
     }
-    const walls=this.shelters.flush(),people=this.teams.flush();
-    this.group.visible=walls||people;
+    const walls=this.shelters.flush(),people=this.teams.flush(),column=this.column?.flush();
+    this.group.visible=walls||people||!!column;
+  }
+
+  get maxContacts(){
+    return this.column?Math.min(this.sites.length,closeLimit)*team.length:0;
+  }
+
+  /** Share the existing armour shadow batch. Shields have an opaque deck,
+   * so only bare pavement under the closest moving teams needs contact. */
+  appendContacts(mesh:T.InstancedMesh,count:number){
+    if(!this.column)return count;
+    for(const post of this.near){
+      if(post.cover===1)continue;
+      for(const [x,z] of team){
+        const side=T.MathUtils.lerp(x,wedgeX(x),post.run);
+        const front=T.MathUtils.lerp(z,wedgeZ(x),post.run);
+        const m=this.transform(post);
+        const e=m.elements;
+        e[12]+=e[0]*side+e[8]*front;
+        e[13]+=.00012;
+        e[14]+=e[2]*side+e[10]*front;
+        m.scale(this.footShadow);
+        mesh.setMatrixAt(count,m);
+        mesh.setColorAt(count++,this.ink);
+      }
+    }
+    return count;
   }
 
   fire(ship:ShipState,time:number):T.Vector3|undefined {
@@ -466,15 +640,24 @@ export class SectorTroops {
     const body=.26*pitch;
     const reach=.046*Math.cos(body)-(shoulder-.965)*Math.sin(body)+(muzzle-.046)*Math.cos(pitch);
     const height=.965+.046*Math.sin(body)+(shoulder-.965)*Math.cos(body)+(muzzle-.046)*Math.sin(pitch);
-    return new T.Vector3(team[gunner][0]-.178*Math.cos(yaw)+reach*Math.sin(yaw),height,
-      team[gunner][1]+.178*Math.sin(yaw)+reach*Math.cos(yaw)).multiplyScalar(M).add(post.centre);
+    // Match the gunner's shoulder offset in the shield line and the wedge
+    // to the shader. Fire events may arrive before the next display update.
+    const [x,z]=team[gunner],run=post.run;
+    const side=T.MathUtils.lerp(x,wedgeX(x),run),front=T.MathUtils.lerp(z,wedgeZ(x),run);
+    const sin=Math.sin(post.bearing),cos=Math.cos(post.bearing);
+    const drop=T.MathUtils.lerp(.06,.055+.068*Math.sin(post.phase+x*1.62)**2,run)*(1-post.cover);
+    return new T.Vector3(
+      ship.pos.x*KM+M*(side*cos+front*sin-.178*Math.cos(yaw)+reach*Math.sin(yaw)),
+      M*(height-drop),
+      ship.pos.z*KM+M*(front*cos-side*sin+.178*Math.sin(yaw)+reach*Math.cos(yaw)));
   }
 
   dispose(){
     this.shelters.dispose();
     this.teams.dispose();
+    this.column?.dispose();
     this.material.dispose();
     this.group.clear();
-    this.near.length=this.sites.length=0;
+    this.near.length=this.visible.length=this.sites.length=0;
   }
 }

@@ -36,6 +36,16 @@ export class RemoteBattle extends SimMirror {
   /** Give an answer from the worker to the mirror. It is applied by the next `advance`. */
   receive(message: FromWorker): void {
     if (message.advanced > 0) this.pending = false;
+    // A paused battle may have a future tick waiting at the head of the
+    // queue. Show a squad's accepted order without displaying that tick's
+    // movement, damage or events. Both snapshots still apply in sequence.
+    if (!message.advanced && this.inbox.length && this.config.groundPlan) {
+      for (const change of message.snapshot.orders) if (change.squadStatus) {
+        const squad = this.ships[change.index];
+        squad.command = change.command;
+        squad.squadStatus = change.squadStatus;
+      }
+    }
     this.inbox.push(message);
     // A long simulation tick can finish between frames, after the last frame
     // has already asked for that time. Start the next one immediately. Keep

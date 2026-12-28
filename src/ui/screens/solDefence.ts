@@ -3,6 +3,7 @@ import type { App } from '../app';
 import { el } from '../dom';
 import { CONTACT, postKind, orbitalPost, type Post } from '../sol';
 import { buildCustomBattle, buildScenario } from '@/scenarios';
+import { groundPreset } from '@/scenarios/groundBattle';
 import { freshSeed } from '@/core/rng';
 import type { Garrison } from '@/simulation/homeGuard';
 import { lunarDefence, orbitalDefence } from './orbitalDefence';
@@ -116,6 +117,7 @@ export function renderSol(app:App) {
         el('div',{class:'sol-eyebrow'},'Systems Alliance'),heading,modes,table,
         el('div',{class:'sol-keys'},'Select a defence group in battle to watch its units. Select it again to cycle.'),
         el('div',{class:'sol-go'},[
+          el('button',{'data-action':'ground-builder',onclick:()=>app.show('ground',groundPreset(seed,selection(),garrison))},'Ground builder'),
           el('button',{'data-action':'sol-edit',onclick:()=>{
             if(sector==='vancouver')app.show('briefing',{scenarioId:sector,timeline:'prime_apex',seed,garrison,district:selection()});
             else app.show('custom',{template:solSetup(sector,seed,garrison)});

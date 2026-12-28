@@ -1,6 +1,7 @@
 import { district } from './sectorDefence';
 import { grounded, walkingRig, cityGun, march, placeVancouver, surfaceBeat, overCity, flightFloor, PIER, flightsClear } from './vancouver';
 import { HomeGuard, fitGuard, groundUnit, guardMount } from './homeGuard';
+import { SquadMovement } from './squadMovement';
 import { spendTravelPower } from './travel';
 import { assertShipCounts, type CarriedShip } from './types';
 import { disembark, embark } from './fleetTransfer';
@@ -159,6 +160,7 @@ export class BattleSimulation implements AiContext, CommandHost {
   readonly surface?: BattleSurface;
   private readonly vancouver: boolean;
   private readonly homeGuard?: HomeGuard;
+  private readonly squads?: SquadMovement;
   private readonly approach?: ApproachControl;
   private pendingFleets: FleetSpec[] = [];
   /** Fleets called in ahead of their timetable (see `step`). Kept apart from the config, which is not altered. */
@@ -222,9 +224,11 @@ export class BattleSimulation implements AiContext, CommandHost {
       else this.pendingFleets.push(f);
     }
     this.formDefences(0);
-    if (this.vancouver) placeVancouver(this.ships);
+    const plan = this.vancouver ? config.groundPlan : undefined;
+    if (this.vancouver) placeVancouver(this.ships,plan);
     if ((this.vancouver || this.surface) && this.ships.some(s => groundUnit(s))) {
-      this.homeGuard = new HomeGuard(this.ships,this.fleets,this.surface,district(this.config.worldState?.district));
+      this.homeGuard = new HomeGuard(this.ships,this.fleets,this.surface,district(this.config.worldState?.district),plan);
+      if (plan?.units.some(p => p.kind === 'infantry')) this.squads = new SquadMovement(this.ships,plan);
     }
     if (config.scenarioId === 'custom') this.guarding = guardLine(this.ships, this.fleets, true, canonHarvest(this));
     this.pendingFleets.sort((a, b) => (a.arrivalTime ?? 0) - (b.arrivalTime ?? 0));
@@ -961,6 +965,7 @@ export class BattleSimulation implements AiContext, CommandHost {
         s.command = s.weapons.some((w) => w.def.pierce) && lengthSq(sub(point, s.pos)) > 1e-9
           ? { kind: 'line', position: clone(s.pos), point } : { kind: 'hold', position: clone(s.pos) };
       }
+      if (this.squads && s.squadStatus) this.squads.order(s,shipIds.length);
       // The helm is steered many times a second: only taking it is reported, not every touch of it.
       if (order?.kind !== 'helm' || had !== 'helm') { ordered++; fleetId ??= s.fleetId; }
       s.aiTimer = 0;
@@ -1121,7 +1126,8 @@ export class BattleSimulation implements AiContext, CommandHost {
   private updateMovement(ship: ShipState, fleet: FleetState, dt: number): void {
     if (this.vancouver && walkingRig(ship)) return march(ship, dt, this.time);
     if (this.homeGuard && groundUnit(ship)) {
-      this.homeGuard.move(ship,this.time,dt);
+      if (this.squads && ship.squadStatus) this.squads.move(ship,dt);
+      else this.homeGuard.move(ship,this.time,dt);
       const target = ship.targetId && this.shipById.get(ship.targetId);
       if (target) this.turnTo(ship,sub(target.pos,ship.pos),dt);
       return;
@@ -1973,8 +1979,12 @@ export class BattleSimulation implements AiContext, CommandHost {
     const bAlive = toArrive('B') || this.ships.some((s) => s.side === 'B' && s.alive && !s.escaped && s.role !== 'fighter');
     if (this.vancouver) {
       const lost = this.ships.some(s => grounded(s) && s.alive && !s.escaped && s.pos.z <= PIER);
-      const escort = this.ships.some(s => s.side === 'A' && !cityGun(s) && !groundUnit(s) && s.alive && !s.escaped && s.role !== 'fighter');
-      if (lost || !escort) return this.end('B', (lost ? 'The terminal was overrun. ' : 'The harbour guard fell. ') + flightsClear(this.time) + ' of 3 flights escaped.');
+      const hold = this.config.groundPlan?.objective === 'hold';
+      const defended = hold ? aAlive : this.ships.some(s => s.side === 'A' && !cityGun(s) && !groundUnit(s) && s.alive && !s.escaped && s.role !== 'fighter');
+      if (lost || !defended) {
+        const reason = lost ? 'The terminal was overrun. ' : hold ? 'The last defenders fell. ' : 'The harbour guard fell. ';
+        return this.end('B', reason + flightsClear(this.time) + ' of 3 flights escaped.');
+      }
       if (!bAlive) return this.end('A', 'The approach is clear. All three flights have safe passage.');
       if (this.time + 1e-8 >= this.config.maxDuration) return this.end('A','Vancouver held. All three flights cleared the harbour.');
       return;
