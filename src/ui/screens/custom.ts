@@ -3,6 +3,7 @@ import { warRoom, assetNumber } from './warRoom';
 import { strength } from './warAssets';
 import { flightDecks } from './flightDecks';
 import { OCULUS_DEFAULT } from '@/scenarios/oculus';
+import { allowedGarrison, homeGuardFleets } from '@/simulation/homeGuard';
 import { isSurfaceGun } from '@/simulation/surface';
 import { lunarDefence, orbitalDefence } from './orbitalDefence';
 import { freshSeed } from '@/core/rng';
@@ -29,7 +30,7 @@ import { formationPreview } from './formationPreview';
 import { storage } from '@/core/storage';
 
 const formatCount = (n: number) => n.toLocaleString('en-US');
-const hullCount = (n: number) => formatCount(n) + (n === 1 ? ' hull' : ' hulls');
+const hullCount = (n: number) => formatCount(n) + (n === 1 ? ' unit' : ' units');
 
 /** Default fleet compositions per faction (fixed, not scaled by timeline). */
 export const FACTION_DEFAULTS: Record<CustomFaction, { name: string; formation: FormationType; counts: Record<string, number> }> = {
@@ -291,7 +292,7 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
       removedHulls += count(input.reinforcementCounts ?? {}); removedFleets++;
       input.reinforcementFaction = input.sideB.faction; input.reinforcementCounts = {}; input.reinforcementTime = 0;
     } else input.reinforcementCounts = cleanCounts(input.reinforcementCounts ?? {}, reinforcementFaction);
-    if (removedHulls || removedFleets) rosterNotice = `${currentRules().strictLore ? 'Strict lore' : 'Mass Effect roster'} removed ${removedHulls} excluded hull${removedHulls === 1 ? '' : 's'}${removedFleets ? ` from ${removedFleets} crossover fleet${removedFleets === 1 ? '' : 's'}` : ''}. Any empty side needs permitted ships before launch.`;
+    if (removedHulls || removedFleets) rosterNotice = `${currentRules().strictLore ? 'Strict lore' : 'Mass Effect roster'} removed ${removedHulls} excluded unit${removedHulls === 1 ? '' : 's'}${removedFleets ? ` from ${removedFleets} crossover fleet${removedFleets === 1 ? '' : 's'}` : ''}. Any empty side needs permitted units before launch.`;
   };
   const points = (counts: Record<string, number>, faction: CustomFaction) => Object.entries(counts).reduce((a, [id, n]) => a + ((SHIP_CLASS_LIST.find((c) => c.id === id && c.faction === faction)?.pointValue ?? 0) * n), 0);
   const power = (value: number) => `${Math.round(value).toLocaleString()} relative power`;
@@ -378,22 +379,25 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
   const assets = warRoom(() => input);
   const updateReport = () => {
     assets.refresh();
-    const { starting, later, total, classes } = deploymentSummary(input);
+    const base=deploymentSummary(input);
+    const extra=input.location==='luna_orbit' ? homeGuardFleets(allowedGarrison(input.garrison,currentRules())) : [];
+    const ground=extra.reduce((a,f)=>a+f.ships[0].count,0);
+    const {later}=base, starting=base.starting+ground, total=base.total+ground, classes=base.classes+extra.length;
     const air = flightDecks(input,app.prefs.reaperOculus ?? OCULUS_DEFAULT,!!currentRules().special.reaperHardcore);
     const heavy = total + air.total >= HEAVY_BATTLE;
     const immediate = [...sideFleets('A'), ...sideFleets('B')].filter(f => !f.arrivalTime && hulls(f.counts, f.faction) > 0);
     const fighters = immediate.reduce((sum, fleet) => sum + Object.entries(fleet.counts)
       .reduce((n, [id, count]) => n + (getShipClass(id).role === 'fighter' ? count : 0), 0), 0);
     subheading.textContent = fighters
-      ? `${immediate.length} FLEET${immediate.length === 1 ? '' : 'S'} AT LAUNCH · ${formatCount(fighters)} FIGHTER${fighters === 1 ? '' : 'S'} DEPLOYED`
+      ? `${immediate.length+extra.length} GROUP${immediate.length+extra.length === 1 ? '' : 'S'} AT LAUNCH · ${formatCount(fighters)} FIGHTER${fighters === 1 ? '' : 'S'} DEPLOYED`
       : input.sideA.counts.cerberus_klendagon && input.sideB.counts.sovereign
         ? 'CERBERUS · DESTROY · ' + (input.rulesId === 'prime_apex' ? 'PRIME APEX' : currentRules().name.toUpperCase())
         : isNormandyFlight() ? 'NORMANDY FLIGHT · PRIME APEX' : 'SCENARIO BUILDER · UNITED FLEETS';
     // Later launches from hangars are intentionally absent from the starting count.
     const summary = formatCount(starting) + ' at launch' + (later ? ' + ' + formatCount(later) + ' scheduled' : '');
     report.replaceChildren(
-      el('b', {}, formatCount(total) + (total === 1 ? ' vessel' : ' vessels') +
-        ' · ' + classes + (classes === 1 ? ' ship class' : ' ship classes')),
+      el('b', {}, formatCount(total) + (total === 1 ? ' unit' : ' units') +
+        ' · ' + classes + (classes === 1 ? ' type' : ' types')),
       el('small', {}, summary + (air.total ? '' : ' · Excludes hangar craft')),
       ...(air.total ? [el('small', { 'data-action':'flight-reserves',
         title:'Potential first launches, including scheduled fleets. Already deployed fighters count as ships. Losses and orders can reduce launches.' },
@@ -550,7 +554,7 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
     if (linked) modeSelect.value = input.rulesId;
     modeLabel.textContent = linked ? 'Battle rules' : 'Preset rules';
     modeSelect.title = linked
-      ? 'Switch the current timeline. Strict Lore removes incompatible hulls.'
+      ? 'Switch the current timeline. Strict Lore removes incompatible units.'
       : 'Choose rules for even sides. Prime APEX always loads its own timeline.';
     updateReport();
     const rf = input.reinforcementFaction ?? input.sideB.faction;
@@ -642,6 +646,14 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
               el('option',{ value:'orbital', selected:!!input.orbitalGrid },'Orbital grid · linked sectors'),
             ]), el('small',{class:'dim'},'Rings each station with guns and torpedoes, ahead of the fleet. Grid defences see and shoot much further.')]),
             ...(place === 'luna_orbit' ? [
+              !currentRules().strictLore ? el('label',{class:'field'},['Luna · Alliance ground forces',el('select',{
+                'data-action':'luna-garrison',value:allowedGarrison(input.garrison,currentRules()),
+                onchange:(e:Event)=>{input.garrison=allowedGarrison((e.target as HTMLSelectElement).value,currentRules());syncCounts();}
+              },[
+                el('option',{value:'off'},'No ground forces'),
+                el('option',{value:'guard',selected:allowedGarrison(input.garrison,currentRules())==='guard'},'Home Guard · 12 units'),
+                currentRules().category!=='canon' ? el('option',{value:'apex',selected:input.garrison==='apex'},'APEX · 16 units (AU)') : null,
+              ]),el('small',{class:'dim'},'Adds armour, bastions and artillery on side A. APEX also brings ME-field silos and HADES launchers. Fleet power excludes this garrison.')]) : null,
               el('label',{class:'field'},['Luna · surface formation',el('select',{ 'data-action':'luna-layout',
                 onchange:(e:Event)=>{ input.lunaLayout=(e.target as HTMLSelectElement).value as Setup['lunaLayout']; syncCounts(); }
               },[
@@ -747,7 +759,7 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
 
   function launch(direct:boolean) {
     normaliseRoster();
-    if (sideHulls('A') === 0 || sideHulls('B') === 0) return app.toast('BOTH SIDES NEED AT LEAST ONE SHIP');
+    if (sideHulls('A') === 0 || sideHulls('B') === 0) return app.toast('BOTH SIDES NEED AT LEAST ONE UNIT');
     void saveSetup();
     app.selectTimeline(input.rulesId);
     const config = buildCustomBattle({ ...input, ftlTransit: true, ...(limit.seconds ? { maxDuration: limit.seconds } : {}) }, app.getTimeline(input.rulesId));

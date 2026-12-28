@@ -3,6 +3,7 @@ import { add, distance, dot, normalize, scale, sub, v3, type Vec3 } from '@/core
 import { BATTLESPACE_SCALE as S } from './constants';
 import { DEFENCE_GAP_KM, isFixedDefence } from './defence';
 import { isSurfaceGun } from './surface';
+import { guardKind } from './homeGuard';
 import { harvestAuxiliary } from './reaperDoctrine';
 import type { BattleEvent, FleetOrders, FleetSpec, FleetState, ShipState, Side } from './types';
 
@@ -175,7 +176,7 @@ function groups(host: CommandHost, side: Side, own: boolean): Group[] {
     const w = Math.max(1, s.pointValue);
     g.x += s.pos.x * w; g.y += s.pos.y * w; g.z += s.pos.z * w; g.strength += w; g.hulls++;
     if (s.role === 'carrier') g.carriers++;
-    if (s.maxSpeed === 0) g.fixed++;
+    if (s.maxSpeed === 0 || guardKind(s)) g.fixed++;
     else g.speed = Math.min(g.speed, s.maxSpeed);
   }
   const out: Group[] = [];
@@ -353,7 +354,7 @@ export class SideCommand {
 
   /** The side's fixed defences that can still fire. Fewer than two is not a position to stand on. */
   private works(host: CommandHost, all: Group[], target: Vec3, fallback: Vec3): Works | undefined {
-    const post = (s: ShipState): boolean => s.side === this.side && fighting(s) && isFixedDefence(s.classId) && !isSurfaceGun(s.classId) && s.weapons.length > 0;
+    const post = (s: ShipState): boolean => s.side === this.side && fighting(s) && isFixedDefence(s.classId) && !isSurfaceGun(s.classId) && !guardKind(s) && s.weapons.length > 0;
     let x = 0, y = 0, z = 0, power = 0, posts = 0;
     for (const s of host.ships) {
       if (!post(s)) continue;

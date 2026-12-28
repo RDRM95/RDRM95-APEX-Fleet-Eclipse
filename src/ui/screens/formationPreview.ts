@@ -81,7 +81,7 @@ function draw(canvas: HTMLCanvasElement, chart: ReturnType<typeof project>, aft:
   const w=200, h=110;
   ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
   ctx.clearRect(0,0,w,h);
-  if (!chart.count) return 'No ships assigned';
+  if (!chart.count) return 'No units assigned';
   const vertical = aft ? 'y' : 'z';
   let l=Infinity,r=-Infinity,t=-Infinity,b=Infinity;
   for (const group of chart.groups) for (const p of group) {

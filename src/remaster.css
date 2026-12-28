@@ -1105,3 +1105,7 @@ textarea,
   .van-strip:not([hidden]) {flex-wrap:wrap;width:254px;justify-content:center}
   .van-strip .van-count {text-align:center}
 }
+
+/* Keep the two Sol entries beside the mission shortcuts. */
+.ops-shell .ops-actions {gap:.65em;flex-wrap:wrap; width:90cqw}
+.ops-shell .ops-actions button {padding-inline:1.03em;font-size:1.02em}

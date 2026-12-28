@@ -19,18 +19,19 @@ export function renderResults(app: App): HTMLElement {
     el('div', { class: `panel ${cls}` }, [
       el('div', { class: 'panel-title' }, title),
       el('div', { class: 'kv' }, [
-        el('span', {}, 'Ships deployed'), el('span', { class: 'v' }, String(s.deployed)),
-        el('span', {}, 'Ships destroyed'), el('span', { class: 'v' }, String(s.destroyed)),
-        el('span', {}, 'Capital ships lost'), el('span', { class: 'v' }, `${s.capitalLost} / ${s.capitalDeployed}`),
+        el('span', {}, 'Units deployed'), el('span', { class: 'v' }, String(s.deployed)),
+        el('span', {}, 'Units destroyed'), el('span', { class: 'v' }, String(s.destroyed)),
+        el('span', {}, 'Capital units lost'), el('span', { class: 'v' }, `${s.capitalLost} / ${s.capitalDeployed}`),
         el('span', {}, 'Damage inflicted'), el('span', { class: 'v' }, fmtNum(s.damageDealt)),
-        el('span', {}, 'Hull damage received'), el('span', { class: 'v' }, fmtNum(s.damageTaken)),
+        el('span', {}, 'Structural damage'), el('span', { class: 'v' }, fmtNum(s.damageTaken)),
         el('span', {}, 'Rounds / bursts fired'), el('span', { class: 'v' }, fmtNum(s.shotsFired)),
         el('span', {}, 'Hit rate'), el('span', { class: 'v' }, `${fmtNum((100 * s.hits) / Math.max(1, s.shotsFired))}%`),
-        el('span', {}, 'Fleet survival'), el('span', { class: 'v' }, `${fmtNum(s.survivalPercent)}%`),
+        el('span', {}, 'Force survival'), el('span', { class: 'v' }, `${fmtNum(s.survivalPercent)}%`),
         el('span', {}, 'Tactical effectiveness'), el('span', { class: 'v' }, fmtNum(s.tacticalEffectiveness, 1)),
       ]),
+      el('small', {class:'dim'},'Totals exclude fighters. The breakdown includes them.'),
       el('table', { style: { marginTop: '10px' } }, [
-        el('thead', {}, el('tr', {}, [el('th', {}, 'Class'), el('th', {}, 'Lost / Deployed')])),
+        el('thead', {}, el('tr', {}, [el('th', {}, 'Unit type'), el('th', {}, 'Lost / Deployed')])),
         el('tbody', {}, Object.values(s.lossesByClass).map((c) => el('tr', {}, [el('td', {}, c.name), el('td', { class: 'num' }, `${c.lost} / ${c.deployed}`)]))),
       ]),
     ]);

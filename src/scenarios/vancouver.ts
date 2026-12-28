@@ -2,6 +2,7 @@ import { v3 } from '@/core/vec3';
 import type { ScenarioDef } from './index';
 import type { FleetSpec } from '@/simulation/types';
 import { CITY_SITES, LAST_LIFT } from '@/simulation/vancouver';
+import { allowedGarrison, homeGuardFleets } from '@/simulation/homeGuard';
 
 const objective = 'Keep the harbour open until the last evacuation flight clears at 01:30. Stop the walkers before they reach the terminal.';
 export const vancouver: ScenarioDef = {
@@ -27,7 +28,12 @@ export const vancouver: ScenarioDef = {
     {id:'batteries',label:'Planetary defence guns',kind:'extrapolation',default:'ring',description:'City defences.',choices:[
       {id:'ring',label:'Aurora network · 4 guns',description:'Four fortified towers cover the harbour and outer districts.'},
       {id:'pair',label:'Waterfront · 2 guns',description:'Only the two waterfront guns remain online.'},
-      {id:'off',label:'Grid offline',description:'Defend the city with the fleet alone.'},
+      {id:'off',label:'Grid offline',description:'The Aurora towers are offline.'},
+    ]},
+    {id:'garrison',label:'Ground forces',kind:'extrapolation',default:'off',description:'Alliance support along the waterfront. Strict lore disables ground forces.',choices:[
+      {id:'off',label:'No ground forces',description:'Leave the streets clear of Alliance units.'},
+      {id:'guard',label:'Home Guard · 12 units',description:'Six hover armour units patrol the waterfront with four bastions and two mass field artillery posts.'},
+      {id:'apex',label:'APEX · 16 units (AU)',description:'Add two ME-field silos and two HADES launchers to the Home Guard. Canon timelines retain the regular guard.'},
     ]},
     {id:'flagship',label:'Escort flagship',kind:'au',default:'standard',description:'Alternate timeline support.',choices:[
       {id:'standard',label:'Standard escort',description:'Keep the regular Alliance dreadnoughts.'},
@@ -64,8 +70,10 @@ export const vancouver: ScenarioDef = {
       position:v3(0,8,14),heading:v3(0,0,-1),
       ships:[{classId:'reaper_capital',count:ws.assault==='air'?2:1},{classId:'reaper_destroyer',count:ws.assault==='air'?10:5}],
     });
+    const garrison = allowedGarrison(ws.garrison, rules);
+    fleets.push(...homeGuardFleets(garrison));
     return {id:'vancouver-'+rules.id+'-'+seed, name:'Vancouver • Last flight',scenarioId:'vancouver',seed,rules,
       fleets,environment:'earth_orbit',maxDuration:LAST_LIFT,objective,perspectiveSide:'A',
-      worldState:{...ws, surface_site:'vancouver',theatre_layout:'legacy_plane',timeLimit:'on'}};
+      worldState:{...ws, garrison,surface_site:'vancouver',theatre_layout:'legacy_plane',timeLimit:'on'}};
   },
 };

@@ -1,5 +1,6 @@
 import { assertShipCounts } from './types';
 import { isUniqueHull } from './uniqueHulls';
+import { GUARD_LABEL, guardKind, guardStats, guardMount, fitGuardMount } from './homeGuard';
 import { assertLoreCompatible } from '@/timelines/lore';
 import { SHIP_CLASSES } from '@/data/ships';
 import { WEAPONS } from '@/data/weapons';
@@ -110,12 +111,15 @@ export function resolveQuickBattle(config: BattleConfig): QuickBattleReport {
       if (!cls)throw new Error('Unknown ship class in quick resolver: '+spec.classId);
       if (cls.faction!==fleet.faction)throw new Error('Fleet/class faction mismatch: '+spec.classId);
       const stats=applyRulesToShip(cls,rules);
+      const guard = guardKind({fleetId:fleet.id});
+      const local = guard ? guardStats(guard,stats,cls.pointValue) : undefined;
       let damagePerSecond=0;
       let shotsPerSecond=0;
-      for(const hp of cls.hardpoints){
-        const base=WEAPONS[hp.weaponId];
+      for(const hp of guard ? cls.hardpoints.slice(0,1) : cls.hardpoints){
+        const base=WEAPONS[guard ? guardMount(guard) : hp.weaponId];
         if(!base)throw new Error('Unknown hardpoint weapon: '+hp.weaponId);
         const w=applyRulesToWeapon(base,fleet.faction,cls,rules,WEAPONS);
+        if (guard) fitGuardMount(guard,w);
         // Forward firing opportunities + weapon range, not arbitrary fire every tick.
         const arc=clamp(w.arc/160,0.28,1);
         const beams=w.beamDuration??1;
@@ -130,10 +134,13 @@ export function resolveQuickBattle(config: BattleConfig): QuickBattleReport {
       }
       // Barriers are vulnerable to different energy types, but cannot be
       // assigned a unique opposing weapon during a fast analytical estimate.
-      const endurance=Math.max(1,stats.hull+stats.armour*5+stats.barriers*0.82);
-      const group = {classId:cls.id,name:cls.name,count,side:fleet.side,
+      const body = local ?? stats;
+      const endurance=Math.max(1,body.hull+body.armour*5+body.barriers*0.82);
+      const group = {classId:guard ? fleet.id : cls.id,
+        name:guard ? GUARD_LABEL[guard] : fleet.id === 'van-grid' ? 'Aurora tower' : cls.name,
+        count,side:fleet.side,
         power:damagePerSecond*count,
-        endurance:Math.max(1,endurance),pointValue:cls.pointValue,role:cls.role};
+        endurance:Math.max(1,endurance),pointValue:local?.pointValue ?? cls.pointValue,role:local?.role ?? cls.role};
       groups.push(group);
       // The estimator has no live reinforcement callbacks. Use the earliest
       // scheduled deployment across both teams, preserving roster order on ties.

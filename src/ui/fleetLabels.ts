@@ -1,7 +1,7 @@
 import { set, v3, type Vec3 } from '@/core/vec3';
 
-export type OverlayDetail = 'auto' | 'ships' | 'fleets';
-export type ResolvedOverlayDetail = Exclude<OverlayDetail, 'auto'>;
+export type OverlayDetail = 'auto' | 'dots' | 'ships' | 'fleets';
+export type ResolvedOverlayDetail = Exclude<OverlayDetail, 'auto' | 'dots'>;
 
 export interface FleetLabelShip {
   fleetId: string;
@@ -56,12 +56,13 @@ export function summariseFleetLabels<T extends FleetLabelShip>(ships: readonly T
 
 /** A casualty or arrival near the boundary must not flicker all annotations. */
 export function resolveOverlayDetail(requested: OverlayDetail, previous: ResolvedOverlayDetail, liveShips: number): ResolvedOverlayDetail {
-  if (requested !== 'auto') return requested;
+  if (requested !== 'auto' && requested !== 'dots') return requested;
   return liveShips >= 80 || previous === 'fleets' && liveShips >= 64 ? 'fleets' : 'ships';
 }
 
 export const OVERLAY_DETAIL_LABELS: Record<OverlayDetail, string> = {
   auto: 'Auto · adapt to zoom and fleet density',
-  ships: 'Individual ship labels',
-  fleets: 'Fleet names and ship counts',
+  dots: 'Colour-coded dots · names on hover',
+  ships: 'Individual unit labels',
+  fleets: 'Fleet names and unit counts',
 };

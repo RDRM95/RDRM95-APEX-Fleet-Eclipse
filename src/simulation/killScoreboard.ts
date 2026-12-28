@@ -1,3 +1,4 @@
+import { GUARD_LABEL } from './homeGuard';
 import { SHIP_CLASSES } from '@/data/ships';
 import type { BattleEvent, Side } from './types';
 
@@ -44,7 +45,7 @@ export class ShipKillScoreboard {
       const event = events[i];
       if (event.type !== 'ship_destroyed' || this.seenShips.has(event.shipId)) continue;
       this.seenShips.add(event.shipId);
-      const key = [event.side, event.faction, event.classId].join('\u0000');
+      const key = [event.side, event.faction, event.installation ?? event.classId].join('\u0000');
       let row = this.counts.get(key);
       if (!row) {
         const definition = SHIP_CLASSES[event.classId];
@@ -52,7 +53,7 @@ export class ShipKillScoreboard {
           side: event.side,
           faction: event.faction,
           classId: event.classId,
-          className: definition?.shortName || definition?.name || event.classId.replaceAll('_', ' '),
+          className: event.installation==='aurora' ? 'Aurora tower' : event.installation ? GUARD_LABEL[event.installation] : definition?.shortName || definition?.name || event.classId.replaceAll('_', ' '),
           destroyed: 0,
         };
         this.counts.set(key, row);

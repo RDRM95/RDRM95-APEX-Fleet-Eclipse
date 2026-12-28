@@ -1,3 +1,4 @@
+import { allowedGarrison, GUARD_LABEL, guardKind, type Garrison } from '@/simulation/homeGuard';
 import { CONVERGENCE, CONVERGENCE_RULES } from '@/scenarios/convergence';
 import { freshSeed } from '@/core/rng';
 import { missionLocation } from '@/rendering/locations';
@@ -8,13 +9,17 @@ import { stageThreeDimensionalTheatre } from '@/scenarios/theatre';
 import { getShipClass } from '@/data/ships';
 import { resolveQuickBattle, type QuickBattleReport } from '@/simulation/quickBattle';
 
-export function renderBriefing(app: App, params?: { scenarioId?: string }): HTMLElement {
+export function renderBriefing(app: App, params?: { scenarioId?: string; garrison?:Garrison; seed?:number; timeline?:string }): HTMLElement {
   let scenarioId = params?.scenarioId ?? app.prefs.lastScenarioId;
   if (!SCENARIOS.some((s) => s.id === scenarioId) || scenarioId === 'custom') scenarioId = 'battle_of_earth';
   let scenario = getScenario(scenarioId);
-  let timelineId = scenario.id === CONVERGENCE ? CONVERGENCE_RULES : app.prefs.lastTimelineId;
-  let seed = freshSeed();
+  let timelineId = scenario.id === CONVERGENCE ? CONVERGENCE_RULES : params?.timeline ?? app.prefs.lastTimelineId;
+  let seed = params?.seed ?? freshSeed();
   let worldState = defaultWorldState(scenario);
+  const setGuard = () => {
+    if (scenario.id==='vancouver') worldState.garrison = allowedGarrison(params?.garrison ?? 'guard', app.getTimeline(timelineId));
+  };
+  setGuard();
   let theatreLayout: 'multi_axis' | 'three_dimensional' | 'legacy_plane' = 'multi_axis';
 
   /** Campaign-linked scenarios receive the saved war's fleets through world state. */
@@ -98,6 +103,7 @@ export function renderBriefing(app: App, params?: { scenarioId?: string }): HTML
     estimatedOutput.style.display = 'none';
     lastEstimate = null;
     const rules = app.getTimeline(timelineId);
+    if (scenario.id==='vancouver') worldState.garrison = allowedGarrison(worldState.garrison,rules);
     const needsCrossover = scenario.id === CONVERGENCE && rules.category === 'canon';
     launchButton.disabled = needsCrossover || (!!rules.strictLore && !!scenario.auOnly);
     instantButton.disabled = launchButton.disabled;
@@ -109,7 +115,11 @@ export function renderBriefing(app: App, params?: { scenarioId?: string }): HTML
         .map((f) =>
           el('div', { class: 'entry-block' }, [
             el('b', {}, f.name + (f.arrivalTime ? ` (arrives by T+${f.arrivalTime}s)` : '')),
-            el('div', { class: 'dim mono', style: { fontSize: '11px', marginTop: '4px' } }, f.ships.map((s) => `${s.count}× ${getShipClass(s.classId).name}`).join(' · ')),
+            el('div', { class: 'dim mono', style: { fontSize: '11px', marginTop: '4px' } }, f.ships.map(s => {
+              const guard=guardKind({fleetId:f.id});
+              const label=guard?GUARD_LABEL[guard]:f.id==='van-grid'?'Aurora tower':getShipClass(s.classId).name;
+              return s.count+'× '+label;
+            }).join(' · ')),
           ]),
         );
 
@@ -118,6 +128,7 @@ export function renderBriefing(app: App, params?: { scenarioId?: string }): HTML
         app.playUi('ui_click');
         scenario = s;
         worldState = defaultWorldState(s);
+        setGuard();
         if (s.auOnly && s.recommendedRules.length > 0 && !s.recommendedRules.includes(timelineId)) timelineId = s.recommendedRules[0];
         render();
       } }, [s.name, s.auOnly ? el('span', { class: 'tag' }, 'AU') : null]),
@@ -146,14 +157,14 @@ export function renderBriefing(app: App, params?: { scenarioId?: string }): HTML
 
     const worldStateControls = (scenario.worldState ?? [])
       .filter(o => scenario.id !== 'vancouver' || (o.id !== 'flagship' || (rules.category !== 'canon' && !rules.strictLore)) &&
-        (o.id !== 'batteries' || !rules.strictLore))
+        (!['batteries','garrison'].includes(o.id) || !rules.strictLore))
       .map((o) =>
       el('label', { class: 'field' }, [
         el('span', {}, [o.label, ' ', el('span', { class: `badge ${o.kind === 'player_dependent' ? 'inferred' : o.kind === 'au' ? 'au' : 'estimate'}` }, o.kind.replace('_', ' '))]),
         el('select', { 'data-option': o.id, onchange: (e: Event) => {
           worldState = { ...worldState, [o.id]: (e.target as HTMLSelectElement).value };
           render();
-        } }, o.choices.map((c) => el('option', { value: c.id, selected: (worldState[o.id] ?? o.default) === c.id, title: c.description }, c.label))),
+        } }, o.choices.filter(c => o.id!=='garrison' || c.id!=='apex' || rules.category!=='canon').map((c) => el('option', { value: c.id, selected: (worldState[o.id] ?? o.default) === c.id, title: c.description }, c.label))),
         el('small', {}, o.choices.find((c) => c.id === (worldState[o.id] ?? o.default))?.description ?? ''),
       ]),
     );
@@ -171,8 +182,8 @@ export function renderBriefing(app: App, params?: { scenarioId?: string }): HTML
             el('div', { class:'mono' }, scenario.subtitle),
           ]),
           el('div', { class:'force-count' }, [
-            el('span',{},['Allied hulls ',el('b',{},count('A'))]),
-            el('span',{},['Hostile hulls ',el('b',{},count('B'))]),
+            el('span',{},['Allied units ',el('b',{},count('A'))]),
+            el('span',{},['Hostile units ',el('b',{},count('B'))]),
           ]),
           el('p', {}, scenario.description),
           ...scenario.briefing.map((b) => el('p', { style: { borderLeft: '2px solid var(--line)', paddingLeft: '10px' } }, b)),

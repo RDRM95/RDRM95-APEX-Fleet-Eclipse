@@ -1,0 +1,111 @@
+/* One still from each playable theatre. Only the selected sector has a background. */
+#ui .sol-plan {
+  display:grid; grid-template-rows:auto 1fr auto; isolation:isolate;
+  background:#030c18; padding:0 clamp(20px,5cqw,140px); overflow:auto;
+  color:#f2f9ff; --tint:#77e4ff; font-size:clamp(13px,min(1.14cqw,1.97cqh),26px);
+}
+.sol-photo { position:absolute; inset:0; z-index:-1; background-position:right 32cqw top 38%; background-size:auto 100%;background-repeat:no-repeat }
+.sol-photo::after {content:'';position:absolute;inset:0;background:linear-gradient(180deg,#020d1be6 0%,#030e210d 29%,#030a1408 43%,#041121bb 69%,#030c18 95%),linear-gradient(90deg,#0410206b,transparent 45%,#04101b 68%,#030c18)}
+.sol-plan[data-sector=luna] .sol-photo {background-size:auto 90%;background-position:right 30cqw top 0}
+.sol-plan[data-sector=orbit] .sol-photo {background-position:right 31cqw top 50%; background-size:auto 100%}
+.sol-plan header,.sol-plan main,.sol-plan nav,.sol-totals,.sol-modes,.sol-go{display:flex;align-items:center}
+.sol-plan header {padding:1.35em 0;gap:1.6em;border-bottom:1px solid #92daff42}
+.sol-plan header b{font:600 1.4em var(--head);letter-spacing:.08em;text-transform:uppercase}
+.sol-plan header span,.sol-type,.sol-eyebrow,.sol-totals span,.sol-plan nav small {
+  font:500 .78em var(--mono);color:var(--tint);letter-spacing:.15em;text-transform:uppercase;
+}
+.sol-plan header span {margin-left:auto;color:#ffc477}
+.sol-plan button {cursor:pointer;border:1px solid #80cdf449;padding:.78em 1em;background:#0b1d30dc;color:#e1f2ff;
+ font:600 1em var(--head);letter-spacing:.07em;text-transform:uppercase}
+.sol-plan button:hover,.sol-plan button:focus-visible{background:#154362;border-color:var(--tint)}
+.sol-plan main {justify-content:space-between;gap:2em;padding:1.5em 0}
+.sol-mission {align-self:flex-end;width:48%; padding-bottom:1em;text-shadow:0 2px 10px #04101f}
+.sol-type,.sol-eyebrow{display:flex;align-items:center;gap:.9em}
+.sol-type:before,.sol-eyebrow:before{content:'';width:2.6em;height:2px;background:currentColor}
+.sol-type {color:#ffcb89;font-size:.85em;white-space:pre}
+.sol-plan .sol-mission h1 {font:600 clamp(50px,6.3cqw,160px)/1 var(--head);text-transform:uppercase;letter-spacing:-.018em;margin:.16em 0}
+.sol-mission p {font:500 1.18em/1.38 var(--sans);max-width:28em;margin:0 0 1.6em;color:white;text-wrap:pretty}
+.sol-totals {gap:1.35em}
+.sol-totals span {display:grid;gap:.44em;letter-spacing:.1em;color:#b3cbe0;min-width:6em}
+.sol-totals strong {font:500 2.5em/1 var(--head);color:#d0f1ff}
+.sol-totals span:last-child strong {color:#ff9485}
+.sol-plan aside {width:min(40cqw,31em);padding:1.65em 1.85em 1.85em;background:linear-gradient(115deg,#112840ee,#041221f7);
+ border-top:2px solid var(--tint);box-shadow:0 .8em 2em #0003;clip-path:polygon(0 0,100% 0,100% calc(100% - 1em),calc(100% - 1em) 100%,0 100%)}
+.sol-plan aside h2 {font:600 2em/1.1 var(--head);letter-spacing:.02em;text-transform:uppercase;color:white;margin:.25em 0 .56em}
+.sol-plan .sol-modes[hidden] {display:none}
+.sol-modes {margin-bottom:.7em}
+.sol-modes button {flex:1;white-space:nowrap;font-size:.9em;padding:.66em .32em}
+.sol-modes button[aria-pressed=true] {color:#aeedff;background:#184360;border-color:#65c9f5}
+.sol-table > div {display:grid;grid-template-columns:.85em 1fr auto 1.8em;align-items:center;gap:.62em;border-bottom:1px solid #bbe1ff26;padding:.56em 0}
+.sol-table i,.sol-dock i {display:inline-block; width:.58em;height:.58em; border-radius:50%;background:var(--contact);box-shadow:0 0 .55em color-mix(in srgb,var(--contact) 54%,transparent)}
+.sol-table b {font:500 1.04em var(--sans)}
+.sol-table strong {font:500 1em var(--mono);text-align:right;color:var(--contact)}
+.sol-table small {font:400 .86em var(--sans);color:#a6c1d6}
+.sol-keys {color:#bbd1e5;font:400 .91em/1.38 var(--sans);margin:1.1em 0}
+.sol-go {gap:.7em}
+.sol-go button {flex:1}
+.sol-go button:last-child {flex:1.45;background:#ffc376;color:#18161b;border-color:transparent}
+.sol-go button:last-child:hover {background:#ffdc9e}
+.sol-plan nav {gap:1.1em;padding-bottom:3.8cqh}
+.sol-plan nav button {flex:1;display:grid;text-align:left;grid-template-columns:auto 1fr;align-items:center;column-gap:1.25em;row-gap:.12em;padding:.98em 1.4em}
+.sol-plan nav button[aria-pressed=true] {background:linear-gradient(100deg,#15435b,#11263c);border-color:#7fdcf3;box-shadow:inset 0 .18em var(--tint)}
+.sol-plan nav span {font:500 .95em var(--mono);color:#8eb9d6;grid-row:span 2}
+.sol-plan nav b {font:600 1.33em var(--head);letter-spacing:.06em}
+.sol-plan nav small {color:#9cbdd6;font-size:.72em}
+@container (max-aspect-ratio: 3/2) { .sol-plan aside {width:46cqw} }
+@container (max-height: 740px) or (min-aspect-ratio: 2/1) {
+  .sol-plan main{padding:.85em 0}
+  .sol-plan header{padding:.72em 0}
+  .sol-plan aside {padding:1em 1.4em 1.2em}
+  .sol-table > div{padding:.45em 0}
+  .sol-plan nav button{padding:.66em 1em}
+  .sol-keys {margin:.8em 0}
+}
+@container(max-width: 930px){.sol-table small {display:none}.sol-table>div{grid-template-columns:.9em 1fr auto}.sol-totals{gap:.65em}}
+@container(max-width: 735px){
+ .sol-plan main{flex-direction:column;gap:1em}.sol-plan .sol-mission,.sol-plan aside{width:100%}
+ .sol-plan nav span,.sol-plan nav small,.sol-plan header span{display:none}
+ .sol-plan nav{gap:.38em;grid-row:2;align-self:start;padding-bottom:0}
+ .sol-plan nav button{display:block;text-align:center;font-size:.73em;padding:.75em .15em}
+ #ui .sol-plan{grid-template-rows:auto auto 1fr; padding:0 12px}
+ .sol-type{white-space:normal}.sol-mission{margin-top:2em}
+ .sol-totals span{min-width:4.5em}
+}
+
+.hud .sol-dock {
+ position:absolute;right:var(--gutter);top:var(--hud-right-top,125px);width:15.8em;
+ background:linear-gradient(117deg,#0b2036ed,#050e1bed);pointer-events:auto;
+ border:1px solid #87c3f041;border-top:2px solid #89d7f4;box-shadow:0 4px 12px #00102144;
+ font:500 var(--unit)/1.2 var(--sans); color:#e7f4ff;
+ max-height:calc(100% - var(--hud-right-top,125px) - 110px);overflow:auto;scrollbar-width:thin;
+}
+.hud .sol-dock button {cursor:pointer; text-align:left; padding:.48em .74em; background:none;color:inherit;border:0;font:inherit}
+.hud .sol-dock header{display:flex;align-items:center;border-bottom:1px solid #96cafc36}
+.hud .sol-dock header button,.hud .sol-current button {text-transform:uppercase;letter-spacing:.08em;font:500 1em var(--head);color:#8ed9ff}
+.hud .sol-dock .sol-fold {flex:1; color:#fbe6c1;display:flex;justify-content:space-between;gap:.5em}
+.sol-dock .sol-fold span::after{content:'−'}
+.sol-dock.folded .sol-fold span::after{content:'+'}
+.sol-dock.folded > :not(header),.sol-dock [hidden],.hud.panels-open .sol-dock,.hud.fc-open .sol-dock{display:none}
+.hud .sol-dock .sol-groups button {width:100%;display:grid;align-items:center;grid-template-columns:.8em 1fr auto;gap:.35em;
+  border-left:2px solid transparent;min-height:2.3em}
+.hud .sol-dock .sol-groups button[aria-pressed=true] {border-color:var(--contact);background:#25537687}
+.hud .sol-dock button:hover:enabled {background:#458fc852}
+.hud .sol-dock button:disabled {opacity:.47;cursor:default}
+.hud .sol-dock button:disabled b {text-decoration:line-through}
+.sol-dock .sol-groups b {font:500 1.04em var(--sans)}
+.sol-dock .sol-groups span {color:var(--contact);font:500 .92em var(--mono)}
+.sol-key {padding:.56em .9em;display:flex;justify-content:space-between;letter-spacing:.06em;text-transform:uppercase;
+  font:500 .88em var(--mono);color:#95cfff;border-top:1px solid #90c3e630}
+.sol-key span:last-child {color:#ff8e82}
+.sol-current {display:grid;padding:.6em .82em;color:#b5daf2;border-top:1px solid #90c3e630}
+.hud .sol-current button {padding:.5em 0 0;color:#ffd79c}
+@container(max-width:840px){.hud .sol-dock {width:13.8em;font-size:11px; max-height:calc(100% - var(--hud-right-top,125px) - 154px)}}
+@container (max-aspect-ratio: 5/4){
+  .sol-plan[data-sector] .sol-photo {background-size:auto 70%;background-position:67% 20%}
+}
+@container (min-aspect-ratio: 21/10) {
+  .sol-plan[data-sector] .sol-photo {background-size:75% auto;background-position:left center}
+}
+@container (max-width:735px){
+  .sol-plan[data-sector] .sol-photo{background-size:auto 74%;background-position:60% top}
+}

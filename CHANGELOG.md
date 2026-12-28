@@ -1,5 +1,12 @@
 # Changelog
 
+## Eclipse 07 · Sol defence · 1.6.0 preview
+
+- Added a Prime APEX setup screen for Vancouver, Luna and Earth orbit, with direct access to the existing editors.
+- Added five surface unit types, patrols, walker collisions, firing effects, persistent wrecks and orbiting close-up cameras.
+- Added a colour-coded tactical overlay, visible defence counts, numbered installation names and separate results for each ground unit type.
+- Preserved older scenario defaults and fleet benchmarks. The live update channel remains separate from this preview.
+
 ## Unreleased — Normandy, and fire discipline
 
 - Reapers, and anyone else, no longer go after Normandy while there are other ships to fight. At most two ships fire on her at once. Order an attack on her and it is obeyed.

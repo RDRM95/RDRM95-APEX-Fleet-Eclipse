@@ -1,4 +1,6 @@
 import type { ShipRole } from '@/data/types';
+import { SHIP_CLASSES } from '@/data/ships';
+import { isFixedDefence } from './defence';
 
 /** Original procedural names and callsigns in each faction's naming style.
  * These are presentation labels, not a canonical roster. This module must not
@@ -166,6 +168,22 @@ export class ShipNameGenerator {
       // Explicit duplicates are retained as requested, not silently renamed.
       this.used.add(key(request.explicitName));
       return request.explicitName;
+    }
+    // A station can share a dreadnought's combat role without commissioning
+    // as a vessel. Number installations across fleets, sites and later waves.
+    const id = request.classId;
+    if (id && Object.hasOwn(SHIP_CLASSES,id) && isFixedDefence(id)) {
+      const cls = SHIP_CLASSES[id];
+      const label = id === 'alliance_orbital_station' ? 'Orbital station'
+        : id === 'unsc_moncton' ? 'Moncton platform' : cls.shortName ?? cls.name;
+      const counter = 'installation:' + id;
+      let ordinal = this.next.get(counter) ?? 1;
+      let name: string;
+      do { name = label + ' ' + String(ordinal++).padStart(2,'0'); }
+      while (this.used.has(key(name)));
+      this.next.set(counter,ordinal);
+      this.used.add(key(name));
+      return name;
     }
     if (request.faction === 'reaper') {
       const name = request.reaperFallback ?? 'Reaper';

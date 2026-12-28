@@ -1,3 +1,5 @@
+import { isFixedDefence } from '@/simulation/defence';
+import { isSurfaceGun } from '@/simulation/surface';
 import { isUniqueHull } from '@/simulation/uniqueHulls';
 import { portrait } from '../portraits';
 import type { App } from '../app';
@@ -9,12 +11,15 @@ import { FACTIONS } from '@/data/factions';
 import { applyRulesToShip, applyRulesToWeapon } from '@/timelines/rules';
 import type { ShipClassDef } from '@/data/types';
 
+const roleName = (c:ShipClassDef) => isSurfaceGun(c.id) ? 'Surface defence'
+  : isFixedDefence(c.id) ? 'Orbital defence' : c.role.replaceAll('_',' ');
+
 export function renderDatabase(app: App, preview?: { ship: string; pose: string | null; expand: boolean }): HTMLElement {
   const rules = app.currentRules();
   const strictLore = 'strictLore' in rules && rules.strictLore === true;
   const requested = preview && SHIP_CLASS_LIST.find(ship => ship.id === preview.ship);
   let current: ShipClassDef = requested ?? SHIP_CLASS_LIST[0];
-  const nav = el('nav', { class: 'codex-nav scroll', 'aria-label': 'Ship classes' });
+  const nav = el('nav', { class: 'codex-nav scroll', 'aria-label': 'Unit types' });
   const bodyPane = el('div', { class: 'codex-body scroll' });
   const yard = createShipyard(requested ? preview : undefined);
   const seconds = (value: number): string => `${fmtNum(value, 2)} s`;
@@ -44,7 +49,7 @@ export function renderDatabase(app: App, preview?: { ship: string; pose: string 
       el('header', { class: 'yard-heading' }, [
         el('h2', { 'aria-live': 'polite' }, c.name),
         el('div', { class: 'dim mono', 'data-crew-rule': c.id === 'normandy_sr2' ? 'first' : undefined },
-          `${f.name.toUpperCase()} · ${c.role.replaceAll('_', ' ').toUpperCase()}${identity}`),
+          `${f.name.toUpperCase()} · ${roleName(c).toUpperCase()}${identity}`),
       ]),
       yard.host,
       el('p', {}, [provenanceBadge(c.designProvenance.provenance), ' ', c.designProvenance.value]),
@@ -53,7 +58,7 @@ export function renderDatabase(app: App, preview?: { ship: string; pose: string 
         el('thead', {}, el('tr', {}, [el('th', {}, 'Statistic'), el('th', {}, 'Catalogue baseline'), el('th', {}, `${rules.name}`)])),
         el('tbody', {}, [
           statRow('Length', c.lengthM, c.lengthM.value, ' m'),
-          statRow('Hull integrity', c.hull, eff.hull),
+          statRow(isFixedDefence(c.id) ? 'Structural integrity' : 'Hull integrity', c.hull, eff.hull),
           statRow('Armour', c.armour, eff.armour),
           statRow('Kinetic barriers', c.barriers, eff.barriers),
           statRow('Barrier regen /s', c.barrierRegen, eff.barrierRegen),
@@ -116,13 +121,13 @@ export function renderDatabase(app: App, preview?: { ship: string; pose: string 
   };
 
   const factions = [...new Set(SHIP_CLASS_LIST.map((c) => c.faction))];
-  const search = el('input', { type: 'search', placeholder: 'Find a ship or role', 'aria-label': 'Search ships', 'data-yard-search': '' });
+  const search = el('input', { type: 'search', placeholder: 'Find a unit or role', 'aria-label': 'Search units', 'data-yard-search': '' });
   const faction = el('select', { 'aria-label': 'Filter by faction', 'data-yard-faction': '' }, [
     el('option', { value: '' }, 'All factions'),
     factions.map(fid => el('option', { value: fid }, FACTIONS[fid].name)),
   ]);
   const count = el('span', { class: 'yard-count', 'aria-live': 'polite' });
-  const empty = el('p', { hidden: true }, 'No ships match these filters.');
+  const empty = el('p', { hidden: true }, 'No units match these filters.');
   const entries: { ship: ShipClassDef; button: HTMLButtonElement; terms: string }[] = [];
   const headings = new Map<string, HTMLElement>();
   for (const fid of factions) {
@@ -136,7 +141,7 @@ export function renderDatabase(app: App, preview?: { ship: string; pose: string 
         renderEntry();
       } }, [portrait(c.id),el('span',{},c.name)]);
       nav.append(button);
-      entries.push({ ship: c, button, terms: [c.name, c.id, c.shortName, c.name.replace(/SR-/gi, 'SR'), c.id === 'normandy_sr2' ? 'Shepard Joker hero' : c.id === 'utah_sr4' ? 'Garrus calibrations' : '', c.role, FACTIONS[fid].name, isUniqueHull(c.id) ? 'unique named' : ''].join(' ').toLowerCase() });
+      entries.push({ ship: c, button, terms: [c.name, c.id, c.shortName, c.name.replace(/SR-/gi, 'SR'), c.id === 'normandy_sr2' ? 'Shepard Joker hero' : c.id === 'utah_sr4' ? 'Garrus calibrations' : '', roleName(c), FACTIONS[fid].name, isUniqueHull(c.id) ? 'unique named' : ''].join(' ').toLowerCase() });
     }
   }
   nav.append(empty);

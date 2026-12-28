@@ -1,5 +1,6 @@
 import * as T from 'three';
 import type { ShipState } from '@/simulation/types';
+import { GUARD_SPECS, guardKind } from '@/simulation/homeGuard';
 import { CITY_SITES } from '@/simulation/vancouver';
 import { walkerBeat } from './stride';
 import { CityCollapse, CityLot, type CityBlock as Block } from './cityCollapse';
@@ -10,6 +11,24 @@ import { sceneDefines, SCENE_COLOUR_GLSL } from './sceneColour';
  * opens onto Burrard Inlet and the North Shore beyond it. */
 type Quality = 'low' | 'medium' | 'high' | 'ultra';
 const sun = new T.Vector3(.35, .22, .91).normalize();
+/** Cut out the two downtown blocks. A single 300 km plane crossing the
+ * near clip can write ocean depth in front of the road in a street view.
+ * Keep the inlet and outer water in one batch with a small overlap at the quays. */
+function inletGeometry() {
+  const points:number[]=[];
+  const tile=(left:number,right:number,near:number,far:number)=>{
+    const y=-.045;
+    points.push(left,y,near, left,y,far, right,y,far, left,y,near, right,y,far, right,y,near);
+  };
+  tile(-1500,1500,-1500,-99.9);
+  tile(-1500,1500,19.9,1500);
+  tile(-1500,-92.4,-99.9,19.9);
+  tile(92.4,1500,-99.9,19.9);
+  tile(-7.6,7.6,-99.9,19.9);
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(points,3));
+  return geometry;
+}
 const preamble = /* glsl */ `
   #include <logdepthbuf_pars_fragment>
   ${SCENE_COLOUR_GLSL}
@@ -179,6 +198,10 @@ const cityVertex = /* glsl */ `
       float dir=feature.x<11.5?1.:-1.;
       wp.x+=mod(m[3].x+dir*clock*.52+8.3,16.6)-8.3-m[3].x;
     }
+    if(feature.x==14.){
+      // Three tapered crowns form each conifer in the promenade batch.
+      wp.xz=m[3].xz+(wp.xz-m[3].xz)*(position.y>0.?.09:1.);
+    }
     if(feature.x==13.){
       float dir=sign(m[3].x);
       wp.z+=mod(m[3].z+dir*clock*.235+25.,42.)-25.-m[3].z;
@@ -306,7 +329,13 @@ const facade = /* glsl */ `
       col*=.59+.41*above;
     } else if(style<6.5) col=vec3(.29,.35,.45)+.52*light;
     else if(style<7.5) col=ice;
-    else if(style<8.5) col=gold;
+    else if(style<8.5){
+      col=gold;
+      if(dim.z>100.){
+        float lens=smoothstep(.02,.074,abs(fract(wp.z*3.2)-.5));
+        col=mix(vec3(.085,.094,.12),gold,.69*lens);
+      }
+    }
     else if(style<9.5) col=vec3(.92,.085,.03)*(.48+.52*step(.67,fract(clock*.64+seed)));
     else if(style<10.5) col=vec3(.79,.81,.855)+.22*light;
     else if(style<=13.5){
@@ -315,8 +344,39 @@ const facade = /* glsl */ `
       if(abs(local.y/dim.y)<.22&&abs(n.y)<.6)col=mix(ice,gold,seed)*(.43+.5*step(.21,fract(bar*9.)));
       if(abs(bar)>.445)col=bar<0.?vec3(1.,.06,.021):vec3(.76,.91,1.);
     }
-    else if(style<14.5)col=vec3(.047,.13,.123)+light*.14;
-    else col=vec3(.073,.086,.123)+light*.25;
+    else if(style<14.5){
+      float fir=texture2D(field,wp.xy*1.67+wp.z*.91).r;
+      float tone=.66+.38*fir+.34*(local.y/dim.y);
+      col=(vec3(.045,.143,.129)+.084*seed+light*vec3(.16,.11,.055))*tone;
+    }
+    else if(style<15.5)col=vec3(.073,.086,.123)+light*.25;
+    else {
+      // A level service apron set into the streets below the garrison.
+      vec2 a=local.xz/dim.xz;
+      vec2 u=abs(a);
+      float ring=max(max(u.x,u.y),dot(u,vec2(.7071)));
+      bool lane=style>16.5;
+      if(!lane&&ring>.499)discard;
+      vec2 tile=abs(fract(local.xz/.144)-.5);
+      float edge=max(tile.x,tile.y);
+      float seam=smoothstep(.46,.50,edge);
+      float grain=texture2D(field,wp.xz*.185).g;
+      float value=.11+.055*grain-.061*seam;
+      col=vec3(.82,.98,1.29)*value;
+      if(lane){
+        float dash=step(.38,fract(wp.z*3.))*smoothstep(.368,.386,u.x)*(1.-smoothstep(.40,.41,u.x));
+        col+=mix(vec3(.46,.51,.57),gold,step(.8,fract(wp.z*.6)))*dash;
+        col+=vec3(.14,.15,.16)*smoothstep(.46,.47,u.x);
+      } else {
+        float ang=atan(a.y,a.x)*1.2732395;
+        float mark=abs(fract(ang+.5)-.5);
+        float band=1.-smoothstep(.009,.012,abs(ring-.389));
+        col+=vec3(.42,.46,.51)*band*step(.14,mark);
+        col+=ice*band*(1.-step(.054,mark));
+        col+=.21*vec3(.32,.36,.45)*smoothstep(.428,.458,ring);
+        col+=gold*.72*step(.38,mark)*(1.-smoothstep(.006,.010,abs(ring-.457)));
+      }
+    }
     if(feature.z>.5){
       // Cooler ash, buckled dark metal and a few persistent seams of fire.
       float age=max(0.,clock-feature.z+1.);
@@ -417,7 +477,7 @@ export class VancouverCity {
   private readonly shapes=new Set<T.BufferGeometry>();
   private readonly matrix=new T.Matrix4();
 
-  constructor(quality:Quality,hdr=false){
+  constructor(quality:Quality,hdr=false,ships:readonly ShipState[]=[]){
     this.group.name='Vancouver • Burrard Inlet';
     const material=(frag:string,vert=vertex)=>{
       const mat=new T.ShaderMaterial({
@@ -452,7 +512,9 @@ export class VancouverCity {
       ocean.blendSrcAlpha=T.OneFactor;
       ocean.blendDstAlpha=T.OneMinusSrcAlphaFactor;
     }
-    mesh(new T.PlaneGeometry(3000,3000).rotateX(-Math.PI/2).translate(0,-.045,0),ocean).renderOrder=-2;
+    const inlet=mesh(inletGeometry(),ocean);
+    inlet.name='Burrard Inlet';
+    inlet.renderOrder=-2;
 
     this.collapse=new CityCollapse(this.group,this.field,this.time,hdr,quality==='low');
     let rng=new Rng('Burrard 06');
@@ -461,6 +523,14 @@ export class VancouverCity {
     const box=(arr:Block[],x:number,y:number,z:number,w:number,h:number,d:number,style:number,yaw=0)=>{
       arr.push({x,y,z,w,h,d,style,yaw,seed:rng.next(),lot:arr===blocks?undefined:lot});
     };
+    // Only clear occupied sites. An unguarded Vancouver retains all of
+    // its downtown blocks. Rovers need room for their full patrol path.
+    const clearings=ships.flatMap(ship=>{
+      const kind=guardKind(ship);
+      if(!kind)return [];
+      const length=GUARD_SPECS[kind].lengthKm*10;
+      return [{x:ship.pos.x*10,z:ship.pos.z*10,length,rover:kind==='rover'}];
+    });
     const tile=1.65;
     const radius=quality==='low'?33:quality==='medium'?41:52;
     // Two inner-city shores and the low skyline across the harbour.
@@ -477,6 +547,8 @@ export class VancouverCity {
       const ax=Math.abs(x);
       if((ax<8 && z<32 && z>-46) || (z>19&&z<33) || Math.hypot(x,z)>radius*tile) continue;
       if(x>0&&x<13&&z>5&&z<15)continue;
+      if(ax<26&&z<7&&z> -19&&clearings.some(s=>
+        Math.hypot(x-s.x,Math.max(0,Math.abs(z-s.z)-(s.rover?.6:0)))<1.95*s.length+.93))continue;
       if(CITY_SITES.some(site=>Math.hypot(x-site.x*10,z-site.z*10)<2.49))continue;
       if(Math.hypot(ax-15,z+9)<2.04 || Math.hypot(ax-21,z-4)<2.04)continue;
       rng=new Rng(Math.imul(ix+520,13441)^Math.imul(iz+17,270013));
@@ -554,6 +626,14 @@ export class VancouverCity {
       box(towers,tx,5.24,tz,.047,.42,.047,6);
     }
     lot=undefined;
+    // Cover the traffic shader under occupied sites and along the patrol.
+    const lanes=new Set<number>();
+    for(const {x,z,length,rover} of clearings){
+      if(rover){
+        if(!lanes.has(Math.sign(x)))box(blocks,x,0,.9,.87,.0012,9.1,17);
+        lanes.add(Math.sign(x));
+      } else box(blocks,x,0,z,1.68*length,.0012,1.68*length,16);
+    }
     // Canada Place. Five white fabric peaks set into the waterfront.
     box(blocks,8.9,.06,10,3.9,.12,8,6);
     box(blocks,8.7,.29,10,3.1,.38,7.6,2);
@@ -594,7 +674,7 @@ export class VancouverCity {
           box(blocks,tip,.141,z+edge*.235,.032,.146,.032,6);
           box(blocks,tip,.234,z+edge*.235,.043,.047,.043,7);
         }
-        box(towers,side*(7.7-l*.34),.17,z,l*.51,.18,.43,2);
+        box(towers,side*((lanes.has(side)?7.49:7.7)-l*.34),.17,z,l*.51,.18,.43,2);
         for(let k=0;k<3;k++)box(blocks,side*(7.6-l*(k+.4)/3),.048,z-.51,.25,.083,.13,10);
       }
     }
@@ -611,7 +691,11 @@ export class VancouverCity {
           box(blocks,px,.103,z,.021,.013,.022,8);
         }else{
           box(blocks,px,.039,z,.022,.078,.022,15);
-          box(blocks,px,.118,z,.076,.118,.083,14,rng.range(-.7,.7));
+          const t=rng.range(-.7,.7);
+          for(let level=0;level<3;level++){
+            const width=.083-level*.012;
+            box(blocks,px,.088+level*.03,z,width,.083,width,14,t+level*.76);
+          }
         }
       }
       for(let i=0;i<7;i++){

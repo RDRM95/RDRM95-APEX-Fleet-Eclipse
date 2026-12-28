@@ -2,6 +2,7 @@ import { getShipClass } from '@/data/ships';
 import type { FactionId } from '@/data/types';
 import type { BattleSimulation } from './battle';
 import type { BattleResult, Side, SideSummary } from './types';
+import { guardKind, GUARD_LABEL } from './homeGuard';
 
 const isCapital = (role: string): boolean => role === 'dreadnought' || role === 'carrier' || role === 'reaper_capital';
 
@@ -12,7 +13,12 @@ export function summariseSide(sim: BattleSimulation, side: Side): SideSummary {
   const destroyed = combat.filter((s) => !s.alive);
   const lossesByClass: SideSummary['lossesByClass'] = {};
   for (const s of ships) {
-    const e = (lossesByClass[s.classId] ??= { deployed: 0, lost: 0, name: getShipClass(s.classId).name });
+    // Supplemental units reuse a platform internally. Keep the platform
+    // catalogue key intact for actual platforms and campaign survivors.
+    const guard = guardKind(s);
+    const key = guard ? s.fleetId : s.classId;
+    const e = (lossesByClass[key] ??= { deployed: 0, lost: 0,
+      name: guard ? GUARD_LABEL[guard] : s.fleetId === 'van-grid' ? 'Aurora tower' : getShipClass(s.classId).name });
     e.deployed++;
     if (!s.alive) e.lost++;
   }

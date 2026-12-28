@@ -74,7 +74,7 @@ export function fleetNumbers({ key, classes, read, write, description }: Options
   let shown: number | undefined;
   const target = el('input', {
     type: 'text', inputMode: 'numeric', 'data-size-target': key, 'aria-label': 'Target fleet size',
-    title: 'Enter the total number of ships for this fleet.',
+    title: 'Enter the total number of units for this fleet.',
     onfocus: () => target.select(),
     oninput: () => {
       message.textContent = '';
@@ -104,8 +104,8 @@ export function fleetNumbers({ key, classes, read, write, description }: Options
     const desired = parseFleetCount(target.value);
     const next = desired && resizeFleet(read(), desired);
     if (!next) {
-      message.textContent = !desired ? 'Enter a positive whole number. Use Clear to remove every ship.'
-        : 'Add at least one ship before resizing this fleet.';
+      message.textContent = !desired ? 'Enter a positive whole number. Use Clear to remove every unit.'
+        : 'Add at least one unit before resizing this fleet.';
       target.select();
       return;
     }
@@ -133,7 +133,7 @@ export function fleetNumbers({ key, classes, read, write, description }: Options
   }, 'Undo');
   let onlyActive = false;
   const search = el('input', {
-    type: 'search', 'aria-label': 'Filter ship classes', placeholder: 'Class or role',
+    type: 'search', 'aria-label': 'Filter unit types', placeholder: 'Class or role',
     oninput: () => filter(),
     onkeydown: (e: KeyboardEvent) => {
       if (e.key === 'Enter') rows.find(item => !item.row.hidden && !item.field.disabled)?.field.focus();
@@ -144,8 +144,8 @@ export function fleetNumbers({ key, classes, read, write, description }: Options
     title: 'Show only classes in this fleet', onclick: () => { onlyActive = !onlyActive; filter(); },
   }, 'In fleet');
   const step = el('select', {
-    'aria-label': 'Ships per step', 'data-size-step': key,
-    title: 'Ships per click. Shift multiplies by ten. Use Page Up or Page Down in a count field.',
+    'aria-label': 'Units per step', 'data-size-step': key,
+    title: 'Units per click. Shift multiplies by ten. Use Page Up or Page Down in a count field.',
     onchange: () => refresh(),
   }, [1, 10, 100, 1000].map(n => el('option', { value: n }, '±' + format(n))));
   const empty = el('small', { class: 'number-empty' }, 'No matching classes. Clear the search or switch off In fleet.');
@@ -180,7 +180,7 @@ export function fleetNumbers({ key, classes, read, write, description }: Options
         const next = field.value === '' ? 0 : parseFleetCount(field.value);
         if (next === undefined) {
           field.value = String(amount());
-          message.textContent = 'Enter a whole number of ships.';
+          message.textContent = 'Enter a whole number of units.';
           return;
         }
         const previous = amount();
@@ -247,10 +247,10 @@ export function fleetNumbers({ key, classes, read, write, description }: Options
   return {
     node: el('div', {
       class: 'fleet-numbers', 'data-numbers': key, role: 'group',
-      'aria-label': key === 'reinforcements' ? 'Reinforcement counts' : 'Ship counts for fleet ' + key.replace('side', ''),
+      'aria-label': key === 'reinforcements' ? 'Reinforcement counts' : 'Unit counts for fleet ' + key.replace('side', ''),
     }, [
       el('div', { class: 'number-tools' }, [
-        el('div', { class: 'number-resize' }, [el('label', {}, ['Ships', target]), apply, clear, undo]),
+        el('div', { class: 'number-resize' }, [el('label', {}, ['Units', target]), apply, clear, undo]),
         el('div', { class: 'number-filter' }, [search, active, step]), message, empty,
       ]),
       el('ul', {}, rows.map(r => r.row)),

@@ -218,6 +218,8 @@ export class CameraRig {
   yaw = 0.6;
   pitch = 0.55;
   distance = 900;
+  /** A close surface orbit can be smaller than the normal fleet zoom limit. */
+  surfaceOrbitMin?: number;
   focus = new THREE.Vector3();
   /** Free camera state. */
   freePos = new THREE.Vector3(0, 300, -900);
@@ -274,8 +276,9 @@ export class CameraRig {
   }
 
   /** Cut directly to a framed tactical view, also resetting the orbit/pan controls. */
-  frameSurface(eye:THREE.Vector3, look:THREE.Vector3):void {
+  frameSurface(eye:THREE.Vector3, look:THREE.Vector3, minDistance?: number):void {
     this.setMode('tactical');
+    this.surfaceOrbitMin = minDistance;
     this.focus.copy(look);
     const d=this.tmp.subVectors(eye,look);
     this.distance=d.length();
@@ -298,6 +301,7 @@ export class CameraRig {
   }
 
   setMode(mode: CameraMode): void {
+    this.surfaceOrbitMin = undefined;
     if (mode === this.mode) return;
     if (mode !== 'follow') this.flagshipId = undefined;
     if (mode === 'free') {
@@ -373,7 +377,7 @@ export class CameraRig {
   }
   zoom(delta: number): void {
     if (this.mode === 'gunnery') return; // Explicit optical toggle only.
-    this.distance = THREE.MathUtils.clamp(this.distance * Math.exp(delta * 0.0012), 6, 60_000);
+    this.distance = THREE.MathUtils.clamp(this.distance * Math.exp(delta * 0.0012), this.surfaceOrbitMin ?? 6, 60_000);
   }
   pan(dx: number, dy: number): void {
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
@@ -818,7 +822,7 @@ export class CameraRig {
     // fighter, exposing the inner faces of its fairing on a glance down.
     cam.near = this.mode === 'cockpit' && ride?.role === 'fighter'
       ? THREE.MathUtils.clamp(ride.size * .005, .001, .006)
-      : closeFighter || this.mode === 'gunnery' || this.mode === 'cockpit' ? 0.02 : this.mode === 'reaper' ? THREE.MathUtils.clamp(d * 0.002, 0.03, 0.2) : THREE.MathUtils.clamp(d * 0.002, 0.2, 50);
+      : closeFighter || this.mode === 'gunnery' || this.mode === 'cockpit' ? 0.02 : this.mode === 'reaper' || this.surfaceOrbitMin !== undefined ? THREE.MathUtils.clamp(d * 0.002, 0.03, 0.2) : THREE.MathUtils.clamp(d * 0.002, 0.2, 50);
     cam.updateProjectionMatrix();
   }
 

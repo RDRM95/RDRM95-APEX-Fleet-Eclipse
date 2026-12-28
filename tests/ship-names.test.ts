@@ -4,6 +4,7 @@ import { getShipClass, SHIP_CLASS_LIST } from '@/data/ships';
 import { getPreset } from '@/timelines/presets';
 import { BattleSimulation, SIM_DT } from '@/simulation/battle';
 import { ShipNameGenerator } from '@/simulation/shipNames';
+import { isFixedDefence } from '@/simulation/defence';
 import type { BattleConfig, FleetSpec } from '@/simulation/types';
 
 function fleet(id: string, classId: string, count: number, extra: Partial<FleetSpec> = {}): FleetSpec {
@@ -19,6 +20,25 @@ function config(fleets: FleetSpec[]): BattleConfig {
 }
 
 describe('faction-appropriate deterministic vessel names', () => {
+  it('numbers all emplacements separately from vessels and protects reserved site names', () => {
+    const fixed = SHIP_CLASS_LIST.filter(cls => isFixedDefence(cls.id));
+    const sim = new BattleSimulation(config([
+      ...fixed.map(cls => fleet('site-'+cls.id,cls.id,2)),
+      fleet('named','alliance_defence_platform',2,{ships:[{classId:'alliance_defence_platform', count:2,
+        names:['Aurora · Pacific','Defence platform 01']}]}),
+      fleet('escort','alliance_dreadnought',1),
+      fleet('opposition','reaper_capital',1),
+    ]));
+    const sites = sim.ships.filter(s=>isFixedDefence(s.classId));
+    expect(new Set(sites.map(s=>s.name)).size).toBe(sites.length);
+    for (const s of sites) expect(s.name).not.toMatch(/^(SSV|UNSC) |ship/i);
+    const names = sites.map(s=>s.name);
+    expect(names).toEqual(expect.arrayContaining(['Teraton gun 01','Teraton gun 02','Orbital station 01',
+      'Moncton platform 01','Guardian platform 01','Engineer battery 01','Torpedo platform 01',
+      'Defence platform 02','Defence platform 03','Aurora · Pacific']));
+    expect(sim.ships.find(s=>s.fleetId==='escort')!.name).toMatch(/^SSV /);
+  });
+
   it('deploys hundreds of unique named vessels across the original and crossover factions', () => {
     const classes: string[] = [], factions = new Set<string>();
     for (const ship of SHIP_CLASS_LIST) if (ship.faction !== 'reaper' && ship.role !== 'fighter' && !factions.has(ship.faction)) {

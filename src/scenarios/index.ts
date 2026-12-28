@@ -1,4 +1,6 @@
-import { isSurfaceGun } from '@/simulation/surface';
+import { battleSurface, isSurfaceGun } from '@/simulation/surface';
+import { allowedGarrison, homeGuardFleets, type Garrison } from '@/simulation/homeGuard';
+import type { LocationId } from '@/rendering/locations';
 import { namedHulls } from '@/simulation/uniqueHulls';
 import { FTL_COMMAND_KM, FTL_MIN_OPENING_KM } from '@/simulation/constants';
 import { vancouver } from './vancouver';
@@ -693,6 +695,8 @@ export interface CustomBattleInput {
   orbitalGrid?: boolean;
   lunaLayout?: 'corridor' | 'compact';
   lunarNuclear?: boolean;
+  location?: LocationId;
+  garrison?: Garrison;
   rulesId: string;
   /** Explicit UI roster selection; old setups default to Mass Effect. */
   rosterMode?: 'mass_effect' | 'multiverse';
@@ -804,11 +808,19 @@ export function buildCustomBattle(input: CustomBattleInput, rules?: RuleSet): Ba
     perspectiveSide: 'A',
     objective: 'Destroy the enemy force.',
     worldState: { theatre_layout: input.theatreLayout ?? 'legacy_plane',
+      ...(input.location ? { orbitalLocation: input.location } : {}),
       ...(input.lunaLayout ? { luna_layout: input.lunaLayout } : {}),
       ...(input.lunarNuclear ? { lunar_payload: 'nuclear' } : {}),
       ...(input.orbitalGrid ? { defence_grid: 'orbital' } : {}) },
     fleets: withSurfaceBatteries(fleets).filter(f => f.ships.length > 0),
   };
-  assertLoreCompatible(config);
-  return stageThreeDimensionalTheatre(config);
+  const staged = stageThreeDimensionalTheatre(config);
+  // Site-bound units have no orbital approach and must not shift fleet staging.
+  if (input.garrison && battleSurface(staged)) {
+    const mode = allowedGarrison(input.garrison,r);
+    staged.worldState = {...staged.worldState, garrison:mode};
+    staged.fleets.push(...homeGuardFleets(mode));
+  }
+  assertLoreCompatible(staged);
+  return staged;
 }

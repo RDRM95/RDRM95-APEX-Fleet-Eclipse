@@ -15,6 +15,7 @@ import { OCULUS_PER_SHIP, OCULUS_DEFAULT, withOculus } from '@/scenarios/oculus'
 import { audio, panOf, type SoundId } from '@/audio/engine';
 import { BattleAcoustics } from '@/audio/battle';
 import { Footfalls } from '@/audio/surface';
+import { guardKind } from '@/simulation/homeGuard';
 import { cityGun } from '@/simulation/vancouver';
 import { KM } from '@/rendering/geometry';
 import { deathSounds } from '@/rendering/deathSequence';
@@ -45,6 +46,8 @@ import { applyUiScale, normaliseUiScale } from './tvDisplay';
 import { helmDue, helmSent, steerHelm, takeHelm, type Helm } from './helm';
 import { TacticalOverlay, type OrderMark } from './overlay';
 import { createHud, type Hud } from './screens/hud';
+import { renderSol } from './screens/solDefence';
+import { postKind } from './sol';
 import { renderMenu } from './screens/menu';
 import { renderBriefing } from './screens/briefing';
 import { renderResults } from './screens/results';
@@ -76,7 +79,7 @@ import { DirectorStudio } from './director/studio';
 import { Theatre } from './screens/theatre';
 import { primaryGunneryMount,isMainGunShot } from '@/rendering/gunnery';
 
-export type ScreenName = 'war_films' | 'apex_war' | 'arrival' | 'convergence' | 'menu' | 'briefing' | 'battle' | 'results' | 'comparison' | 'codex' | 'database' | 'custom' | 'timelines' | 'settings' | 'campaign' | 'campaign_setup' | 'postwar' | 'saves' | 'au_hub' | 'civilization';
+export type ScreenName = 'sol' | 'war_films' | 'apex_war' | 'arrival' | 'convergence' | 'menu' | 'briefing' | 'battle' | 'results' | 'comparison' | 'codex' | 'database' | 'custom' | 'timelines' | 'settings' | 'campaign' | 'campaign_setup' | 'postwar' | 'saves' | 'au_hub' | 'civilization';
 
 export interface CivilizationBattleLink { civilizationId: string; }
 
@@ -364,6 +367,7 @@ export class BattleController {
       if (!lead || s.pointValue > lead.pointValue) lead = s;
     }
     if (!lead) return;
+    if (postKind(lead)) return this.watchPost(lead.id);
     if (rig.mode === 'follow' && rig.flagshipId === lead.id && this.view.followId === lead.id) return this.setCamera('tactical');
     if (rig.mode === 'tactical' || rig.mode === 'command') {
       const { yaw, pitch, distance, focus: { x, y, z } } = rig;
@@ -515,6 +519,7 @@ export class BattleController {
 
   setOverlayDetail(detail: Preferences['overlayDetail']): void {
     this.app.prefs.overlayDetail = detail;
+    this.overlay.dotOverride = undefined;
     this.overlay.detail = detail;
     void this.app.savePrefs();
     this.hud.refresh();
@@ -728,6 +733,7 @@ export class BattleController {
     const ships = this.orderable();
     const ship = ships.length === 1 ? ships[0] : ships.find((s) => s.id === this.view.followId);
     if (!ship) { this.hud.toast('HELM: SELECT ONE OF YOUR SHIPS'); return; }
+    if(isFixedDefence(ship.classId)) { this.hud.toast('Select a mobile ship to take the helm'); return; }
     const speed = Math.hypot(ship.vel.x, ship.vel.y, ship.vel.z);
     this.studio?.stop(false);
     this.helm = takeHelm(ship.id, ship.heading, ship.maxSpeed > 0 ? speed / ship.maxSpeed : 0);
@@ -865,9 +871,22 @@ export class BattleController {
     this.hud.refresh();
   }
 
+  private pickContact(x:number, y:number, w:number, h:number) {
+    return (this.overlay.visible && !this.sensors.active ? this.overlay.dots.pick(x,y) : undefined)
+      ?? this.view.pick(x,y,w,h);
+  }
+
+  watchPost(id:string) {
+    if (this.sensors.active) this.sensors.close(false);
+    this.setCamera('tactical');
+    this.view.watchGuard(id);
+    this.hud.refresh();
+  }
+
   focusOn(id: string): void {
     const s = this.sim.getShip(id);
     if (!s) return;
+    if (postKind(s)) return this.watchPost(id);
     this.view.rig.focus.set(s.pos.x * 10, s.pos.y * 10, s.pos.z * 10);
     if(this.view.rig.mode!=='gunnery') this.view.followId = id;
   }
@@ -943,6 +962,7 @@ export class BattleController {
         if (e.weaponId === 'klendagon_rift') break; // The charged release has its own spatial mix.
         const s = this.sim.getShip(e.shipId);
         if (!s || this.acoustics.signature(s, e.weaponIndex)) break;
+        if (this.footfalls && guardKind(s)) this.acoustics.emit('pylon_pulse', s.pos, Math.min(.68, s.lengthKm*4));
         if (this.footfalls && cityGun(s) && e.weaponId === 'alliance_platform_cannon') {
           this.acoustics.emit('pylon_pulse', s.pos, .7);
           break;
@@ -982,7 +1002,8 @@ export class BattleController {
       }
       case 'ship_destroyed': {
         // A staged death (a Reaper) is heard dying now; its explosion follows at the breakup (see onBreakup).
-        if (this.footfalls && e.shipId.startsWith('van-grid-')) {
+        if(this.footfalls && e.installation && e.installation!=='aurora') { this.acoustics.emit('pylon_loss',e.pos,.45); break; }
+        if (this.footfalls && e.installation==='aurora') {
           this.acoustics.emit('pylon_loss', e.pos, 1);
           break;
         }
@@ -1040,7 +1061,7 @@ export class BattleController {
     if (!this.studio.isOpen) this.handleKeys(dtReal);
     if (this.hoverAt && !this.dragging) {
       const at = this.hoverAt;
-      const hit = this.view.pick(at.x, at.y, at.width, at.height);
+      const hit = this.pickContact(at.x, at.y, at.width, at.height);
       this.overlay.hoverId = hit?.id;
       this.canvas.style.cursor = hit ? 'pointer' : 'default';
     }
@@ -1320,7 +1341,7 @@ export class BattleController {
         if (this.railLineAt(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height)) this.ping(e.clientX - rect.left, e.clientY - rect.top, 'attack');
         return;
       }
-      const hit = this.view.pick(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height);
+      const hit = this.pickContact(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height);
       if (d.button === 0) {
         this.select(hit?.id, e.shiftKey);
         if (hit) this.app.playUi('ui_click');
@@ -1354,7 +1375,7 @@ export class BattleController {
     }, { passive: false, signal });
     c.addEventListener('dblclick', (e) => {
       const rect = c.getBoundingClientRect();
-      const hit = this.view.pick(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height);
+      const hit = this.pickContact(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height);
       if (hit) {
         this.focusOn(hit.id);
         this.select(hit.id);
@@ -1743,7 +1764,7 @@ export class App {
     }
     configureEclipse(this.prefs.graphics.quality === 'ultra');
     this.prefs.overlayIndependent = this.prefs.overlayIndependent === true;
-    if (!['auto', 'ships', 'fleets'].includes(this.prefs.overlayDetail)) this.prefs.overlayDetail = 'auto';
+    if (!['auto', 'dots', 'ships', 'fleets'].includes(this.prefs.overlayDetail)) this.prefs.overlayDetail = 'auto';
     this.customTimelines = await storage.get('customTimelines', []);
     this.history = await storage.get('battleHistory', []);
     this.civilization = normalizeCivilizationState(await storage.get('civilization', undefined));
@@ -1826,8 +1847,11 @@ export class App {
       case 'menu':
         node = renderMenu(this);
         break;
+      case 'sol':
+        node = renderSol(this);
+        break;
       case 'briefing':
-        node = renderBriefing(this, params as { scenarioId?: string } | undefined);
+        node = renderBriefing(this, params as Parameters<typeof renderBriefing>[1]);
         break;
       case 'results':
         node = renderResults(this);

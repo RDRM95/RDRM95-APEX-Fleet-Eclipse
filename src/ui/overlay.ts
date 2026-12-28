@@ -1,3 +1,5 @@
+import { solTheatre } from './sol';
+import { ContactDots } from './contactDots';
 import { TrackHistory } from '@/rendering/sight';
 import { paintTrack, trackWindow, type TrackWindow } from './trackGlass';
 import type { BattleView } from '@/rendering/battleView';
@@ -31,6 +33,11 @@ export class TacticalOverlay {
   visible = true;
   hoverId?: string;
   detail: OverlayDetail = 'auto';
+  readonly dots = new ContactDots();
+  dotOverride?: boolean;
+  useDots(view:BattleView) {
+    return this.dotOverride ?? (this.detail==='dots' || this.detail==='auto' && view.sim.ships.length<=900 && !!solTheatre(view.sim.config));
+  }
   private resolvedDetail: ResolvedOverlayDetail = 'ships';
   private local = new Map<string, ShipState>();
   /** Actual draw workload, also useful to visual/performance QA. */
@@ -90,6 +97,7 @@ export class TacticalOverlay {
     const previousCount = this.drawStats.liveShips;
     this.drawCounts = { labels: 0, targetLines: 0, rangeRings: 0 };
     this.drawStats = { mode: this.resolvedDetail, liveShips: 0, shipProjections: 0, fleetProjections: 0, projections: 0, fleetLabels: 0, shipLabels: 0 };
+    this.dots.clear();
     if (!this.visible) return;
     const sim = view.sim;
     if (mode === 'cockpit' && view.followId) {
@@ -100,6 +108,13 @@ export class TacticalOverlay {
         this.drawCounts.labels = this.drawStats.shipLabels = this.flight.symbols;
         return;
       }
+    }
+    if (this.useDots(view) && view.rig.camera && !track && mode !== 'cockpit' && mode !== 'gunnery') {
+      this.drawCounts.labels = this.drawStats.shipLabels = this.dots.draw(ctx,view,w,h,this.hoverId);
+      this.drawStats.liveShips = this.dots.live;
+      this.drawStats.projections = this.drawStats.shipProjections = this.dots.live;
+      this.drawOrders(view,w,h);
+      return;
     }
     // Only the displayed positions interpolate. Membership, orders and damage
     // still come from the current simulation tick, including on a worker.

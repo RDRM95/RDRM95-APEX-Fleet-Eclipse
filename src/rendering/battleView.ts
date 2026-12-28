@@ -58,6 +58,8 @@ import { HarbourLift } from './harbourLift';
 import { VancouverCity } from './vancouverCity';
 import { poseWalker, getWalkerAttitude, collapseWalker } from './surfaceWalker';
 import { grounded, cityGun } from '@/simulation/vancouver';
+import { guardKind, type GuardKind } from '@/simulation/homeGuard';
+import { HomeGuard } from './homeGuard';
 import { Aurora } from './aurora';
 import { SurfaceWorks } from './surfaceWorks';
 import { DefenceGrid } from './defenceGrid';
@@ -273,7 +275,8 @@ export class BattleView {
   private street?: SurfaceFX;
   private terminal?: HarbourLift;
   private aurora?: Aurora;
-  private streetSubject?: { id: string; x: number; z: number; focus: THREE.Vector3 };
+  private guard?: HomeGuard;
+  private streetSubject?: { id: string; x: number; y: number; z: number; focus: THREE.Vector3; guard?: boolean };
   private lastLanding = -Infinity;
   private postIndex = -1;
   onCollapse?: (point: THREE.Vector3, strength: number) => void;
@@ -281,6 +284,9 @@ export class BattleView {
     this.effects.wrecks.onGround = undefined;
     this.lastLanding = -Infinity;
     this.aurora?.dispose();
+    this.guard?.dispose();
+    this.guard = undefined;
+    this.rig.surfaceOrbitMin = undefined;
     this.aurora = this.streetSubject = undefined;
     this.postIndex = -1;
     this.city?.dispose();
@@ -515,7 +521,7 @@ export class BattleView {
     this.endPrewarm(true);
     if (this.env) { this.scene.remove(this.env.group); disposeEnvironment(this.env); }
     this.releaseCity();
-    this.city = sim.config.worldState?.surface_site === 'vancouver' ? new VancouverCity(this.settings.quality,!!this.bloom) : undefined;
+    this.city = sim.config.worldState?.surface_site === 'vancouver' ? new VancouverCity(this.settings.quality,!!this.bloom,sim.ships) : undefined;
     this.scene.fog = this.city ? new THREE.FogExp2(0x957d88,.005) : null;
     this.sunLight.color.setHex(this.city?0xffc089:this.solar?0xffefde:0xffedd8);
     this.sunLight.intensity = this.city ? 2.1 : SUN_LIGHT;
@@ -549,6 +555,10 @@ export class BattleView {
       this.scene.add(this.city.group,this.street.group,this.terminal.group);
     }
     this.scene.add(this.env.group);
+    if ((this.city || this.env.ground) && sim.ships.some(guardKind)) {
+      this.guard = new HomeGuard(this.settings.quality, !!this.bloom, !!this.env.ground);
+      this.scene.add(this.guard.group);
+    }
     this.surfaceWorks.clear();
     this.defenceGrid.clear();
     if (sim.config.worldState?.defence_grid === 'orbital') this.scene.add(this.defenceGrid.group); else this.defenceGrid.group.removeFromParent();
@@ -559,7 +569,9 @@ export class BattleView {
     // Preserve the original small-battle rendering path and its close-up detail.
     // Only larger fleets lazily create hero hulls and batch the rest on the GPU.
     const { live, frame } = deploymentRoster(sim.ships, sim.config.perspectiveSide);
-    if (live.length < 150) for (const ship of live) this.ensureVisual(ship);
+    if (live.length < 150) for (const ship of live) {
+      if (!this.guard || !guardKind(ship)) this.ensureVisual(ship);
+    }
     sim.onEvent = e => { if (this.sim === sim) this.eventQueue.push(e); };
     this.gunnerySignalUntilMs=0;
 
@@ -592,6 +604,7 @@ export class BattleView {
   cityView(view: 'harbour' | 'street' | 'district' | 'battery' | 'air'): void {
     if (!this.city) return;
     this.streetSubject = undefined;
+    this.rig.surfaceOrbitMin = undefined;
     const walker = this.sim.ships.find(s => grounded(s) && s.alive);
     const x = walker ? walker.pos.x * KM : 0, z = walker ? walker.pos.z * KM : 14;
     const V = THREE.Vector3;
@@ -600,7 +613,7 @@ export class BattleView {
       const giant = walker.role === 'reaper_capital';
       const look = new V(x, giant ? 7.3 : 1.2, z);
       this.rig.frameSurface(new V(giant ? 5.6 : x+4.4, giant ? 4.8 : 3.1, z-(giant ? 13.8 : 5)), look);
-      this.streetSubject = { id:walker.id, x, z, focus:look };
+      this.streetSubject = { id:walker.id, x, y:0, z, focus:look };
     } else if (view === 'battery') {
       const sites = this.sim.ships.filter(cityGun);
       if (!sites.length) return;
@@ -610,9 +623,7 @@ export class BattleView {
         post = sites[this.postIndex];
         if (post.alive) break;
       }
-      const p = new V().copy(post.pos).multiplyScalar(KM);
-      const sign = Math.sign(p.x);
-      this.rig.frameSurface(new V(p.x-sign*5.1, p.y+.66, p.z-5.75), new V(p.x, p.y+.66, p.z+.94));
+      if (post.alive) this.watchGuard(post.id);
     } else if (view === 'street') {
       this.rig.frameSurface(new V(-5.4,.23,-8.05), new V(walker ? x : 0,walker ? 6.2 : 10, z));
     } else if (view === 'air' || view === 'district') {
@@ -622,16 +633,80 @@ export class BattleView {
     }
   }
 
+  /** Track the real installation or vehicle. Drag or wheel to orbit, pan to leave. */
+  watchGuard(id: string): void {
+    const ship = this.sim.getShip(id);
+    if (!ship?.alive || ship.escaped) return;
+    const kind = this.guard && guardKind(ship);
+    const terra = this.env.ground && isSurfaceGun(ship.classId);
+    const aurora = this.aurora && cityGun(ship);
+    if (!kind && !terra && !aurora) return;
+    const length = ship.lengthKm * KM;
+    const look = new THREE.Vector3().copy(ship.prevPos).lerp(ship.pos, this.alpha).multiplyScalar(KM);
+    const {x, y, z} = look;
+    // On Luna keep a neighbouring battery above the horizon. In the city,
+    // look down the street towards the advancing line and across the inlet.
+    const side = Math.sign(x) || 1;
+    const outer = terra && !this.sim.ships.some(other => isSurfaceGun(other.classId) &&
+      other.alive && other.pos.x * KM * side > Math.abs(x) + 1);
+    const yaw = side * (this.env.ground ? (outer ? 1.38 : -1.68)
+      : aurora ? (z > 0 ? 2.12 : 2.68) : kind === 'rover' ? (x < 0 ? 2.95 : 2.66)
+      : kind === 'artillery' ? 2.08 : kind === 'bastion' ? 2.26 : 2.5);
+    const pitch = kind === 'silo' ? .28 : .112;
+    const lift = aurora ? -.06 : kind === 'rover' ? .03 : kind === 'silo' ? .06 : kind === 'bastion' ? .05 : .115;
+    look.y += length * lift;
+    const range = kind === 'rover' ? 1.55 : kind === 'artillery' || kind === 'hades' ? 1.86 : 1.68;
+    const distance = length * range / Math.min(1, Math.max(.5, this.rig.camera.aspect));
+    const eye = new THREE.Vector3();
+    const place = (angle: number, elevation: number) => eye.set(Math.sin(angle) * Math.cos(elevation),
+      Math.sin(elevation), Math.cos(angle) * Math.cos(elevation)).multiplyScalar(distance).add(look);
+    place(yaw, pitch);
+    if (aurora && this.city) {
+      // Towers are wider than the street clearings. Test only on a cut, and
+      // before the user takes over the orbit. A damaged skyline can change.
+      const buildings = this.city.group.children.filter(obj => obj.name === 'Downtown buildings');
+      const ray = new THREE.Raycaster(look, new THREE.Vector3(), 0, distance + .2);
+      for (const turn of [.38, -.42, .78, -1.1, Math.PI]) {
+        ray.ray.direction.subVectors(eye, look).normalize();
+        if (!ray.intersectObjects(buildings, false).length) break;
+        place(yaw + side * turn, turn === Math.PI ? .64 : .2);
+      }
+    }
+    this.rig.frameSurface(eye, look, length * (terra ? .9 : .76));
+    this.streetSubject = { id, x, y, z, focus:look, guard:true };
+  }
+
+  get watchedGuardId(): string | undefined {
+    const track = this.streetSubject;
+    if (!track?.guard || this.rig.surfaceOrbitMin === undefined || this.rig.mode !== 'tactical' ||
+        !this.rig.focus.equals(track.focus)) return;
+    const ship = this.sim.getShip(track.id);
+    if (ship?.alive && !ship.escaped) return track.id;
+  }
+
   private followStreet(alpha: number) {
     const track = this.streetSubject;
     if (!track) return;
     const s = this.sim.getShip(track.id);
-    if (this.rig.mode !== 'tactical' || !s?.alive || !this.rig.focus.equals(track.focus)) {
+    if (this.rig.mode !== 'tactical' || !s?.alive || s.escaped || !this.rig.focus.equals(track.focus) ||
+        (track.guard && this.rig.surfaceOrbitMin === undefined)) {
+      this.rig.surfaceOrbitMin = undefined;
       this.streetSubject = undefined;
       return;
     }
     const x = THREE.MathUtils.lerp(s.prevPos.x,s.pos.x,alpha)*KM;
     const z = THREE.MathUtils.lerp(s.prevPos.z,s.pos.z,alpha)*KM;
+    if (track.guard) {
+      const y = THREE.MathUtils.lerp(s.prevPos.y,s.pos.y,alpha)*KM;
+      this.rig.pitch = Math.max(.11, this.rig.pitch);
+      // Move eye and look together. Smoothing the focus alone trails a fast rover.
+      if (x !== track.x || y !== track.y || z !== track.z) {
+        this.rig.translateFrame(this.tmpA.set(x-track.x, y-track.y, z-track.z));
+        track.focus.copy(this.rig.focus);
+        track.x = x; track.y = y; track.z = z;
+      }
+      return;
+    }
     track.focus.x += x-track.x;
     track.focus.z += z-track.z;
     track.x = x;
@@ -769,7 +844,9 @@ export class BattleView {
   }
 
   private fieldSource(ship: ShipState, visual?: ShipVisual): THREE.Object3D | undefined {
-    if (visual?.removed || ship.escaped) return;
+    // A guard uses the fleet platform's simulation class, but its shape and
+    // dimensions differ. Keep the contact spark and omit the orbital shell.
+    if (visual?.removed || ship.escaped || (this.guard && guardKind(ship))) return;
     if (visual?.built.group.visible) return visual.built.group;
     const frame = this.fieldFrames.get(ship.id);
     if (frame) { frame.remaining = 1; return frame.node; }
@@ -865,17 +942,18 @@ export class BattleView {
     }
     if (this.streetSubject) this.followStreet(alpha);
     this.updateCamera(realDt);
+    const surfaceTime = Math.max(0,this.sim.time-(1-alpha)*SIM_DT);
     if(this.city) {
       const camera=this.rig.camera;
       if(camera.position.y<.17) { camera.position.y=.17; camera.updateMatrixWorld(); }
       if(this.rig.mode==='free') this.rig.freeGoal.y=Math.max(.17,this.rig.freeGoal.y);
-      const time=Math.max(0,this.sim.time-(1-alpha)*SIM_DT);
-      this.city.update(time,camera,this.sim.ships);
-      this.terminal?.update(time);
-      this.aurora?.update(time);
-      const shock = this.street?.update(time,camera,this.sim.ships);
+      this.city.update(surfaceTime,camera,this.sim.ships);
+      this.terminal?.update(surfaceTime);
+      this.aurora?.update(surfaceTime);
+      const shock = this.street?.update(surfaceTime,camera,this.sim.ships);
       if (shock) this.rig.addShake(shock);
     }
+    this.guard?.update(surfaceTime, this.rig.camera, this.sim.ships, alpha);
     this.warmDamageShaders();
     const sim = this.sim;
     const cam = this.rig.camera.position;
@@ -914,6 +992,8 @@ export class BattleView {
     this.frustumMatrix.multiplyMatrices(this.rig.camera.projectionMatrix, this.rig.camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.frustumMatrix);
     for (const ship of sim.ships) {
+      // Ground units are batched separately, including their burnt-out state.
+      if (this.guard && guardKind(ship)) continue;
       const previous = this.visuals.get(ship.id);
       if (previous?.removed) continue;
       if (!ship.alive) {
@@ -1176,7 +1256,12 @@ export class BattleView {
       const { centre, radius } = this.env.ground;
       this.surfaceWorks.update(sim.ships, centre, ship => { const v = this.visuals.get(ship.id); return !v || v.removed; }, alpha);
       // No camera, free or directed, goes underground.
-      const eye = this.rig.camera.position, height = eye.distanceTo(centre), floor = radius + 14;
+      const eye = this.rig.camera.position, height = eye.distanceTo(centre);
+      // The flat central guard apron supports metre-scale views. Keep that
+      // clearance on losing a rover so the camera can see the blast and wreck.
+      const edge = Math.max(Math.abs(eye.x), Math.abs(eye.z));
+      const floor = radius + (this.guard && edge < 50
+        ? THREE.MathUtils.lerp(.09, 14, THREE.MathUtils.smoothstep(edge, 25, 50)) : 14);
       if (height < floor) { eye.sub(centre).multiplyScalar(floor / height).add(centre); this.rig.camera.updateMatrixWorld(); }
     }
     // Fill light rides with the camera.
@@ -1227,10 +1312,11 @@ export class BattleView {
       const groups: THREE.Group[] = [], damage: HullDamage[] = [], classes = new Set<string>();
       // One of each class: classes differ in what their materials ask of the shader, and each difference is a
       // program. Those that ask the same share one, so this compiles only what the battle can need.
-      for (const ship of this.sim.ships) if (ship.role !== 'fighter') classes.add(ship.classId);
+      for (const ship of this.sim.ships) if (ship.role !== 'fighter' && !(this.guard && guardKind(ship))) classes.add(ship.classId);
       // Fleets still to arrive are in the battle's orders: their classes are warmed too, so that a reinforcement's
       // first loss does not stop the picture either.
       for (const fleet of this.sim.config.fleets) for (const group of fleet.ships) {
+        if (this.guard && guardKind({ fleetId: fleet.id })) continue;
         if (SHIP_CLASSES[group.classId] && SHIP_CLASSES[group.classId].role !== 'fighter' && hasModel(group.classId)) classes.add(group.classId);
       }
       for (const classId of classes) {
@@ -1693,6 +1779,30 @@ export class BattleView {
     this.selectedIds.delete(ship.id);
   }
 
+  /** A guard carries a scaled installation instead of the orbital template. */
+  private renderedLength(ship: ShipState, visual?: ShipVisual): number {
+    if (this.guard && guardKind(ship)) return ship.lengthKm * KM;
+    return visual?.built.lengthUnits ?? getShipTemplate(ship.classId).lengthUnits;
+  }
+
+  private fireGuard(ship: ShipState, kind: GuardKind, time: number): void {
+    const muzzle = this.guard?.fire(ship, time);
+    if (!muzzle) return;
+    const length = ship.lengthKm * KM;
+    const distance = this.rig.camera.position.distanceTo(muzzle);
+    const direction = kind === 'silo' ? this.tmpC.set(0,1,0) : this.tmpC.copy(ship.heading).normalize();
+    const size = length * (this.settings.reducedFlash ? .25 : .56);
+    if (kind === 'rover' || kind === 'bastion') {
+      this.effects.muzzleFlash(muzzle, direction, size);
+    } else {
+      const colour = kind === 'hades' ? 0xff9864 : kind === 'silo' ? 0xffde97 : 0x72dfff;
+      this.effects.lanceDischarge(muzzle, direction, size, colour, kind === 'hades' && !this.settings.reducedFlash);
+    }
+    if (!this.settings.reducedFlash && distance < 15 * length) {
+      this.rig.addShake(.105 * length / (1 + distance / (length * 3)));
+    }
+  }
+
   private processEvents(): void {
     const q = this.eventQueue;
     this.eventQueue = [];
@@ -1776,6 +1886,11 @@ export class BattleView {
           if (!ship) break;
           const w = ship.weapons[e.weaponIndex];
           if (!w) break;
+          const guard = this.guard && guardKind(ship);
+          if (guard) {
+            this.fireGuard(ship, guard, e.t);
+            break;
+          }
           const signature = w.def.signature;
           // The live beam and point-defence batches include their own emitter.
           if (signature === 'energy_projector' || e.kind === 'gardian') break;
@@ -1858,7 +1973,7 @@ export class BattleView {
             const centre = this.tmpB.set(t.pos.x * KM, t.pos.y * KM, t.pos.z * KM);
             const outward = pos.clone().sub(centre);
             if (outward.lengthSq() < 1e-6) outward.set(shooter.pos.x * KM, shooter.pos.y * KM, shooter.pos.z * KM).sub(centre);
-            const length = v?.built.lengthUnits ?? getShipTemplate(t.classId).lengthUnits;
+            const length = this.renderedLength(t, v);
             // A missile is reported at its own place, a kilometre off; the warhead is drawn at the surface it met.
             const surface = centre.clone().addScaledVector(outward.clone().normalize(), Math.min(outward.length(), length * 0.5));
             if (field) {
@@ -1921,7 +2036,7 @@ export class BattleView {
           if (!ship || visual?.removed) break;
           // The simulation has confirmed it: the round reached the hull and its warhead went off inside.
           const centre = new THREE.Vector3(e.pos.x * KM, e.pos.y * KM, e.pos.z * KM);
-          const length = visual?.built.lengthUnits ?? getShipTemplate(ship.classId).lengthUnits;
+          const length = this.renderedLength(ship, visual);
           const entry = projected ?? (e.entry ? new THREE.Vector3(e.entry.x * KM, e.entry.y * KM, e.entry.z * KM)
             : centre.clone().addScaledVector(this.tmpA.set(ship.heading.x, ship.heading.y, ship.heading.z), -length * 0.3));
           if (visual && visual.built.group.visible) {
@@ -1968,6 +2083,14 @@ export class BattleView {
             const ship = this.sim.getShip(e.shipId);
             if (ship) {
               const at = new THREE.Vector3(ship.pos.x, ship.pos.y, ship.pos.z).multiplyScalar(KM);
+              if (this.guard && guardKind(ship)) {
+                const length = ship.lengthKm * KM;
+                this.effects.explosion(at, length, false, [], undefined, this.settings.reducedFlash ? REDUCED_FLASH : 1);
+                this.street?.collapse(at, .16 * length, e.t);
+                if (this.followId === ship.id && this.rig.mode !== 'gunnery') this.followId = undefined;
+                this.selectedIds.delete(ship.id);
+                break;
+              }
               const length = getShipTemplate(ship.classId).lengthUnits;
               this.effects.explosion(at, length, ship.faction === 'reaper');
               this.effects.wrecks.drift(at, new THREE.Vector3(ship.vel.x, ship.vel.y, ship.vel.z).multiplyScalar(KM * .5),
@@ -2049,7 +2172,7 @@ export class BattleView {
       ),
       velocity: new THREE.Vector3(ship.vel.x, ship.vel.y, ship.vel.z).multiplyScalar(KM),
       heading,
-      size: v?.built.lengthUnits ?? getShipTemplate(ship.classId).lengthUnits,
+      size: this.renderedLength(ship, v),
       seat: this.rig.mode === 'cockpit' ? this.seatOf(ship) : seatFor(ship.role, ship.faction),
       up: drawnUp(ship, heading, this.sim.time, new THREE.Vector3(), a),
     };
@@ -2164,9 +2287,9 @@ export class BattleView {
         if (weapon) {
           // The fixed barrel shares the hull's interpolated 3D pose. Target
           // changes affect HUD telemetry only, never the optical direction.
-          const sight = this.ensureVisual(ship);
-          this.placeVisual(sight, this.alpha);
-          gunnery = gunneryFrame(ship, weapon, this.alpha, sight.built);
+          const sight = this.guard && guardKind(ship) ? undefined : this.ensureVisual(ship);
+          if (sight) this.placeVisual(sight, this.alpha);
+          gunnery = gunneryFrame(ship, weapon, this.alpha, sight?.built);
         }
       }
     }
@@ -2276,7 +2399,7 @@ export class BattleView {
       if (p.z > 1 || p.z < -1) continue;
       const sx = (p.x * .5 + .5) * width;
       const sy = (-p.y * .5 + .5) * height;
-      const length = v?.built.lengthUnits ?? getShipTemplate(ship.classId).lengthUnits;
+      const length = this.renderedLength(ship, v);
       const distance = cam.position.distanceTo(centre);
       const radiusPx = Math.max(14, ((length * .5) / Math.max(1, distance)) *
         (height / (2 * Math.tan(cam.fov * Math.PI / 360))));

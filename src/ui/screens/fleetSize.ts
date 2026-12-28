@@ -13,7 +13,7 @@ export function fleetPreset(input: FleetSetup, perSide: number, rulesId: FleetPr
   if (!Number.isSafeInteger(perSide) || !Number.isInteger(groups) || groups < 1)
     throw Error('The balanced headcount presets use groups of 32 vessels.');
   return {
-    ...input, rulesId, rosterMode: 'mass_effect',
+    ...input, rulesId, rosterMode: 'mass_effect', garrison:'off',
     sideA: {
       faction: 'alliance', name: 'Alliance battle line', formation: 'line_abreast', arrivalTime: 0,
       counts: { alliance_dreadnought: groups * 4, alliance_cruiser: groups * 11, alliance_frigate: groups * 17 },

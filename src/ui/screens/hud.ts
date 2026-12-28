@@ -1,3 +1,6 @@
+import { solDock } from './solDock';
+import { CONTACT, postKind, solTheatre } from '../sol';
+import { guardKind } from '@/simulation/homeGuard';
 import { createCommandStrip } from './commandStrip';
 import { getSite } from '@/system/sol';
 import { CONVERGENCE } from '@/scenarios/convergence';
@@ -239,7 +242,7 @@ export function createHud(app: App, ctrl: BattleController): Hud {
 
   // Opening the command panels in a fighter should not change the layout back on the map.
   const panelPrefs = new Map<string, boolean>();
-  if(ctrl.config.worldState?.surface_site==='vancouver') panelPrefs.set('map',false);
+  if(solTheatre(ctrl.config)) panelPrefs.set('map',false);
   let compact = false;
   const panelContext = () => ctrl.view.rig.mode === 'cockpit' ? 'seat' : compact ? 'compact' : 'map';
   const panelsVisible = () => ctrl.hudLevel === 'full' && ctrl.view.rig.mode !== 'gunnery'
@@ -368,6 +371,8 @@ export function createHud(app: App, ctrl: BattleController): Hud {
     },view)),
   ]) : null;
   if(harbour)root.append(harbour);
+  const dock=solDock(ctrl);
+  if (dock) root.append(dock.panel);
 
   let toastEl: HTMLElement | undefined;
   // The side columns and the centre notice start below whatever part of the top bar is above them (see hudLayout).
@@ -475,7 +480,8 @@ export function createHud(app: App, ctrl: BattleController): Hud {
       const name = el('div', { class: 'name', title: s.name }, s.name);
       const barrier = el('i');
       const hull = el('i');
-      const title = s.isNormandy ? 'SSV Normandy SR-2 · Shepard and Joker'
+      const kind=postKind(s);
+      const title = kind ? CONTACT[kind].name : s.isNormandy ? 'SSV Normandy SR-2 · Shepard and Joker'
         : s.classId === 'normandy_sr2' ? 'SR-2 frigate · Regular crew' : getShipClass(s.classId).name;
       const row = el('div', { class: 'ship-row', 'data-ship': s.id, 'data-role': s.role, 'data-crew': crew(s), title, onclick: (e: MouseEvent) => {
         ctrl.select(s.id, e.shiftKey);
@@ -515,9 +521,9 @@ export function createHud(app: App, ctrl: BattleController): Hud {
   const fleetPager = (fleetId: string) => {
     let page = 0, lastCount = -1;
     const jump = (index: number) => { page = index; ctrl.hud.refresh(); };
-    const previous = el('button', { class: 'btn small', 'aria-label': 'Previous ships', 'data-action': 'fleet-page-prev', onclick: () => jump(page - 1) }, '‹');
-    const ranges = el('select', { 'aria-label': 'Ship range', 'data-action': 'fleet-page', onchange: () => jump(ranges.selectedIndex) });
-    const next = el('button', { class: 'btn small', 'aria-label': 'Next ships', 'data-action': 'fleet-page-next', onclick: () => jump(page + 1) }, '›');
+    const previous = el('button', { class: 'btn small', 'aria-label': 'Previous units', 'data-action': 'fleet-page-prev', onclick: () => jump(page - 1) }, '‹');
+    const ranges = el('select', { 'aria-label': 'Unit range', 'data-action': 'fleet-page', onchange: () => jump(ranges.selectedIndex) });
+    const next = el('button', { class: 'btn small', 'aria-label': 'Next units', 'data-action': 'fleet-page-next', onclick: () => jump(page + 1) }, '›');
     const node = el('div', { class: 'fleet-pages', 'data-fleet': fleetId }, [previous, ranges, next]);
     const windowRows = (ships: ShipState[]) => {
       const count = ships.length;
@@ -567,9 +573,9 @@ export function createHud(app: App, ctrl: BattleController): Hud {
       const expand = el('button', { class: 'btn small', 'data-action': 'expand-fleet', 'data-fleet': fleetId, style: { margin: '2px 6px 6px' }, onclick: () => {
         if (expandedFleets.has(fleetId)) expandedFleets.delete(fleetId); else expandedFleets.add(fleetId);
         ctrl.hud.refresh();
-      } }, 'Show ships');
+      } }, 'Show units');
       const watch = el('button', { class: 'btn small', 'data-action': 'watch-flagship', 'data-fleet': fleetId,
-        title: 'Follow the lead ship without changing your selection. Press 1 to return to the map.',
+        title: 'Follow the lead unit without changing your selection. Press 1 to return to the map.',
         onclick: () => ctrl.watchFlagship(fleetId) }, 'Flagship');
       const container = el('div', { class: 'fleet-summary', 'data-fleet-summary': fleetId }, [row, expand, watch]);
       refs = { watch, container, row, name, count, barrier, hull, expand, pager: fleetPager(fleetId) }; fleetRowCache.set(fleetId, refs);
@@ -581,16 +587,17 @@ export function createHud(app: App, ctrl: BattleController): Hud {
     refs.name.title = refs.name.textContent;
     const viewing = ctrl.view.rig.mode === 'follow' && ctrl.view.rig.flagshipId === ctrl.view.followId && ctrl.view.followId &&
       ctrl.view.followId === members.reduce((best, ship) => ship.pointValue > best.pointValue ? ship : best).id;
-    refs.watch.textContent = viewing ? 'Back to map' : 'Flagship';
+    const postsOnly=members.every(s=>isFixedDefence(s.classId));
+    refs.watch.textContent = viewing ? 'Back to map' : postsOnly ? 'View unit' : 'Flagship';
     refs.watch.classList.toggle('active', !!viewing);
-    refs.count.textContent = `${members.length} ships`;
-    refs.row.title = fleet.spec.side === ctrl.config.perspectiveSide ? 'Select this deployed fleet. Shift adds or removes the group.' : 'Select this fleet. Right-click to attack its lead ship.';
+    refs.count.textContent = members.length + (members.length===1 ? ' unit' : ' units');
+    refs.row.title = fleet.spec.side === ctrl.config.perspectiveSide ? 'Select this deployed fleet. Shift adds or removes the group.' : 'Select this fleet. Right-click to attack its lead unit.';
     let barriers = 0, maxBarriers = 0, hull = 0, maxHull = 0;
     for (const ship of members) { barriers += ship.barriers; maxBarriers += ship.maxBarriers; hull += ship.hull; maxHull += ship.maxHull; }
     refs.barrier.style.width = `${100 * Math.max(0, barriers) / Math.max(1, maxBarriers)}%`;
     refs.hull.style.width = `${100 * Math.max(0, hull) / Math.max(1, maxHull)}%`;
     const expanded = expandedFleets.has(fleetId);
-    refs.expand.textContent = expanded ? 'Hide ships' : 'Show ships'; refs.expand.setAttribute('aria-expanded', String(expanded));
+    refs.expand.textContent = expanded ? 'Hide units' : 'Show units'; refs.expand.setAttribute('aria-expanded', String(expanded));
     const rows: Node[] = [refs.container];
     if (expanded) {
       if (capitalMembers.length > pageSize) rows.push(refs.pager.node);
@@ -636,7 +643,7 @@ export function createHud(app: App, ctrl: BattleController): Hud {
     if (ids.length > 1) {
       const ships = ids.map((id) => sim().getShip(id)).filter((x): x is ShipState => !!x && x.alive);
       targetPanel.replaceChildren(
-        el('div', {}, [el('b', {}, `${ships.length} ships selected`)]),
+        el('div', {}, [el('b', {}, `${ships.length} units selected`)]),
         el('div', { class: 'dim', style: { fontSize: '12px' } }, 'Right-click a hostile to order the selection to attack it.'),
       );
       return;
@@ -649,14 +656,15 @@ export function createHud(app: App, ctrl: BattleController): Hud {
       actionsKey = key;
       shipActions.replaceChildren(...[
         el('button', { class: 'btn small', onclick: () => {
+          if(postKind(s)) return ctrl.watchPost(s.id);
           ctrl.view.followId = s.id;
           ctrl.setCamera('follow');
         } }, 'Follow'),
         s.side !== ctrl.config.perspectiveSide ? el('button', { class: 'btn small primary', onclick: () => ctrl.order({ order: 'attack_target', targetId: s.id }) }, 'Fleet: attack this') : null,
         // The player's own orders to this ship: the helm, hold, back to its fleet, and (a long rail) its line.
-        s.side === ctrl.config.perspectiveSide ? el('button', { class: `btn small${ctrl.helm?.shipId === s.id ? ' primary' : ''}`, 'data-action': 'take-helm', title: 'Take this ship’s helm (C): W/S throttle, A/D turn, R/F climb, X all stop',
+        s.side === ctrl.config.perspectiveSide && !isFixedDefence(s.classId) ? el('button', { class: `btn small${ctrl.helm?.shipId === s.id ? ' primary' : ''}`, 'data-action': 'take-helm', title: 'Take this ship’s helm (C): W/S throttle, A/D turn, R/F climb, X all stop',
           onclick: () => { if (ctrl.helm?.shipId !== s.id) { ctrl.select(s.id); } ctrl.toggleHelm(); } }, ctrl.helm?.shipId === s.id ? 'Give back helm' : 'Take helm') : null,
-        s.side === ctrl.config.perspectiveSide ? el('button', { class: 'btn small', 'data-action': 'hold-ship', title: 'Hold this position (X)', onclick: () => ctrl.holdSelection() }, 'Hold') : null,
+        s.side === ctrl.config.perspectiveSide && !isFixedDefence(s.classId) ? el('button', { class: 'btn small', 'data-action': 'hold-ship', title: 'Hold this position (X)', onclick: () => ctrl.holdSelection() }, 'Hold') : null,
         s.side === ctrl.config.perspectiveSide && ctrl.shipOrders.has(s.id) ? el('button', { class: 'btn small', 'data-action': 'rejoin-ship', title: 'Back to its place in its fleet (V)', onclick: () => ctrl.rejoinSelection() }, 'Rejoin') : null,
         s.side === ctrl.config.perspectiveSide && s.weapons.some((w) => !!w.def.pierce) ? el('button', { class: `btn small${ctrl.railLineArmed ? ' primary' : ''}`, 'data-action': 'rail-line', title: 'Fire the long rail down a line (L): then click a point',
           onclick: () => ctrl.armRailLine() }, 'Rail line') : null,
@@ -667,7 +675,8 @@ export function createHud(app: App, ctrl: BattleController): Hud {
       ].filter((button): button is HTMLButtonElement => button !== null));
     }
     const cls = getShipClass(s.classId);
-    const primary = s.weapons.find(w => w.def.antiCapital && !w.def.antiSmall && Math.cos(w.facing) > 0.999);
+    const fixed=isFixedDefence(s.classId);
+    const primary = fixed ? s.weapons[0] : s.weapons.find(w => w.def.antiCapital && !w.def.antiSmall && Math.cos(w.facing) > 0.999);
     const broadsides = s.weapons.filter(w => w.def.kind === 'mass_accelerator' && Math.abs(Math.sin(w.facing)) > 0.9).length;
     const cadence = primary ? `${primary.def.cooldown.toFixed(1)}s reload${primary.def.beamDuration ? ` + ${primary.def.beamDuration.toFixed(1)}s burst` : ''} / mount` : 'Independent weapon mounts';
     const battery = sim().primaryBatteryStatus(s.id);
@@ -681,6 +690,9 @@ export function createHud(app: App, ctrl: BattleController): Hud {
       destroyed: 'Destroyed', escaped: 'Escaped',
     };
     let batteryText = battery && battery.total > 0 ? reasons[battery.reason] ?? battery.reason.replaceAll('_', ' ') : 'No spinal battery';
+    if(fixed && primary && !battery?.total) {
+      batteryText=primary.ammo===0?'Depleted':primary.cooldown>0?'Recharging · '+primary.cooldown.toFixed(1)+'s':'Ready';
+    }
     if (battery?.reason === 'cooling') batteryText += ` ${battery.cooldownRemaining.toFixed(1)}s`;
     if (battery && battery.total > 0) batteryText += ` · ${battery.ready}/${battery.total} ready`;
     if (battery && battery.volleyRemaining > 0) batteryText += ` · RELEASE ${battery.volleyRemaining.toFixed(1)}s`;
@@ -688,7 +700,7 @@ export function createHud(app: App, ctrl: BattleController): Hud {
     const movement = !s.alive ? 'Destroyed' : s.escaped ? 'Escaped'
       : s.travel ? (s.maxBarriers > 0 ? 'TRAVEL · Barrier drain' : 'TRAVEL · Sublight')
       : s.rearming ? 'Rearming' : s.withdrawing ? 'Recovering'
-      : grounded(s) ? 'Advancing on foot' : isFixedDefence(s.classId) ? 'Fixed defence'
+      : grounded(s) ? 'Advancing on foot' : guardKind(s)==='rover' ? 'Surface patrol' : isFixedDefence(s.classId) ? 'Fixed defence'
       : fleet?.guarding && !s.command ? 'Guarding defence line'
       : fleet?.orders.order === 'retreat' ? 'Retreating' : fleet?.orders.order === 'withdraw' ? 'Withdrawing'
       : fleet?.orders.order === 'escort' || s.escortId ? 'Escorting'
@@ -716,29 +728,30 @@ export function createHud(app: App, ctrl: BattleController): Hud {
     // provide cover but never inherits the crew or the evasion ability.
     const covered = (s.side === ctrl.config.perspectiveSide ? allies : enemies) > 1;
     const cover = !s.alive || s.escaped ? '' : ctrl.config.normandyPlotArmour === false ? ' · Plot armour off' : covered ? ' · Escort cover' : ' · No cover';
-    const identity = cityGun(s) ? 'Aurora · Planetary defence gun' : s.isNormandy ? 'Shepard & Joker' + cover
+    const kind=postKind(s);
+    const identity = kind ? CONTACT[kind].name+' · '+(kind==='rover'?'Surface vehicle':'Surface defence') : s.isNormandy ? 'Shepard & Joker' + cover
       : s.classId === 'normandy_sr2' ? 'SR-2 frigate · Regular crew' : `${cls.name} · ${FACTIONS[s.faction].name}`;
     targetPanel.replaceChildren(
       el('strong', { class: 'target-name', style: { color: FACTIONS[s.faction].colour } }, s.name),
       el('div', { class: 'target-class dim', 'data-crew': crew(s),
         title: s.isNormandy && ctrl.config.normandyPlotArmour !== false ? 'Joker can evade fatal hits while another friendly vessel remains in battle.' : undefined }, identity),
       el('div', { class: 'condition-grid' }, [
-        gauge('Hull', s.hull, s.maxHull),
+        gauge(isFixedDefence(s.classId)?'Integrity':'Hull', s.hull, s.maxHull),
         gauge('Barriers', s.barriers, s.maxBarriers),
         gauge('Armour', s.armour, s.maxArmour),
         gauge('Heat', s.heat, s.heatCapacity, s.heatCapacity > 0 ? `${fmtNum((100 * s.heat) / s.heatCapacity)}%${s.overheated ? ' OVERHEAT' : ''}` : 'n/a'),
       ]),
       status,
-      stat('Speed', `${(Math.hypot(s.vel.x, s.vel.y, s.vel.z) * 1000 / displayScale(s)).toFixed(0)} m/s`),
+      fixed && kind!=='rover' ? stat('Mount', 'Fixed') : stat('Speed', `${(Math.hypot(s.vel.x, s.vel.y, s.vel.z) * 1000 / displayScale(s)).toFixed(0)} m/s`),
       feedbackStat('Main battery', batteryText, 'ship-battery-status'),
       el('div', { class: 'target-extra' }, [
         ...(s.weapons.some((w) => w.ammo !== undefined)
-          ? [stat('Torpedoes', `${s.weapons.reduce((a, w) => a + (w.ammo ?? 0), 0)} / ${s.weapons.reduce((a, w) => a + (w.def.magazine ?? 0), 0)}${s.rearming ? ' · REARMING' : ''}`)]
+          ? [stat(kind?'Ammunition':'Torpedoes', `${s.weapons.reduce((a, w) => a + (w.ammo ?? 0), 0)} / ${s.weapons.reduce((a, w) => a + (w.def.magazine ?? 0), 0)}${s.rearming ? ' · REARMING' : ''}`)]
           : []),
         ...(s.weapons.some((w) => w.def.burst)
           ? [stat('Point defence', s.weapons.filter((w) => w.def.burst).every((w) => (w.burstLeft ?? 1) <= 0) ? 'RECOVERING' : `${s.weapons.filter((w) => w.def.burst && (w.burstLeft ?? 1) > 0).length} / ${s.weapons.filter((w) => w.def.burst).length} mounts ready`)]
           : []),
-        stat('Propulsion', s.inertialCoast ? 'INERTIAL COAST / NO MAIN BURN' :
+        fixed ? stat('Deployment',kind==='rover'?'Mobile armour':kind?'Surface':'Orbital') : stat('Propulsion', s.inertialCoast ? 'INERTIAL COAST / NO MAIN BURN' :
           (s.engineThrust??0)>.09 ?
             'POWERED THRUST '+Math.round((s.engineThrust??0)*100)+'%' :
             'RCS / STATION KEEPING'),
@@ -771,6 +784,11 @@ export function createHud(app: App, ctrl: BattleController): Hud {
     glassIFF.setAttribute('aria-pressed',String(ctrl.overlay.visible));
     glassPause.textContent = ctrl.paused ? 'Resume' : 'Pause';
     plotBtn.classList.toggle('active',ctrl.sensors.active);
+    if(dock) {
+      dock.panel.hidden=ctrl.hudLevel!=='full'||ctrl.theatre?.active||menuOpen||ctrl.sensors.active||
+        ctrl.view.rig.mode==='cockpit'||ctrl.view.rig.mode==='gunnery'||!radio.panel.hidden||!formationBoard.board.hidden;
+      if(!dock.panel.hidden) dock.refresh();
+    }
     if(harbour){
       harbour.hidden=ctrl.hudLevel!=='full'||ctrl.theatre?.active||menuOpen||ctrl.view.rig.mode==='cockpit'||ctrl.view.rig.mode==='gunnery';
       if (grid) {
@@ -839,7 +857,7 @@ export function createHud(app: App, ctrl: BattleController): Hud {
       projectile: ctrl.view.flightLabel+' · 1 tactical',
       reaper: 'Reaper view · 1 tactical',
     };
-    cameraCue.textContent = cameraCue.title = hints[rig.mode];
+    cameraCue.textContent = cameraCue.title = ctrl.view.watchedGuardId ? 'Drag to orbit · Wheel to zoom' : hints[rig.mode];
     const f = playerFleet();
     if (f) {
       formationSel.value = f.orders.formation;
@@ -921,7 +939,7 @@ export function createHud(app: App, ctrl: BattleController): Hud {
     chaseFighter.disabled = !friendlyFighters && !hostileFighters;
     friendlyCount.textContent = fmtNum(allies);
     enemyCount.textContent = fmtNum(enemies);
-    statusLine.title = `Active vessels including ${fmtNum(friendlyFighters)} allied and ${fmtNum(hostileFighters)} hostile fighters. Reserves and escaped ships excluded.`;
+    statusLine.title = `Active units including ${fmtNum(friendlyFighters)} allied and ${fmtNum(hostileFighters)} hostile fighters. Reserves and escaped units excluded.`;
     // Use elapsed wall time, including long frames. The animation dt is clamped.
     const wall = performance.now();
     if (ctrl.paused || document.hidden || allies + enemies < 256 || paceSample?.speed !== ctrl.speed || s.time < paceSample.battle) {

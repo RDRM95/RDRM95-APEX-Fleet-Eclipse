@@ -57,7 +57,7 @@ export class LossReports {
     if (!group || priority > group.priority) {
       this.pending = {
         event:e, tier, ownLoss, priority,
-        role:tier === 'station' ? 'Fixed defence' : roles[e.role],
+        role:e.installation==='rover' ? 'Surface vehicle' : tier === 'station' ? 'Fixed defence' : roles[e.role],
         allied:group?.allied ?? 0, hostile:group?.hostile ?? 0,
       };
     }

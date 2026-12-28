@@ -2,6 +2,7 @@ import { addScaled, clone, distanceSq, dot, normalize, sub, v3, type Vec3 } from
 import { SHIP_CLASSES } from '@/data/ships';
 import { BATTLESPACE_SCALE } from './constants';
 import { isSurfaceGun } from './surface';
+import { guardKind } from './homeGuard';
 import type { FleetState, ShipState } from './types';
 
 /** Platforms use ordinary ship roles, including carrier for orbital stations.
@@ -22,7 +23,11 @@ const CLEARANCE = 1.1;
  */
 export function formDefenceLine(ships: readonly ShipState[], fleets: ReadonlyMap<string, FleetState>, first: number, orbital = false, ground = false): void {
   // A gun standing on the ground is not part of the line in orbit above it.
-  if (ground) { first -= ships.slice(0, first).filter(s => isSurfaceGun(s.classId)).length; ships = ships.filter(s => !isSurfaceGun(s.classId)); }
+  if (ground) {
+    const stationed = (s:ShipState) => isSurfaceGun(s.classId) || !!guardKind(s);
+    first -= ships.slice(0, first).filter(stationed).length;
+    ships = ships.filter(s => !stationed(s));
+  }
   // Nor is a wing with an approach of its own, off on another bearing.
   const apart = (s: ShipState) => !!fleets.get(s.fleetId)?.spec.approach;
   if (ships.some(apart)) { first -= ships.slice(0, first).filter(apart).length; ships = ships.filter(s => !apart(s)); }
@@ -40,6 +45,7 @@ export function formDefenceLine(ships: readonly ShipState[], fleets: ReadonlyMap
     const depth = (v: Vec3) => dot(axis, v);
     let own = -Infinity, enemy = Infinity;
     for (const { spec } of fleets.values()) {
+      if (ground && guardKind({fleetId:spec.id})) continue;
       const z = depth(spec.position) * BATTLESPACE_SCALE;
       if (spec.side === side && spec.approach) continue;
       if (spec.side === side) own = Math.max(own, z);

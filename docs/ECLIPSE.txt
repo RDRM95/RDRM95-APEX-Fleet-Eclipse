@@ -1,5 +1,5 @@
 APEX FLEET   /   ECLIPSE
-1.5.0   •   Build 06   •   Preview   •   {revision}
+1.6.0   •   Build 07   •   Preview   •   {revision}
 
 PLAY
 Extract into a separate folder. Close any running Eclipse launcher.
@@ -8,6 +8,24 @@ This preview runs the verified bundled player only. For automatic updates
 double-click PLAY_ECLIPSE.cmd in the Eclipse live folder instead.
 Both use the same browser storage at http://127.0.0.1:5196/
 Export your saves in Settings before switching. Press F11 for full screen.
+
+SOL DEFENCE
+Choose Sol defence from Operations for a Prime APEX battle. Pick Vancouver,
+Luna or Earth orbit. Customise opens the full briefing or fleet builder.
+The surface presets offer Guns only, Home Guard and APEX. Home Guard adds
+six hover armour units, four Bastions and two artillery emplacements.
+APEX adds two ME-field silos and two HADES launchers. The silos represent
+fictional mass effect ICBMs. Strict Lore omits the garrison. The regular
+Vancouver briefing also offers Home Guard in Canon Mass Effect 3.
+
+The small defence panel lists surviving units by type. Click a row to
+watch one and click again to cycle. Drag to orbit or use the wheel to zoom.
+Overview returns to the battle. Close Panels to see the defence controls.
+Dots switches to Labels for this battle. Blue dots mark allies and red
+triangles mark hostiles. Ring colours match the defence list. Hover for a
+name and integrity, or double-click a surface unit to follow it.
+Settings > Tactical label detail sets a preference for other battles.
+Auto uses dots on Sol defence maps with up to 900 deployed units.
 
 VANCOUVER
 Choose Vancouver · Surface, then Launch battle. Hold the gate and keep a

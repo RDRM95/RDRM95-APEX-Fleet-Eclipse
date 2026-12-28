@@ -19,7 +19,7 @@ function breakdown(asset: ReturnType<typeof fleetAssets>[number]) {
     el('summary', {}, [
       el('span', {}, [
         el('strong', {}, asset.name),
-        el('small', {}, [FACTIONS[asset.faction].shortName, ' · ', assetNumber(asset.count), asset.count === 1 ? ' hull' : ' hulls',
+        el('small', {}, [FACTIONS[asset.faction].shortName, ' · ', assetNumber(asset.count), asset.count === 1 ? ' unit' : ' units',
           asset.time ? ' · T+'+asset.time+'s' : ' · At launch']),
       ]),
       el('b', {}, assetNumber(asset.tms)+' TMS'),
@@ -122,12 +122,12 @@ export function warRoom(read: () => CustomBattleInput) {
     meter(brief,a.ems,b.ems);
     briefing.textContent = (a.ems===b.ems ? (a.ems ? 'Equal EMS' : 'No assets in theatre') :
       (a.ems>b.ems?'Side A':'Side B')+' leads by '+assetNumber(Math.abs(a.ems-b.ems))+' EMS')+
-      '   ·   '+assetNumber(a.count+b.count)+(a.count+b.count===1?' hull':' hulls');
+      '   ·   '+assetNumber(a.count+b.count)+(a.count+b.count===1?' unit':' units');
     for (const side of sides) {
       const n=side==='A'?a:b, card=cards[side];
       card.pct.textContent=n.ready+'%'; card.slider.value=String(n.ready); card.pin.disabled=!n.tms;
       card.score.replaceChildren(el('strong',{},assetNumber(n.ems)),el('span',{},'EMS'),el('b',{},assetNumber(n.tms)+' TMS'));
-      card.relative.replaceChildren(assetNumber(n.count)+(n.count===1?' hull':' hulls')+'  ·  ', el('b',{},ratio(n.tms/ref.tms)), ' '+ref.name+' TMS');
+      card.relative.replaceChildren(assetNumber(n.count)+(n.count===1?' unit':' units')+'  ·  ', el('b',{},ratio(n.tms/ref.tms)), ' '+ref.name+' TMS');
       if (rebuild) card.roster.replaceChildren(...(n.fleets.length ? n.fleets.map(breakdown) : [el('small',{},'No arrivals in this interval.')]));
     }
   }

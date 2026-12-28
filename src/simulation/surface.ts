@@ -34,7 +34,7 @@ const LOWEST_LAY = 0.14;
 /** Least height a hull keeps over the ground, besides its own radius. */
 export const TERRAIN_CLEARANCE_KM = 2.5;
 
-function onGround(surface: BattleSurface, x: number, z: number, height: number): Vec3 {
+export function onGround(surface: BattleSurface, x: number, z: number, height: number): Vec3 {
   const r = surface.radiusKm + height;
   const dx = x - surface.centre.x, dz = z - surface.centre.z;
   return v3(x, surface.centre.y + Math.sqrt(Math.max(0, r * r - dx * dx - dz * dz)), z);
