@@ -1,5 +1,5 @@
 APEX FLEET   /   ECLIPSE
-1.3.0   •   Build 04   •   Preview   •   9ea729c2ae35
+1.4.0   •   Build 05   •   Preview   •   d565688e7ab8
 
 PLAY
 Extract into a separate folder. Close any running Eclipse launcher.
@@ -8,6 +8,16 @@ This preview runs the verified bundled player only. For automatic updates
 double-click PLAY_ECLIPSE.cmd in the Eclipse live folder instead.
 Both use the same browser storage at http://127.0.0.1:5196/
 Export your saves in Settings before switching. Press F11 for full screen.
+
+VANCOUVER
+Choose Vancouver · Surface, then Launch battle. Keep the gate clear and
+at least one non-fighter escort alive. The three flights leave at 25, 55
+and 90 seconds. Clearing the enemy early also secures the evacuation.
+Try Combined assault, Ground Reapers or Air assault. Choose an alternate
+timeline such as Prime/Apex to swap one dreadnought for SSV Omaha with
+nuclear support under Escort flagship. Open Panels for fleet orders.
+Harbour, Street and Air change the view. Watch the evacuation strip for
+the next departure and the distance from the closest walker to the gate.
 
 EARTH CORRIDOR
 Fleet Builder > Load Luna · Teraton guns. Choose the day and night wings
