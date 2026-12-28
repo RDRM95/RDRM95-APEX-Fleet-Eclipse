@@ -1,5 +1,5 @@
 import type { Vec3 } from '@/core/vec3';
-import { BATTLESPACE_SCALE } from '@/simulation/constants';
+import { displayScale } from '@/simulation/constants';
 import { slotToWorld } from '@/simulation/formations';
 import type { FleetState, ShipState } from '@/simulation/types';
 
@@ -15,7 +15,6 @@ interface Blip {
 }
 export const PLOT_W = 460,
   PLOT_H = 176;
-const toKm = 1 / BATTLESPACE_SCALE;
 const edge = 19;
 
 /** Project the live formation and its assigned stations onto a common
@@ -80,6 +79,7 @@ export function plotFormation(
     p.dy = py(p.dy);
   }
   // Round the reference grid to useful nominal kilometres at every zoom.
+  const toKm = 1 / displayScale(ships[0]);
   const amount = (42 * toKm) / zoom,
     decade = 10 ** Math.floor(Math.log10(amount));
   const km = decade * ([1, 2, 5, 10].find((n) => n * decade >= amount) ?? 10);

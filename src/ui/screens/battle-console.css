@@ -536,9 +536,19 @@
 .hud.panels-open > .van-strip {
   left: calc((100% + var(--rail) - var(--orders)) / 2);
 }
-@container (max-width: 980px) {
+@container (max-width: 1160px) {
   .hud.panels-open > .van-strip:not([hidden]) { display: none; }
 }
-@media (max-width: 560px) {
+@container (max-width: 665px) {
   .hud:has(> .van-strip:not([hidden])) .radio-caption { bottom: calc(2.6% + 100px); }
+}
+
+.van-strip .van-grid { margin:0 9px 0 0; padding:0 12px; border-inline:1px solid #4b758680; display:grid; gap:5px }
+.van-grid > div { display:flex; gap:4px }
+.van-grid i { height:6px; flex:1; background:#79edee; box-shadow:0 0 7px #39b6dc7d; transform:skewX(-14deg) }
+.van-grid i[data-state=damaged] { background:#ffbd6a }
+.van-grid i[data-state=lost] { background:#623b40; box-shadow:none }
+@container (max-width: 665px) {
+  .hud > .van-strip:not([hidden]) { flex-wrap:wrap; width:min(96%,365px); justify-content:center; padding:6px 4px; gap:4px }
+  .hud .van-strip button { font-size:10px; padding-inline:6px }
 }

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BattleAcoustics } from '@/audio/battle';
-import { Footfalls, HarbourAir } from '@/audio/surface';
+import { Footfalls, HarbourAir, harbourDistance } from '@/audio/surface';
 import { AudioEngine } from '@/audio/engine';
 import type { Exterior } from '@/audio/field';
-import { walkerBeat } from '@/rendering/stride';
+import { walkerBeat, walkerBeatSeconds } from '@/rendering/stride';
 
 const camera = { position: { x: 0, y: 0, z: 0 }, matrixWorld: { elements: [1, 0, 0] } };
 const walker = { id: 'a', fleetId: 'van-ground', role: 'reaper_capital' as const, alive: true, escaped: false,
@@ -12,7 +12,7 @@ const walker = { id: 'a', fleetId: 'van-ground', role: 'reaper_capital' as const
 describe('Vancouver exterior sound', () => {
   it('uses the visible stride phase and leaves parked and flying Reapers silent', () => {
     const feet = new Footfalls();
-    const moment = (1 - walkerBeat(walker, 0)) * 2.6;
+    const moment = (2 - walkerBeat(walker, 0)) * walkerBeatSeconds(walker);
     const emit = vi.fn();
     const ships = [walker, { ...walker, fleetId: 'orbital' }, { ...walker, alive: false },
       { ...walker, escaped: true }, { ...walker, vel: { x: 0, y: 0, z: 0 } }];
@@ -31,7 +31,7 @@ describe('Vancouver exterior sound', () => {
     const feet = new Footfalls();
     const play = vi.fn();
     const mix = new BattleAcoustics({ play }, camera);
-    const moment = (1 - walkerBeat(walker, 0)) * 2.6;
+    const moment = (2 - walkerBeat(walker, 0)) * walkerBeatSeconds(walker);
     const crowd = Array.from({ length: 250 }, (_, i) => ({ ...walker, pos: { x: i + 1, y: .5, z: 0 } }));
     feet.update(moment - .1, crowd, mix);
     feet.update(moment + .1, crowd, mix);
@@ -41,6 +41,37 @@ describe('Vancouver exterior sound', () => {
     expect(play).toHaveBeenCalledTimes(2);
     expect(play).toHaveBeenCalledWith('walker_step', 1, .96, .8);
     expect(play).toHaveBeenCalledWith('air_crack', 2, .8, -.8);
+  });
+
+  it('differentiates spray and pavement and keeps the strongest landing between them', () => {
+    const feet = new Footfalls();
+    const play = vi.fn();
+    const mix = new BattleAcoustics({ play }, camera);
+    const moment = (2 - walkerBeat(walker, 0)) * walkerBeatSeconds(walker);
+    const ships = [walker, { ...walker, pos: { x: .52, y: .7, z: 0 } }];
+    feet.update(moment - .15, ships, mix);
+    feet.update(moment + .01, ships, mix);
+    mix.flush();
+    expect(play).toHaveBeenCalledExactlyOnceWith('water_step', .52, .96, .8);
+    const small = { ...walker, role: 'reaper_destroyer' as const, pos: { x: 1.2, y: .07, z: 2.7 } };
+    const crossing = (2 - walkerBeat(small, 0)) * walkerBeatSeconds(small);
+    feet.reset();
+    feet.update(crossing - .08, [small], mix);
+    feet.update(crossing + .05, [small], mix);
+    mix.flush();
+    expect(play).toHaveBeenLastCalledWith('water_step', Math.hypot(1.2, 2.7), .46, expect.any(Number));
+  });
+
+  it('keeps close detail, rolls off across the bay and caps the distant delay', () => {
+    const close = harbourDistance(.2), middle = harbourDistance(2.3), high = harbourDistance(16);
+    expect(close.detail).toBe(1);
+    expect(close.delay).toBe(0);
+    expect(high.detail).toBe(0);
+    expect(high.delay).toBeLessThanOrEqual(.2);
+    for (const part of ['cutoff','detail','direct'] as const) {
+      expect(close[part]).toBeGreaterThan(middle[part]);
+      expect(middle[part]).toBeGreaterThan(high[part]);
+    }
   });
 
   it('uses one wind source, throttles automation, and fades and releases both paths', () => {

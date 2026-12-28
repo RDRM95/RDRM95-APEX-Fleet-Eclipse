@@ -1,9 +1,22 @@
 import type { ShipState } from '@/simulation/types';
-import { walkerBeat } from '@/rendering/stride';
+import { walkerBeat, walkerOnLand } from '@/rendering/stride';
 import type { BattleAcoustics } from './battle';
 import type { Exterior } from './field';
 
 type Walker = Pick<ShipState, 'id' | 'fleetId' | 'role' | 'alive' | 'escaped' | 'pos' | 'vel'>;
+
+/** Clear close detail at street level, then increasingly diffuse sound across
+ * the inlet. Bound the distant delay to keep cuts to an aerial camera legible. */
+export function harbourDistance(km: number) {
+  const across = Math.min(1, Math.max(0, (km - .45) / 3.6));
+  const high = Math.min(1, Math.max(0, (km - 4.05) / 6));
+  return {
+    detail: (1 - .76 * across) * (1 - high),
+    cutoff: 13500 - 10400 * across - 2050 * high,
+    delay: .05 * across + .15 * high,
+    direct: 1 - .28 * across - .38 * high,
+  };
+}
 
 /** Check the same phase as the animated feet at most ten times a simulated second.
  * A slow frame or fast-forward gets a single audible step, never a catch-up roll. */
@@ -26,7 +39,8 @@ export class Footfalls {
       this.street.x = ship.pos.x;
       this.street.z = ship.pos.z;
       // Contact.offer copies these coordinates and keeps the strongest audible foot.
-      mix.emit('walker_step', this.street, ship.role === 'reaper_capital' ? .96 : .46);
+      const ground = walkerOnLand(ship.pos.x, ship.pos.z);
+      mix.emit(ground ? 'walker_step' : 'water_step', this.street, ship.role === 'reaper_capital' ? .96 : .46);
     }
   }
 }
@@ -41,12 +55,30 @@ export class HarbourAir {
   private readonly swell: GainNode;
   private readonly gust: GainNode;
   private last = -Infinity;
+  private pressure = 0;
 
   constructor(private readonly ctx: AudioContext, noise: AudioBuffer, exterior: Exterior) {
     this.dry = ctx.createGain();
     this.wet = ctx.createGain();
     this.dry.connect(exterior.dry);
     this.wet.connect(exterior.wet);
+    // Two short, asymmetric waterfront returns. All city voices share these
+    // taps and the main mix's diffuse tail. No feedback or per-event delay nodes.
+    if (typeof ctx.createDelay === 'function' && typeof ctx.createStereoPanner === 'function') {
+      const reflection = (seconds: number, pan: number, clarity: number, level: number) => {
+        const bounce = ctx.createDelay(.4), filter = ctx.createBiquadFilter();
+        const stereo = ctx.createStereoPanner(), gain = ctx.createGain();
+        bounce.delayTime.value = seconds;
+        filter.type = 'lowpass';
+        filter.frequency.value = clarity;
+        filter.Q.value = -.7;
+        gain.gain.value = level;
+        stereo.pan.value = pan;
+        this.wet.connect(bounce).connect(filter).connect(stereo).connect(gain).connect(this.dry);
+      };
+      reflection(.128, -.61, 2300, .39);
+      reflection(.311, .67, 1080, .28);
+    }
     this.wind = ctx.createBufferSource();
     this.wind.buffer = noise;
     this.wind.loop = true;
@@ -64,13 +96,19 @@ export class HarbourAir {
     this.wind.start();
   }
 
+  /** Let a heavy blow push down the high wind and leave a rolling low wash. */
+  disturb(level: number) {
+    this.pressure = Math.min(1, this.pressure + level);
+  }
+
   update(time: number, altitudeKm: number) {
     if (time >= this.last && time - this.last < .28) return;
+    this.pressure *= Math.exp(-Math.max(0, time - this.last) / 2.1);
     this.last = time;
     const rise = 1 / (1 + Math.max(0, altitudeKm) / 4);
     const now = this.ctx.currentTime;
-    this.gust.gain.setTargetAtTime((.035 + .022 * Math.sin(time * .53)) * rise, now, .37);
-    this.swell.gain.setTargetAtTime((.16 + .07 * Math.sin(time * .29 + .7)) * rise, now, .54);
+    this.gust.gain.setTargetAtTime((.035 + .022 * Math.sin(time * .53 + .7 * Math.sin(time * .11))) * rise * (1 - .65 * this.pressure), now, .37);
+    this.swell.gain.setTargetAtTime((.14 + .07 * Math.sin(time * .29 + .7) + .1 * this.pressure) * rise, now, .54);
   }
 
   dispose() {

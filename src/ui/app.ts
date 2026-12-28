@@ -15,6 +15,7 @@ import { OCULUS_PER_SHIP, OCULUS_DEFAULT, withOculus } from '@/scenarios/oculus'
 import { audio, panOf, type SoundId } from '@/audio/engine';
 import { BattleAcoustics } from '@/audio/battle';
 import { Footfalls } from '@/audio/surface';
+import { cityGun } from '@/simulation/vancouver';
 import { KM } from '@/rendering/geometry';
 import { deathSounds } from '@/rendering/deathSequence';
 import { installShipReferenceInspector } from '@/references/ShipReferenceInspector';
@@ -29,7 +30,7 @@ import { cycleSubject, SPEEDS } from './battleControls';
 import { WorkerPacer } from './workerPacer';
 import { RemoteBattle } from '@/simulation/remoteBattle';
 import type { FromWorker } from '@/simulation/simWorkerCore';
-import { BATTLESPACE_SCALE } from '@/simulation/constants';
+import { BATTLESPACE_SCALE, displayScale } from '@/simulation/constants';
 import type { BattleConfig, BattleEvent, BattleResult, FleetOrders, ShipOrder, ShipState } from '@/simulation/types';
 import { PRESETS, getPreset } from '@/timelines/presets';
 import { cloneRules, type RuleSet } from '@/timelines/rules';
@@ -208,6 +209,8 @@ export class BattleController {
       this.acoustics = new BattleAcoustics(audio, this.view.rig.camera);
       if (config.worldState?.surface_site === 'vancouver') {
         this.footfalls = new Footfalls();
+        this.view.onCollapse = (point,strength) =>
+          this.acoustics.emit('district_collapse', point, .4+.55*strength, undefined, KM);
         // Background tabs can stop receiving animation frames altogether.
         const silent = () => { this.footfalls?.reset(); audio.setHarbour(); };
         this.input.signal.addEventListener('abort', silent, { once: true });
@@ -772,7 +775,7 @@ export class BattleController {
     if (withShip) steerHelm(helm, { turn: (k.has('d') ? 1 : 0) - (k.has('a') ? 1 : 0), climb: (k.has('r') ? 1 : 0) - (k.has('f') ? 1 : 0),
       power: (k.has('w') ? 1 : 0) - (k.has('s') ? 1 : 0), stop: false }, ship.heading, dt);
     this.sendHelm(ship);
-    const speed = Math.hypot(ship.vel.x, ship.vel.y, ship.vel.z) / BATTLESPACE_SCALE;
+    const speed = Math.hypot(ship.vel.x, ship.vel.y, ship.vel.z) / displayScale(ship);
     const bearing = ((Math.atan2(ship.heading.x, ship.heading.z) * 180) / Math.PI + 360) % 360;
     this.helmBox.style.display = this.hudHidden ? 'none' : 'block';
     this.helmBox.textContent = `HELM · ${ship.name.toUpperCase()} · THROTTLE ${Math.round(helm.throttle * 100)}% · ${speed.toFixed(2)} KM/S · BRG ${bearing.toFixed(0).padStart(3, '0')}`
@@ -940,6 +943,10 @@ export class BattleController {
         if (e.weaponId === 'klendagon_rift') break; // The charged release has its own spatial mix.
         const s = this.sim.getShip(e.shipId);
         if (!s || this.acoustics.signature(s, e.weaponIndex)) break;
+        if (this.footfalls && cityGun(s) && e.weaponId === 'alliance_platform_cannon') {
+          this.acoustics.emit('pylon_pulse', s.pos, .7);
+          break;
+        }
         if (e.kind === 'mass_accelerator') {
           const w = s.weapons[e.weaponIndex];
           if (w?.def.id === 'alliance_teraton_driver') this.acoustics.emit('teraton', s.pos, 1);
@@ -975,6 +982,10 @@ export class BattleController {
       }
       case 'ship_destroyed': {
         // A staged death (a Reaper) is heard dying now; its explosion follows at the breakup (see onBreakup).
+        if (this.footfalls && e.shipId.startsWith('van-grid-')) {
+          this.acoustics.emit('pylon_loss', e.pos, 1);
+          break;
+        }
         const cue = deathSounds(e.role);
         this.acoustics.emit(cue.atKill, e.pos, cue.intensity);
         break;

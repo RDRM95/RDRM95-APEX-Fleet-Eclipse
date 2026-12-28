@@ -15,3 +15,8 @@ export const FTL_COMMAND_KM = 140;
 export const FTL_TRANSIT_SECONDS = 1.6;
 export const FTL_SPOOL_SECONDS = 6;
 export const FTL_MIN_EXIT_KM = 80;
+
+/** Only distances printed on instruments. Orders still use the engine's nominal coordinates. */
+export function displayScale(ship: {fleetId: string}): number {
+  return ship.fleetId?.startsWith('van-') ? 1 : BATTLESPACE_SCALE;
+}

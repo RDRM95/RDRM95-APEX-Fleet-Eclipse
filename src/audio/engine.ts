@@ -1,6 +1,6 @@
 import { isSignatureSound, SIGNATURE_SOUNDS, SignatureSynth, type SignatureSound } from './signatures';
 import { MetalStream, type StreamPosition } from './stream';
-import { HarbourAir } from './surface';
+import { HarbourAir, harbourDistance } from './surface';
 import { ConvergenceScore } from './convergence';
 import { activityAfter, Ambience, distanceCutoff, Exterior, exteriorGain, MIN_EVENT_LEVEL } from './field';
 
@@ -10,6 +10,10 @@ import { activityAfter, Ambience, distanceCutoff, Exterior, exteriorGain, MIN_EV
  * starts only after a user gesture, per browser policy.
  */
 export type SoundId = SignatureSound
+  | 'pylon_pulse'
+  | 'pylon_loss'
+  | 'district_collapse'
+  | 'water_step'
   | 'street_strike'
   | 'walker_step'
   | 'air_crack'
@@ -76,7 +80,8 @@ export interface AudioSettings {
 }
 
 /** Sounds made outside the listener's own ship: silent with `vacuum` on. */
-const CITY: ReadonlySet<SoundId> = new Set<SoundId>(['street_strike', 'walker_step', 'air_crack']);
+const CITY: ReadonlySet<SoundId> = new Set<SoundId>(['street_strike', 'walker_step', 'water_step', 'air_crack',
+  'pylon_pulse', 'pylon_loss', 'district_collapse']);
 const OUTSIDE: ReadonlySet<SoundId> = new Set<SoundId>([...CITY, 'oculus_pulse', 'ma_small', 'ma_large', 'teraton', 'hades_internal', 'nuclear_internal', 'nuclear_external', 'thanix', 'reaper_beam',
   'field_rupture', 'hades_entry', 'hull_rupture',
   'impact_barrier', 'impact_hull', 'explosion_small', 'explosion_large', 'reaper_death', 'reaper_death_small', 'gardian', 'torpedo', 'rail_fire', 'barrier_down', 'fighter_launch', 'fighter_pass',
@@ -85,7 +90,8 @@ const OUTSIDE: ReadonlySet<SoundId> = new Set<SoundId>([...CITY, 'oculus_pulse',
 // Preserve a few slots for contact cues even during a large simultaneous salvo.
 // Longer voices need time to decay before another can start.
 const MIN_INTERVAL: Partial<Record<SoundId, number>> = {
-  street_strike: .62, walker_step: .46, air_crack: .27,
+  street_strike: .62, air_crack: .27,
+  pylon_pulse: .39, pylon_loss: .82, district_collapse: .81,
   mac_charge: .28, mac_fire: .35, mac_fire_heavy: .6, mac_impact: .18,
   projector_charge: .4, projector_fire: .55, pulse_laser: .15, plasma_cannon: .09, plasma_impact: .16,
   archer_launch: .15, javelin_launch: .12, overload_launch: .12, overload_impact: .18,
@@ -98,7 +104,7 @@ const MIN_INTERVAL: Partial<Record<SoundId, number>> = {
   reaper_beam: 0.26, teraton: 0.36, rail_fire: 0.14, ma_large: 0.09, thanix: 0.14, gardian: 0.08,
 };
 const FOREGROUND: ReadonlySet<SoundId> = new Set<SoundId>([
-  'street_strike', 'walker_step',
+  'street_strike', 'walker_step', 'water_step', 'pylon_loss', 'district_collapse',
   'klendagon_charge', 'klendagon_release', 'klendagon_contact',
   'field_rupture', 'hades_entry', 'hull_rupture',
   'mac_fire_heavy', 'projector_fire', 'shield_down',
@@ -112,7 +118,9 @@ const FOREGROUND: ReadonlySet<SoundId> = new Set<SoundId>([
  */
 export function spaceOf(id: SoundId): number {
   if (id === 'street_strike' || id === 'air_crack') return .49;
-  if (id === 'walker_step') return .36;
+  if (id === 'walker_step' || id === 'water_step') return .36;
+  if (id === 'pylon_loss' || id === 'district_collapse') return .5;
+  if (id === 'pylon_pulse') return .34;
   if (id.startsWith('ui') || id === 'alert' || id === 'target_lock' || id === 'battery_ready' || id === 'gunner_glance' || id === 'gunner_warning' || id === 'console_blip') return 0;
   if (id === 'field_rupture' || id === 'hull_rupture') return 0.41;
   if (id === 'hades_entry') return 0.24;
@@ -204,6 +212,7 @@ export class AudioEngine {
   private nextRecovery = 0;
   private recovering = false;
   private lastPlay = new Map<SoundId, number>();
+  private lastCapitalStep = -Infinity;
   private lastStream = { capital: -Infinity, destroyer: -Infinity, ascendant: -Infinity };
   /** The space sounds are sent into: a long dark tail made once from noise. */
   private space?: ConvolverNode;
@@ -336,16 +345,17 @@ export class AudioEngine {
   }
 
   /** A sound's own way to the listener: placed left or right, and a share of it sent into the space. */
-  private voice(id: SoundId, pan: number, distance: number, endPan?: number, moving?: StreamPosition, aboard = false): AudioNode {
+  private voice(id: SoundId, pan: number, distance: number, endPan?: number, moving?: StreamPosition, aboard = false, cityCutoff?: number): AudioNode {
     const ctx = this.ctx!;
-    const field = !aboard && OUTSIDE.has(id) ? (CITY.has(id) ? this.harbour : this.exterior) : undefined;
+    const city = cityCutoff !== undefined;
+    const field = !aboard && OUTSIDE.has(id) ? (city ? this.harbour : this.exterior) : undefined;
     // A distant salvo loses brightness before it loses body. Substitute this
     // filter for the input gain, keeping the same per-event node count.
     let out: AudioNode;
-    if (field && (distance > 2 || moving)) {
+    if (field && (distance > 2 || moving || (city && distance > .45))) {
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.value = Math.min(ctx.sampleRate * 0.45, distanceCutoff(distance));
+      filter.frequency.value = Math.min(ctx.sampleRate * 0.45, cityCutoff ?? distanceCutoff(distance));
       filter.Q.value = -2;
       if (moving) moving.cutoff = filter.frequency;
       out = filter;
@@ -469,10 +479,16 @@ export class AudioEngine {
     const priority = FOREGROUND.has(id);
     const landmark = id.startsWith('nuclear_') || id === 'klendagon_release' || id === 'klendagon_contact';
     if (outside && !landmark && this.budget >= (priority ? 11 : 7)) return;
-    const last = this.lastPlay.get(id) ?? -Infinity;
-    const minGap = MIN_INTERVAL[id] ?? (id.startsWith('ui') ? 0.03 : id.startsWith('nuclear_') ? 0.12 : 0.05);
+    // One shared limit across both surfaces. A small footfall should never
+    // steal a capital's much slower, visually prominent landing.
+    const step = id === 'walker_step' || id === 'water_step';
+    const rateKey = step ? 'walker_step' : id;
+    const capitalStep = step && intensity > .65;
+    const last = capitalStep ? this.lastCapitalStep : this.lastPlay.get(rateKey) ?? -Infinity;
+    const minGap = step ? .44 : MIN_INTERVAL[id] ?? (id.startsWith('ui') ? 0.03 : id.startsWith('nuclear_') ? 0.12 : 0.05);
     if (now - last < minGap) return;
-    this.lastPlay.set(id, now);
+    this.lastPlay.set(rateKey, now);
+    if (capitalStep) this.lastCapitalStep = now;
     if (outside) {
       // Thin a dense wash before it reaches the shared compressor, preserving
       // local transients and allowing cockpit/interface cues through separately.
@@ -487,7 +503,12 @@ export class AudioEngine {
     this.played.set(id, count);
     // Each playing is tuned a little off the last (the interface is not: its tones are its own).
     const j = id.startsWith('ui') || id === 'alert' ? 1 : detuneOf(count);
-    const bus = this.voice(id, pan, distance, endPan, undefined, aboard);
+    const coast = CITY.has(id) ? harbourDistance(distance) : undefined;
+    if (coast) {
+      att *= coast.direct;
+      this.harbour?.disturb(att * spaceOf(id));
+    }
+    const bus = this.voice(id, pan, distance, endPan, undefined, aboard, coast?.cutoff);
     if (isSignatureSound(id)) {
       if (!this.noiseBuffer) return;
       this.signatures ??= new SignatureSynth(this.ctx, this.noiseBuffer, this.tone.bind(this), this.noise.bind(this), detuneOf);
@@ -574,33 +595,78 @@ export class AudioEngine {
         this.tone('sawtooth', 250 * j, 64, 0.11, 0.1 * att, bus);
         this.tone('sine', 112 * j, 46, 0.13, 0.09 * att, bus);
         break;
+      case 'water_step':
       case 'walker_step': {
-        // Two parts of one landing. Smaller walkers have a shorter pitched knock.
-        const k = intensity > .65 ? 1 : 1.48;
-        this.noise(.12, 'bandpass', 790 * j, 1, .58 * att, bus);
-        this.sweep(bus, 116 * k * j, 37 * k, .025, .44, .31 * att, 'triangle');
-        this.sweep(bus, 61 * k, 29 * k, .078, .96, .4 * att, 'sine', .046);
-        this.noise(.95, 'lowpass', 360, .7, .87 * att, bus, .13);
-        this.noise(.43, 'bandpass', 1370 * j, 1.3, .15 * att, bus, .21);
+        const { detail, delay } = coast!;
+        const large = intensity > .65, water = id === 'water_step';
+        const size = large ? 1 : 1.56;
+        const settle = delay + (large ? .16 : .084) * j;
+        // Hard heel and broad low crest. A second, slower compression reaches
+        // the body after the foot. Its upper component survives small speakers.
+        this.sweep(bus, 137 * size * j, 54 * size, .02, .37, .32 * att, 'triangle', delay);
+        this.sweep(bus, 76 * size, 31 * size, .064, large ? 1.32 : .7, .47 * att, 'sine', delay + .046);
+        this.sweep(bus, 103 * size * j, 43 * size, .041, .66, .23 * att, 'triangle', settle);
+        this.noise(large ? 1.43 : .86, 'lowpass', (water ? 238 : 386) * j, .82, .94 * att, bus, settle);
+        if (detail > .1 && water) {
+          // Broad spray followed by falling water.
+          this.noise(.49, 'bandpass', 719 * j, .61, .52 * att * detail, bus, delay);
+          this.noise(1.47, 'bandpass', 1560 * j, .61, .28 * att * detail, bus, settle + .14);
+        } else if (detail > .1) {
+          this.noise(.106, 'bandpass', 1150 * j, 1, .74 * att * detail, bus, delay);
+          this.noise(.62, 'bandpass', 2740 * j, 1.3, .19 * att * detail, bus, settle + .09);
+        }
         break;
       }
-      case 'air_crack':
-        // Arrival of the pressure front and the sharper return off the waterfront.
-        this.noise(.085, 'highpass', 1620 * j, .8, .25 * att, bus);
-        this.sweep(bus, 166 * j, 52, .016, .36, .22 * att, 'triangle');
-        this.noise(.48, 'bandpass', 520 * j, .9, .68 * att, bus, .057);
-        this.noise(.34, 'bandpass', 830 * j, 1.3, .24 * att, bus, .19);
+      case 'air_crack': {
+        const { detail, delay } = coast!;
+        if (detail > .1) this.noise(.085, 'highpass', 1620 * j, .8, .27 * att * detail, bus, delay);
+        this.sweep(bus, 166 * j, 52, .016, .36, .23 * att, 'triangle', delay);
+        this.noise(.52, 'bandpass', 580 * j, .9, .68 * att, bus, delay + .057);
+        this.noise(.63, 'lowpass', 294 * j, 1.3, .56 * att, bus, delay + .19 * j);
         break;
+      }
       case 'street_strike': {
+        const { detail, delay } = coast!;
         // A sharp break in the street, then two displaced thunder crests under the glass.
-        const lag = .14 + Math.min(.42, distance * .043);
-        this.noise(.09, 'highpass', 2200 * j, .85, .32 * att, bus);
-        this.noise(.56, 'lowpass', 1260 * j, .8, .92 * att, bus);
-        this.sweep(bus, 122 * j, 35, .026, .53, .4 * att, 'triangle');
+        const lag = delay + .14 + Math.min(.42, distance * .043);
+        if (detail > .1) this.noise(.09, 'highpass', 2200 * j, .85, .32 * att * detail, bus, delay);
+        this.noise(.56, 'lowpass', 1260 * j, .8, .92 * att, bus, delay);
+        this.sweep(bus, 122 * j, 35, .026, .53, .4 * att, 'triangle', delay);
         this.sweep(bus, 63 * j, 23, .102, 1.63, .46 * att, 'sine', lag);
         this.noise(1.7, 'lowpass', 302 * j, .9, 1.15 * att, bus, lag);
-        this.noise(.72, 'bandpass', 2350 * j, 1.4, .11 * att, bus, lag + .12);
-        this.noise(1.85, 'lowpass', 180, .85, .8 * att, bus, lag + .39);
+        if (detail > .1) this.noise(.72, 'bandpass', 2350 * j, 1.4, .14 * att * detail, bus, lag + .12);
+        this.noise(1.85, 'lowpass', 180, .85, .8 * att, bus, lag + .39 * j);
+        break;
+      }
+      case 'pylon_pulse': {
+        const { detail, delay } = coast!;
+        // Ember-bright rising chirp above the short resonant thud.
+        this.tone('sine', 228 * j, 972, .152, .13 * att, bus, delay);
+        this.sweep(bus, 139 * j, 58, .011, .38, .3 * att, 'triangle', delay + .046);
+        this.noise(.44, 'bandpass', 1180 * j, 2.3, .45 * att, bus, delay + .07);
+        if (detail > .1) this.noise(.068, 'highpass', 2300 * j, 1, .22 * att * detail, bus, delay);
+        break;
+      }
+      case 'pylon_loss': {
+        const { detail, delay } = coast!;
+        // The signature of the working tower winds down and breaks apart.
+        this.sweep(bus, 927 * j, 77, .051, 1.18, .15 * att, 'triangle', delay);
+        this.noise(.3, 'bandpass', 840 * j, 1.1, .77 * att, bus, delay);
+        this.sweep(bus, 88, 29, .047, 1.48, .43 * att, 'sine', delay + .18);
+        this.noise(1.27, 'lowpass', 302, .96, .91 * att, bus, delay + .23);
+        if (detail > .1) this.noise(.54, 'highpass', 3160 * j, 1, .17 * att * detail, bus, delay + .32);
+        break;
+      }
+      case 'district_collapse': {
+        const { detail, delay } = coast!;
+        // Creaking frame, lower floors folding and a later wave of loose rubble.
+        this.sweep(bus, 224 * j, 96, .083, .54, .14 * att, 'triangle', delay);
+        this.noise(.51, 'bandpass', 493 * j, 1.1, .58 * att, bus, delay + .08);
+        if (detail > .1) this.noise(1.04, 'bandpass', 2710, 1.4, .23 * att * detail, bus, delay + .17);
+        this.noise(1.64, 'lowpass', 410 * j, 1.22, .87 * att, bus, delay + .25);
+        this.sweep(bus, 72, 32, .087, 1.24, .31 * att, 'sine', delay + .38 * j);
+        this.noise(1.88, 'lowpass', 230 * j, .7, 1.04 * att, bus, delay + .57 * j);
+        if (detail > .1) this.noise(1.1, 'bandpass', 1560 * j, .87, .26 * att * detail, bus, delay + .72);
         break;
       }
       case 'teraton':

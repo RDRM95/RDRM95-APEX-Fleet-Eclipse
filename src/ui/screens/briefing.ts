@@ -145,7 +145,8 @@ export function renderBriefing(app: App, params?: { scenarioId?: string }): HTML
     } }, app.allTimelines().map((t) => el('option', { value: t.id, selected: t.id === timelineId }, `${t.name}${t.category === 'canon' ? '' : ` [${t.category.toUpperCase()}]`}`)));
 
     const worldStateControls = (scenario.worldState ?? [])
-      .filter(o => !(scenario.id === 'vancouver' && o.id === 'flagship' && (rules.category === 'canon' || rules.strictLore)))
+      .filter(o => scenario.id !== 'vancouver' || (o.id !== 'flagship' || (rules.category !== 'canon' && !rules.strictLore)) &&
+        (o.id !== 'batteries' || !rules.strictLore))
       .map((o) =>
       el('label', { class: 'field' }, [
         el('span', {}, [o.label, ' ', el('span', { class: `badge ${o.kind === 'player_dependent' ? 'inferred' : o.kind === 'au' ? 'au' : 'estimate'}` }, o.kind.replace('_', ' '))]),

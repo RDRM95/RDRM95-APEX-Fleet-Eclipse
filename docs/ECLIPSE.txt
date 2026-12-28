@@ -1,5 +1,5 @@
 APEX FLEET   /   ECLIPSE
-1.4.0   •   Build 05   •   Preview   •   {revision}
+1.5.0   •   Build 06   •   Preview   •   {revision}
 
 PLAY
 Extract into a separate folder. Close any running Eclipse launcher.
@@ -10,14 +10,16 @@ Both use the same browser storage at http://127.0.0.1:5196/
 Export your saves in Settings before switching. Press F11 for full screen.
 
 VANCOUVER
-Choose Vancouver · Surface, then Launch battle. Keep the gate clear and
-at least one non-fighter escort alive. The three flights leave at 25, 55
-and 90 seconds. Clearing the enemy early also secures the evacuation.
-Try Combined assault, Ground Reapers or Air assault. Choose an alternate
-timeline such as Prime/Apex to swap one dreadnought for SSV Omaha with
-nuclear support under Escort flagship. Open Panels for fleet orders.
-Harbour, Street and Air change the view. Watch the evacuation strip for
-the next departure and the distance from the closest walker to the gate.
+Choose Vancouver · Surface, then Launch battle. Hold the gate and keep a
+mobile warship alive until the last departure. The flights clear at 25,
+55 and 90 seconds. Defeating all Reapers also secures the evacuation.
+Try Combined assault, Harbour guard and the Aurora network with seed 42.
+Planetary defence guns offers four towers, a pair or no guns. Strict Lore
+keeps the grid offline. Alternate timelines also offer SSV Omaha.
+Choose District to track a walker, Battery to cycle through the towers,
+Street for the promenade, Harbour for departures and Air for an overview.
+The strip shows your next departure, nearest walker and tower status.
+Open Panels for fleet orders. Press O to toggle the tactical labels.
 
 EARTH CORRIDOR
 Fleet Builder > Load Luna · Teraton guns. Choose the day and night wings

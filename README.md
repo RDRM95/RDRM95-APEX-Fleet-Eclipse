@@ -1,14 +1,15 @@
 # APEX Fleet · Eclipse
 
-**Build 05 preview · 1.4.0**   [War films guide and stills](docs/films/README.md) ·  [Play guide](docs/ECLIPSE.txt) · [War assets](docs/war-assets.md) · [Fleet command](docs/command.md) · [Gallery and timings](docs/showcase/README.md)
+**Build 06 preview · 1.5.0**   [War films guide and stills](docs/films/README.md) ·  [Play guide](docs/ECLIPSE.txt) · [War assets](docs/war-assets.md) · [Fleet command](docs/command.md) · [Gallery and timings](docs/showcase/README.md)
 
-![A walking capital enters Vancouver harbour as the evacuation begins](docs/vancouver.jpg)
+![A capital walks through downtown Vancouver as Aurora fires across the harbour](docs/vancouver.jpg)
 
 ## Play on Windows
 
 | Edition | Download | Updates |
 | --- | --- | --- |
-| **Eclipse 05 Vancouver** | [Download Vancouver](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-05.zip) | Extract all, then open the top-level PLAY_ECLIPSE.cmd. Select Vancouver · Surface → Launch battle. |
+| **Eclipse 06 Vancouver · City defence** | [Download Vancouver 06](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-06.zip) | Extract all, open PLAY_ECLIPSE.cmd and select Vancouver · Surface → Launch battle. |
+| Eclipse 05 Vancouver | [Download Vancouver](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-05.zip) | Extract all, then open the top-level PLAY_ECLIPSE.cmd. Select Vancouver · Surface → Launch battle. |
 | Eclipse 04 Earth Corridor | [Download Earth Corridor](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-04.zip) | Extract all, then open the top-level PLAY_ECLIPSE.cmd. Choose Fleet Builder → Load Luna · Teraton guns. |
 | Eclipse 04 preview | [War films ZIP](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/feature/eclipse-refuse.zip) | Runs the bundled player at `c52f5ef68708`. Your live cache stays separate. |
 | Eclipse 04 preview, Luna | [Luna ZIP](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/claude/amazing-mendel-ftfu8i.zip) | Adds Luna, the Teraton guns and the new orbital grid. Its revision is at the top of `player/READ ME.txt`. |
@@ -19,15 +20,21 @@ Install Node.js 24, extract each ZIP into its own folder and double-click **PLAY
 
 ## Vancouver · Last flight
 
-Keep the terminal open until the third flight clears the inlet. The shuttles leave at **25, 55 and 90 seconds**. You lose if a walker crosses the gate or you lose your last non-fighter escort. Clearing the enemy early also secures the evacuation.
+[District camera](docs/vancouver-district.jpg) · [Battery camera](docs/vancouver-battery.jpg)
 
-- Start with **Combined assault** to face walkers in the harbour and a second formation above the skyline. **Ground Reapers** and **Air assault** isolate the two fronts.
-- Change **Alliance strength** for a harder or easier defence. On an alternate timeline such as Prime/Apex, **Escort flagship** can swap one dreadnought for SSV Omaha with nuclear support.
-- **Harbour**, **Street** and **Air** change the view. **Panels** opens fleet orders. The strip shows the next departure and the nearest walker's distance to the gate.
+Keep the terminal open until the third flight clears the inlet. Flights depart at **25, 55 and 90 seconds**. A walker reaching the gate or losing your last mobile escort ends the defence. Fighters and defence towers alone cannot hold the terminal. You can also win by clearing the enemy early.
 
-![Street view with a capital and destroyers above the waterfront](docs/vancouver-street.jpg)
+For a repeatable first battle, choose **Canon Mass Effect 3**, **Combined assault**, **Harbour guard**, **Aurora network** and seed **42**. Try the same battle with the grid offline.
 
-The city is an original interpretation of a future Vancouver. It uses the existing fleet dimensions. The slower movement and altitude limits apply only here. The skyline and impact effects use instancing. Shield shaders now warm up with the ships so the first hit can reuse the program.
+- **Planetary defence guns** deploys four Aurora towers, a waterfront pair, or none. Each is an independent Alliance unit with its own shields, damage and crew. Strict Lore excludes these fictional units.
+- **Reaper formation** lets you isolate the ground or air assault. A walking capital pushes through downtown while destroyers take faster routes. **Alliance strength** changes the escort. Alternate timelines also offer SSV Omaha.
+- **Harbour** overlooks the evacuation. **Street** puts you on the waterfront. **District** tracks a walker until you pan away. **Battery** cycles through surviving towers. **Air** gives an overview. **Panels** opens fleet orders. The strip shows departures, distance to the gate and a light for each tower.
+
+![The waterfront as seen from the evacuation pier](docs/vancouver-street.jpg)
+
+The skyline is an original interpretation of future Vancouver. Ships retain their catalogue dimensions. A capital is 2 km long and a destroyer is 160 m long. The city uses one physical scale for ships, streets and distance displays. The standing silhouette depends on the pose. Capitals gain extra durability and strength here, and the city applies its own movement limits.
+
+Building sections buckle and shed debris as feet and beam sweeps hit their lots. Falling hulls settle or sink. The simulation drives the walker motion, gun losses and evacuation. Building damage and debris are local visual effects. The city uses instancing, a spatial index for contacts and a fixed debris budget.
 
 ## Luna and the orbital grid
 

@@ -2,7 +2,7 @@ import { TrackHistory, inspectTrack, trackPoint } from '@/rendering/sight';
 import type { BattleLike } from '@/simulation/battleLike';
 import type { BattleEvent } from '@/simulation/types';
 import { primaryGunneryMount } from '@/rendering/gunnery';
-import { BATTLESPACE_SCALE } from '@/simulation/constants';
+import { displayScale } from '@/simulation/constants';
 import type { BattleView } from '@/rendering/battleView';
 
 
@@ -115,7 +115,7 @@ export class TargetTelemetry {
     const charge=pct(Math.max(0,(primary?.def.cooldown??0)-cooldown),primary?.def.cooldown??0);
     const heat=pct(source.heat,source.heatCapacity);
     const state = target && primary ? inspectTrack(sim,source,target,primary) : undefined;
-    const range = (state?.range ?? 0) / BATTLESPACE_SCALE;
+    const range = (state?.range ?? 0) / displayScale(source);
     const inRange = state?.within;
     const report = target ? this.track.read(sim.time,target.id,true) : undefined;
     const impact = !!(report?.contact || state?.contact);

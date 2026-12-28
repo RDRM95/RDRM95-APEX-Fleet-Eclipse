@@ -23,8 +23,8 @@ import { battleLocation, LOCATIONS } from '@/rendering/locations';
 import './battle-console.css';
 import type { ComparisonReport } from '@/scenarios/comparison';
 import { engagementBand, shipEngagementRange } from '@/simulation/ai';
-import { BATTLESPACE_SCALE } from '@/simulation/constants';
-import { flightsClear, LIFTS, grounded, PIER } from '@/simulation/vancouver';
+import { displayScale } from '@/simulation/constants';
+import { flightsClear, LIFTS, grounded, cityGun, PIER } from '@/simulation/vancouver';
 import { createApproachPanel } from './approachPanel';
 import { isFixedDefence } from '@/simulation/defence';
 import { distance } from '@/core/vec3';
@@ -351,9 +351,18 @@ export function createHud(app: App, ctrl: BattleController): Hud {
   if(defence)root.append(defence);
   const liftCount = el('strong');
   const liftStatus = el('span');
+  const posts = city ? sim().ships.filter(cityGun) : [];
+  const towers = posts.map(post => el('i',{title:post.name}));
+  const grid = posts.length ? el('div',{class:'van-grid'},[
+    el('strong',{},'Defence'), el('div',{},towers)
+  ]) : null;
+  const views = (['harbour','street','district','battery','air'] as const).filter(view =>
+    city && (view!=='battery' || posts.length>0) && (view!=='district' || sim().ships.some(grounded)));
   const harbour = city ? el('div',{class:'van-strip'},[
     el('div',{class:'van-count'},[liftCount,liftStatus]),
-    ...(['harbour','street','air'] as const).map(view=>el('button',{
+    grid,
+    ...views.map(view=>el('button',{
+      title:view==='battery'?'Cycle defence towers':view==='district'?'Track a walker through downtown':view==='air'?'Aerial overview':view==='street'?'Waterfront promenade':'Harbour overview',
       class:'btn small', 'data-city-view':view,
       onclick:()=>{ctrl.setCamera('tactical');ctrl.view.cityView(view);}
     },view)),
@@ -679,14 +688,14 @@ export function createHud(app: App, ctrl: BattleController): Hud {
     const movement = !s.alive ? 'Destroyed' : s.escaped ? 'Escaped'
       : s.travel ? (s.maxBarriers > 0 ? 'TRAVEL · Barrier drain' : 'TRAVEL · Sublight')
       : s.rearming ? 'Rearming' : s.withdrawing ? 'Recovering'
-      : isFixedDefence(s.classId) ? 'Fixed defence'
+      : grounded(s) ? 'Advancing on foot' : isFixedDefence(s.classId) ? 'Fixed defence'
       : fleet?.guarding && !s.command ? 'Guarding defence line'
       : fleet?.orders.order === 'retreat' ? 'Retreating' : fleet?.orders.order === 'withdraw' ? 'Withdrawing'
       : fleet?.orders.order === 'escort' || s.escortId ? 'Escorting'
       : fleet?.orders.order === 'hold_formation' || fleet?.orders.order === 'defend_position' ? 'Holding'
       : !target?.alive || target.escaped ? 'Seeking target'
       : s.engagementMode === 'approach' ? 'Closing' : s.engagementMode === 'reposition' ? 'Repositioning' : 'On station';
-    const nominalKm = (value: number) => (value / BATTLESPACE_SCALE).toFixed(1);
+    const nominalKm = (value: number) => (value / displayScale(s)).toFixed(1);
     const targetDistance = battery?.distance ?? (target?.alive && !target.escaped ? distance(s.pos, target.pos) : undefined);
     const rangeText = `${targetDistance === undefined ? '—' : nominalKm(targetDistance)} / ${nominalKm(battery?.range ?? shipEngagementRange(s))} km · band ${nominalKm(band.min)}–${nominalKm(band.max)} km`;
     const stat = (k: string, v: string) => el('div', { class: 'stat' }, [el('b', {}, k), el('span', { class: 'mono' }, v)]);
@@ -707,7 +716,7 @@ export function createHud(app: App, ctrl: BattleController): Hud {
     // provide cover but never inherits the crew or the evasion ability.
     const covered = (s.side === ctrl.config.perspectiveSide ? allies : enemies) > 1;
     const cover = !s.alive || s.escaped ? '' : ctrl.config.normandyPlotArmour === false ? ' · Plot armour off' : covered ? ' · Escort cover' : ' · No cover';
-    const identity = s.isNormandy ? 'Shepard & Joker' + cover
+    const identity = cityGun(s) ? 'Aurora · Planetary defence gun' : s.isNormandy ? 'Shepard & Joker' + cover
       : s.classId === 'normandy_sr2' ? 'SR-2 frigate · Regular crew' : `${cls.name} · ${FACTIONS[s.faction].name}`;
     targetPanel.replaceChildren(
       el('strong', { class: 'target-name', style: { color: FACTIONS[s.faction].colour } }, s.name),
@@ -720,7 +729,7 @@ export function createHud(app: App, ctrl: BattleController): Hud {
         gauge('Heat', s.heat, s.heatCapacity, s.heatCapacity > 0 ? `${fmtNum((100 * s.heat) / s.heatCapacity)}%${s.overheated ? ' OVERHEAT' : ''}` : 'n/a'),
       ]),
       status,
-      stat('Speed', `${(Math.hypot(s.vel.x, s.vel.y, s.vel.z) * 1000 / BATTLESPACE_SCALE).toFixed(0)} m/s`),
+      stat('Speed', `${(Math.hypot(s.vel.x, s.vel.y, s.vel.z) * 1000 / displayScale(s)).toFixed(0)} m/s`),
       feedbackStat('Main battery', batteryText, 'ship-battery-status'),
       el('div', { class: 'target-extra' }, [
         ...(s.weapons.some((w) => w.ammo !== undefined)
@@ -764,6 +773,18 @@ export function createHud(app: App, ctrl: BattleController): Hud {
     plotBtn.classList.toggle('active',ctrl.sensors.active);
     if(harbour){
       harbour.hidden=ctrl.hudLevel!=='full'||ctrl.theatre?.active||menuOpen||ctrl.view.rig.mode==='cockpit'||ctrl.view.rig.mode==='gunnery';
+      if (grid) {
+        let live=0;
+        posts.forEach((p,i)=>{
+          const state = !p.alive ? 'lost' : p.hull<p.maxHull*.5 ? 'damaged' : 'active';
+          if (towers[i].dataset.state!==state) {
+            towers[i].dataset.state=state;
+            towers[i].title=p.name+' · '+state;
+          }
+          if (p.alive) live++;
+        });
+        grid.title=live+' of '+posts.length+' defence towers online';
+      }
       const t=ctrl.sim.time, clear=flightsClear(t);
       const next=LIFTS[clear];
       liftCount.textContent='Evacuation  '+clear+' / 3';

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { walkerOnLand } from './stride';
 import { DriftField } from './driftField';
 import { buildRuptureFace, traceTears, type RuptureFace } from './ruptureFace';
 import { Rng } from '@/core/rng';
@@ -57,10 +58,17 @@ interface Body {
   reaper: boolean;
   rng: Rng;
   driftSeed?: string;
+  /** Local support ellipsoid for a detached section, only over a city. */
+  half?: THREE.Vector3;
+  landed?: boolean;
+  sinking?: boolean;
 }
 
 /** Sections and pieces drawn at once. Past this the oldest begin to crumble early. */
 export const MAX_WRECK_BODIES = 40;
+// 100 m per render unit. Falling objects use Earth gravity in simulation time.
+const GRAVITY = .0981;
+const WATER = -.045;
 const EMBER = 0xffb060, EMBER_REAPER = 0xff5a30;
 
 function retire(body: Body): void {
@@ -82,6 +90,9 @@ export class Wrecks {
   readonly group = new THREE.Group();
   private bodies: Body[] = [];
   private field?: DriftField;
+  /** Set only on the surface. First contact per piece, in render units.
+   * Copy the point if keeping it after the callback. */
+  onGround?: (point: THREE.Vector3, size: number) => void;
 
   /** Opt in for the battlefield. Preview renderers only need the detailed breakup. */
   enableDrift(): void {
@@ -92,7 +103,9 @@ export class Wrecks {
 
   /** Losses without a full model (including fighters and instanced hulls). */
   drift(at: THREE.Vector3, velocity: THREE.Vector3, length: number, reaper: boolean, seed: string): void {
-    this.field?.release(at, velocity, length, reaper, seed);
+    // The cheap field only supports straight-line orbital coasting. Its
+    // two-minute lifetime would leave a cloud hovering above the city.
+    if (!this.onGround) this.field?.release(at, velocity, length, reaper, seed);
   }
 
   private readonly q = new THREE.Quaternion();
@@ -191,13 +204,32 @@ export class Wrecks {
     damage.uniforms.uChar.value = reaper ? 0 : 0.35;
     damage.uniforms.uDead.value = 1;
     const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
-    this.add({ root, frame: root, damage, velocity, spin, age: 0, life, crumble: 4, burning: 0, nextFire: 0, heat: 0, cooling: 4, inner: 0,
+    // Ground contacts damp both vectors. Leave the caller's launch values intact.
+    this.add({ root, frame: root, damage, velocity: this.onGround ? velocity.clone() : velocity, spin: this.onGround ? spin.clone() : spin,
+      age: 0, life, crumble: 4, burning: 0, nextFire: 0, heat: 0, cooling: 4, inner: 0,
       cuts: [], centre: new THREE.Vector3(), reach: half.length(), length: size, reaper, rng: new Rng('piece:' + seed), driftSeed: seed + ':piece',
       box: { min: [-half.x, -half.y, -half.z], max: [half.x, half.y, half.z] } });
     this.stats.pieces++;
   }
 
   private add(body: Body): void {
+    if (this.onGround) {
+      // A cut moves the centroid toward the surviving end of the hull.
+      // Estimate each half extent by the nearer face, once at separation.
+      const { centre, box, velocity } = body;
+      body.half = new THREE.Vector3(
+        Math.min(centre.x - box.min[0], box.max[0] - centre.x),
+        Math.min(centre.y - box.min[1], box.max[1] - centre.y),
+        Math.min(centre.z - box.min[2], box.max[2] - centre.z),
+      );
+      // Limit outward debris spray inherited from the space breakup and
+      // give smaller, intact sections time to reach the ground first.
+      velocity.y = Math.min(velocity.y, .28);
+      if (body.cookoff === undefined) {
+        const fall = Math.sqrt(2 * Math.max(0, body.root.position.y) / GRAVITY);
+        body.life = Math.max(body.life, Math.min(34, fall + 6));
+      }
+    }
     this.bodies.push(body);
     if (this.bodies.length <= MAX_WRECK_BODIES) return;
     // Too many at once: the oldest that is still whole starts to go now, and quickly.
@@ -226,17 +258,74 @@ export class Wrecks {
     return out.addScaledVector(n, -(n.dot(out) + cut.offset * body.length));
   }
 
+  /** Motion after the rotation step. No hull scans or geometry allocations.
+   * Recompute the vertical support as a long piece rolls onto its side. */
+  private fall(body: Body, dt: number): void {
+    const {root, spin, velocity, half} = body;
+    if (!half || dt <= 0 || (body.landed && !velocity.lengthSq() && !spin.lengthSq())) return;
+    const pos = root.position;
+    const drag = body.sinking ? 2.4 : body.landed ? 1.65 : .16;
+    const decay = Math.exp(-drag * dt);
+    const travel = (1 - decay) / drag;
+    pos.x += velocity.x * travel;
+    pos.z += velocity.z * travel;
+    velocity.x *= decay;
+    velocity.z *= decay;
+    if (body.sinking) {
+      pos.y += velocity.y * dt;
+      spin.multiplyScalar(decay);
+      return;
+    }
+    if (!body.landed) {
+      pos.y += dt * (velocity.y - .5 * GRAVITY * dt);
+      velocity.y -= GRAVITY * dt;
+      if (pos.y > body.reach && pos.y > Math.max(half.x, half.y, half.z)) return;
+    }
+    const up = this.axis.set(0, 1, 0).applyQuaternion(this.q.copy(root.quaternion).invert());
+    const bottom = up.multiply(half).length();
+    const land = walkerOnLand(pos.x / 10, pos.z / 10);
+    const floor = land ? 0 : WATER;
+    if (!body.landed && (pos.y - bottom > floor || velocity.y > 0)) return;
+    const size = Math.min(body.length, 2 * body.reach);
+    if (!body.landed) {
+      body.landed = true;
+      this.onGround?.(this.a.set(pos.x, floor, pos.z), size);
+      velocity.multiplyScalar(.45);
+      spin.multiplyScalar(.46);
+      body.life = Math.min(body.life, body.age + 15 + Math.min(10, size));
+    }
+    pos.y = floor + bottom;
+    if (land) {
+      velocity.y = 0;
+      spin.multiplyScalar(decay);
+      if (velocity.lengthSq() < 1e-6) velocity.setScalar(0);
+      if (spin.lengthSq() < 1e-6) spin.setScalar(0);
+    } else {
+      // Swallow the burning edge first and stop secondary fires and debris.
+      body.sinking = true;
+      velocity.y = -Math.max(.14, bottom * .5);
+      body.burning = body.inner = body.heat = 0;
+      body.cookoff = undefined;
+      body.life = Math.min(body.life, body.age + 2.8);
+      body.crumble = Math.min(body.crumble, 1.25);
+    }
+  }
+
   update(dt: number): void {
-    this.field?.update(dt);
+    if (this.onGround) {
+      if (this.field?.mesh.visible) this.field.clear();
+    } else this.field?.update(dt);
     if (!this.bodies.length) return;
-    const keep: Body[] = [], busy = this.fx.busy();
+    let written = 0;
+    const busy = this.fx.busy();
     const sparse = busy > 0.7 ? 0 : busy > 0.4 ? 0.4 : 1;
     for (const body of this.bodies) {
       body.age += dt;
       const { root, damage, rng } = body, u = damage.uniforms;
-      root.position.addScaledVector(body.velocity, dt);
+      if (!body.half) root.position.addScaledVector(body.velocity, dt);
       const rate = body.spin.length();
       if (rate > 1e-5) root.quaternion.premultiply(this.q.setFromAxisAngle(this.axis.copy(body.spin).multiplyScalar(1 / rate), rate * dt));
+      if (body.half) this.fall(body, dt);
       root.updateMatrixWorld(true);
       followHull(damage, body.frame);
       const ember = body.reaper ? EMBER_REAPER : EMBER;
@@ -279,10 +368,10 @@ export class Wrecks {
         const gone = Math.min(1, (body.age - body.life) / body.crumble);
         u.uCrumble.value = gone * gone * (3 - 2 * gone);
         const loose = 5 * sparse * dt * (1 - gone);
-        if (rng.next() < loose) this.scatter(body, 1, 0.06);
+        if (!body.sinking && rng.next() < loose) this.scatter(body, 1, 0.06);
         // Ease into the long coast while the section is still breaking into
         // plates. Keep its momentum without advancing the breakup's RNG.
-        if (body.driftSeed && this.field && gone >= .24) {
+        if (!body.half && body.driftSeed && this.field && gone >= .24) {
           this.field.release(root.position, body.velocity, Math.min(body.length, 1.5*body.reach), body.reaper, body.driftSeed, u.uCutHeat.value);
           body.driftSeed = undefined;
         }
@@ -292,9 +381,9 @@ export class Wrecks {
           continue;
         }
       }
-      keep.push(body);
+      this.bodies[written++] = body;
     }
-    this.bodies = keep;
+    this.bodies.length = written;
   }
 
   /** Loose plating and embers from places within a body, thrown out from its middle. */

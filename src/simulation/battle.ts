@@ -1,4 +1,4 @@
-import { grounded, march, placeVancouver, surfaceBeat, overCity, flightFloor, PIER, flightsClear } from './vancouver';
+import { grounded, cityGun, march, placeVancouver, surfaceBeat, overCity, flightFloor, PIER, flightsClear } from './vancouver';
 import { spendTravelPower } from './travel';
 import { assertShipCounts, type CarriedShip } from './types';
 import { disembark, embark } from './fleetTransfer';
@@ -316,6 +316,7 @@ export class BattleSimulation implements AiContext, CommandHost {
   /** Platforms into their line or grid, and surface guns onto the ground. */
   private formDefences(first: number): void {
     if (this.surface) seatSurfaceGuns(this.ships, this.fleets, first, this.surface);
+    if (this.vancouver) return; // Permanent positions in the city are set after deployment.
     formDefenceLine(this.ships, this.fleets, first, this.config.worldState?.defence_grid === 'orbital', !!this.surface);
   }
 
@@ -490,6 +491,7 @@ export class BattleSimulation implements AiContext, CommandHost {
         def.projectileSpeed *= optics.speed;
         def.accuracy = Math.min(.95, def.accuracy + optics.accuracy);
       }
+      if (this.vancouver && cls.role === 'reaper_capital') def.damage *= 1.18;
       if (nominal.blast) def.blast = { ...nominal.blast, radius: nominal.blast.radius * S };
       if (this.surface && def.id === 'alliance_teraton_driver') {
         def.range = LUNAR_REACH;
@@ -1949,7 +1951,8 @@ export class BattleSimulation implements AiContext, CommandHost {
     const bAlive = toArrive('B') || this.ships.some((s) => s.side === 'B' && s.alive && !s.escaped && s.role !== 'fighter');
     if (this.vancouver) {
       const lost = this.ships.some(s => grounded(s) && s.alive && !s.escaped && s.pos.z <= PIER);
-      if (lost || !aAlive) return this.end('B', (lost ? 'The terminal was overrun. ' : 'The harbour guard fell. ') + flightsClear(this.time) + ' of 3 flights escaped.');
+      const escort = this.ships.some(s => s.side === 'A' && !cityGun(s) && s.alive && !s.escaped && s.role !== 'fighter');
+      if (lost || !escort) return this.end('B', (lost ? 'The terminal was overrun. ' : 'The harbour guard fell. ') + flightsClear(this.time) + ' of 3 flights escaped.');
       if (!bAlive) return this.end('A', 'The approach is clear. All three flights have safe passage.');
       if (this.time + 1e-8 >= this.config.maxDuration) return this.end('A','Vancouver held. All three flights cleared the harbour.');
       return;

@@ -52,6 +52,7 @@ export class SensorPlot {
       r.focus.copy(saved.at); r.pitch = saved.pitch; r.distance = saved.distance; r.yaw = saved.yaw;
     }
   }
+  private get unitScale() { return this.ctrl.config.worldState?.surface_site === 'vancouver' ? 1 : BATTLESPACE_SCALE; }
   tick(_dt: number) {
     if (!this.active) return;
     const { view, sim } = this.ctrl, r = view.rig;
@@ -126,7 +127,7 @@ export class SensorPlot {
       const position={x:p.x/BATTLESPACE_SCALE,y:p.y/BATTLESPACE_SCALE,z:p.z/BATTLESPACE_SCALE};
       for(const id of orders) this.ctrl.sim.issueOrders(id,{order:'defend_position',position});
       this.ctrl.app.playUi('ui_confirm');
-      this.ctrl.hud.toast(moveReadout(disc,1/BATTLESPACE_SCALE));
+      this.ctrl.hud.toast(moveReadout(disc,1/this.unitScale));
     },opts);
   }
   draw(w:number,h:number) {
@@ -143,7 +144,7 @@ export class SensorPlot {
     const top=this.ctrl.hudLevel==='none' ? 24 : Math.max(100,.20*h);
     let lastRange=-Infinity;
     const pixels=h*units/(2*Math.tan(cam.fov*rad/2)*view.rig.distance);
-    const {major}=ringLadder(pixels*BATTLESPACE_SCALE,90);
+    const {major}=ringLadder(pixels*this.unitScale,90);
     const ring=(p:Point3,r:number,colour:string)=>{
       ctx.beginPath();let start=true;
       for(let i=0;i<=72;i++){
@@ -155,7 +156,7 @@ export class SensorPlot {
       ctx.strokeStyle=colour;ctx.stroke();
     };
     for(let i=1;i<=7;i++) {
-      const r=i*major*BATTLESPACE_SCALE;
+      const r=i*major*this.unitScale;
       ring(plane,r,'rgba(110,203,255,.22)');
       // Label the visible arc, even if its +X intersection sits behind the orders panel.
       for(let j=0;j<16;j++){
@@ -225,7 +226,7 @@ export class SensorPlot {
       ctx.beginPath();
       for(const q of [d.centre,d.foot,p]) if(project(q.x,q.y,q.z,a))ctx.lineTo(a.x,a.y);
       ctx.strokeStyle='#ffdf84';ctx.stroke();ctx.fillStyle='#fff5be';
-      ctx.fillText(moveReadout(d,1/BATTLESPACE_SCALE),a.x+10,a.y-12);
+      ctx.fillText(moveReadout(d,1/this.unitScale),a.x+10,a.y-12);
     }
     ctx.restore();
   }

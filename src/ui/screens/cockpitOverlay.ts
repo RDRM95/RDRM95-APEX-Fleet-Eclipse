@@ -3,7 +3,7 @@ import './cockpit.css';
 import { canopyFrame } from './flightGlass';
 import { el } from '../dom';
 import { cockpitStyle, type CockpitStyle } from '@/rendering/cockpit';
-import { BATTLESPACE_SCALE } from '@/simulation/constants';
+import { displayScale } from '@/simulation/constants';
 import type { ShipState } from '@/simulation/types';
 
 /**
@@ -22,13 +22,13 @@ export interface CockpitHost {
 export interface CockpitReadout { style: CockpitStyle; title: string; left: string[]; right: string[]; target: string[] }
 
 const gaugeRounds = (shots: number, capacity: number) => 100 * shots / Math.max(1,capacity) + '%';
-const km = (units: number): string => (units / BATTLESPACE_SCALE).toFixed(units / BATTLESPACE_SCALE >= 100 ? 0 : 1);
 const pct = (now: number, full: number): string => `${full > 0 ? Math.round(100 * Math.max(0, now) / full) : 0} %`;
 
 /** The words on the instruments, from the ship's own state. Pure, so it can be tested. */
 export function cockpitReadout(ship: ShipState, target: ShipState | undefined): CockpitReadout {
+  const km = (units: number) => (units / displayScale(ship)).toFixed(units / displayScale(ship) >= 100 ? 0 : 1);
   const style = cockpitStyle(ship.role, ship.faction);
-  const speed = Math.hypot(ship.vel.x, ship.vel.y, ship.vel.z) / BATTLESPACE_SCALE;
+  const speed = Math.hypot(ship.vel.x, ship.vel.y, ship.vel.z) / displayScale(ship);
   const travel = ship.travel && ship.alive && !ship.escaped;
   const field = (travel ? '↓ ' : '') + pct(ship.barriers, ship.maxBarriers);
   const range = target ? Math.hypot(target.pos.x - ship.pos.x, target.pos.y - ship.pos.y, target.pos.z - ship.pos.z) : 0;

@@ -153,3 +153,51 @@ describe('the synthesiser', () => {
     expect(log.bad).toEqual([]);
   });
 });
+
+describe('Vancouver sound budget', () => {
+  it('reserves the next capital footfall even if a destroyer just stepped onto land', () => {
+    const { audio, log } = engine();
+    audio.setHarbour(0);
+    audio.play('walker_step', .25, .46);
+    const first = log.starts;
+    audio.play('water_step', .25, .46);
+    expect(log.starts).toEqual(first);
+    audio.play('water_step', .25, .96);
+    expect(log.starts).toBeGreaterThan(first);
+    const second = log.starts;
+    for (let i = 0; i < 200; i++) audio.play('walker_step', .25, .96);
+    expect(log.starts).toEqual(second);
+  });
+
+  it('disables all seven city cues outside the harbour, thins the high end at distance and limits simultaneous strikes', () => {
+    const cues = ['street_strike','walker_step','water_step','air_crack','pylon_pulse','pylon_loss','district_collapse'] as const;
+    const { audio, log, advance } = engine();
+    const before = log.starts;
+    for (const id of cues) audio.play(id);
+    expect(log.starts).toBe(before);
+    audio.setHarbour(0);
+    for (const id of cues) {
+      advance(2);
+      const start = log.starts;
+      audio.play(id,.2,.9);
+      const near = log.starts - start;
+      expect(near).toBeGreaterThan(1);
+      for (let i=0;i<100;i++) audio.play(id,.2,.9);
+      expect(log.starts - start).toEqual(near);
+      advance(2);
+      audio.play(id,12,.9);
+      expect(log.starts - start - near).toBeLessThan(near);
+    }
+    expect(log.bad).toEqual([]);
+    audio.setHarbour();
+    advance(2);
+    const ended = log.starts;
+    for (const id of cues) audio.play(id);
+    expect(log.starts).toEqual(ended);
+    audio.settings.muted = true;
+    expect(audio.setHarbour(4)).toBe(false);
+    audio.settings.muted = false;
+    audio.settings.vacuum = true;
+    expect(audio.setHarbour(4)).toBe(false);
+  });
+});

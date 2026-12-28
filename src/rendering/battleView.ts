@@ -56,8 +56,9 @@ import { isSurfaceGun } from '@/simulation/surface';
 import { SurfaceFX } from './surfaceFX';
 import { HarbourLift } from './harbourLift';
 import { VancouverCity } from './vancouverCity';
-import { poseWalker, getWalkerAttitude } from './surfaceWalker';
-import { grounded } from '@/simulation/vancouver';
+import { poseWalker, getWalkerAttitude, collapseWalker } from './surfaceWalker';
+import { grounded, cityGun } from '@/simulation/vancouver';
+import { Aurora } from './aurora';
 import { SurfaceWorks } from './surfaceWorks';
 import { DefenceGrid } from './defenceGrid';
 import { DAMAGE_ONSET, REAPER_SEAM_MESHES, reaperDamageGlow, type ReaperDamageGlow } from './damageGlow';
@@ -271,7 +272,17 @@ export class BattleView {
   private city?: VancouverCity;
   private street?: SurfaceFX;
   private terminal?: HarbourLift;
+  private aurora?: Aurora;
+  private streetSubject?: { id: string; x: number; z: number; focus: THREE.Vector3 };
+  private lastLanding = -Infinity;
+  private postIndex = -1;
+  onCollapse?: (point: THREE.Vector3, strength: number) => void;
   private releaseCity() {
+    this.effects.wrecks.onGround = undefined;
+    this.lastLanding = -Infinity;
+    this.aurora?.dispose();
+    this.aurora = this.streetSubject = undefined;
+    this.postIndex = -1;
     this.city?.dispose();
     this.street?.group.removeFromParent();
     this.street?.dispose();
@@ -516,6 +527,25 @@ export class BattleView {
     if(this.city) {
       this.street=new SurfaceFX(!!this.settings.reducedFlash,this.settings.quality==='low');
       this.terminal=new HarbourLift();
+      this.street.onScorch = (point,strength) => this.city?.impact(point,strength);
+      this.effects.wrecks.onGround = (point,size) => {
+        if (size < .22) return;
+        const intensity = THREE.MathUtils.clamp(size*.16, .075, .83);
+        const now = this.sim.time;
+        this.city?.impact(point, intensity);
+        if (now - this.lastLanding < .35) return;
+        this.lastLanding = now;
+        this.street?.collapse(point,intensity,now);
+        if (!this.settings.reducedFlash) {
+          const distance = this.rig.camera.position.distanceTo(point);
+          this.rig.addShake(.095 * intensity / (1 + distance/18));
+        }
+      };
+      this.city.onCollapse = (point,strength) => this.onCollapse?.(point,strength);
+      if (sim.ships.some(cityGun)) {
+        this.aurora = new Aurora(sim.ships);
+        this.scene.add(this.aurora.group);
+      }
       this.scene.add(this.city.group,this.street.group,this.terminal.group);
     }
     this.scene.add(this.env.group);
@@ -559,18 +589,54 @@ export class BattleView {
     if (this.city) this.cityView('harbour');
   }
 
-  cityView(view: 'harbour' | 'street' | 'air'): void {
+  cityView(view: 'harbour' | 'street' | 'district' | 'battery' | 'air'): void {
     if (!this.city) return;
+    this.streetSubject = undefined;
     const walker = this.sim.ships.find(s => grounded(s) && s.alive);
-    const z = walker ? walker.pos.z * KM : 14;
-    if (view === 'street') {
-      this.rig.frameSurface(new THREE.Vector3(-.6, .27, z - 19), new THREE.Vector3(0, walker ? 7 : 9, z));
-    } else if (view === 'air') {
-      this.rig.frameSurface(new THREE.Vector3(38, 35, -48), new THREE.Vector3(0, 12, -4));
+    const x = walker ? walker.pos.x * KM : 0, z = walker ? walker.pos.z * KM : 14;
+    const V = THREE.Vector3;
+    if (view === 'district' && walker) {
+      // A dolly moving parallel to the advancing machine. Pan or change mode to leave it.
+      const giant = walker.role === 'reaper_capital';
+      const look = new V(x, giant ? 7.3 : 1.2, z);
+      this.rig.frameSurface(new V(giant ? 5.6 : x+4.4, giant ? 4.8 : 3.1, z-(giant ? 13.8 : 5)), look);
+      this.streetSubject = { id:walker.id, x, z, focus:look };
+    } else if (view === 'battery') {
+      const sites = this.sim.ships.filter(cityGun);
+      if (!sites.length) return;
+      let post = sites[0];
+      for (let i=0; i<sites.length; i++) {
+        this.postIndex = (this.postIndex+1)%sites.length;
+        post = sites[this.postIndex];
+        if (post.alive) break;
+      }
+      const p = new V().copy(post.pos).multiplyScalar(KM);
+      const sign = Math.sign(p.x);
+      this.rig.frameSurface(new V(p.x-sign*5.1, p.y+.66, p.z-5.75), new V(p.x, p.y+.66, p.z+.94));
+    } else if (view === 'street') {
+      this.rig.frameSurface(new V(-5.4,.23,-8.05), new V(walker ? x : 0,walker ? 6.2 : 10, z));
+    } else if (view === 'air' || view === 'district') {
+      this.rig.frameSurface(new V(31,29,-40), new V(-1,8.6,2));
     } else {
-      // When the inlet is empty, tip up far enough to see the second airborne capital.
-      this.rig.frameSurface(new THREE.Vector3(5.7, 3, -19), new THREE.Vector3(0, walker ? 7.2 : 12, 13));
+      this.rig.frameSurface(new V(3.45,3.25,-19.8), new V(walker ? -5.4 : 0,walker ? 7.55 : 12, 13));
     }
+  }
+
+  private followStreet(alpha: number) {
+    const track = this.streetSubject;
+    if (!track) return;
+    const s = this.sim.getShip(track.id);
+    if (this.rig.mode !== 'tactical' || !s?.alive || !this.rig.focus.equals(track.focus)) {
+      this.streetSubject = undefined;
+      return;
+    }
+    const x = THREE.MathUtils.lerp(s.prevPos.x,s.pos.x,alpha)*KM;
+    const z = THREE.MathUtils.lerp(s.prevPos.z,s.pos.z,alpha)*KM;
+    track.focus.x += x-track.x;
+    track.focus.z += z-track.z;
+    track.x = x;
+    track.z = z;
+    this.rig.focus.copy(track.focus);
   }
 
   /** Grow far-ship GPU buffers geometrically; never drop ships beyond 2048. */
@@ -657,7 +723,7 @@ export class BattleView {
       const age = Math.max(0, this.sim.time - v.lunarShotAt - (1 - alpha) * SIM_DT);
       // A quick compression followed by the slower return of the carriage.
       if (age > 1.8) v.lunarShotAt = undefined;
-      else g.position.addScaledVector(this.tmpA, -3.4 * (1 - Math.exp(-22 * age)) * Math.exp(-3.4 * age));
+      else g.position.addScaledVector(this.tmpA, (cityGun(s) ? -.165 : -3.4) * (1 - Math.exp(-22 * age)) * Math.exp(-3.4 * age));
     }
     // Engine exhaust is driven by commanded acceleration, not current speed.
     // Coasting / disabled engines retain only a dim idle lens.
@@ -797,6 +863,7 @@ export class BattleView {
         this.followId ?? this.selectedIds.values().next().value;
       this.transit.update(this.sim, this.rig, alpha, tracked, this.settings.reducedFlash ? REDUCED_FLASH : 1);
     }
+    if (this.streetSubject) this.followStreet(alpha);
     this.updateCamera(realDt);
     if(this.city) {
       const camera=this.rig.camera;
@@ -805,7 +872,9 @@ export class BattleView {
       const time=Math.max(0,this.sim.time-(1-alpha)*SIM_DT);
       this.city.update(time,camera,this.sim.ships);
       this.terminal?.update(time);
-      this.street?.update(time,camera,this.sim.ships);
+      this.aurora?.update(time);
+      const shock = this.street?.update(time,camera,this.sim.ships);
+      if (shock) this.rig.addShake(shock);
     }
     this.warmDamageShaders();
     const sim = this.sim;
@@ -864,7 +933,7 @@ export class BattleView {
       const dx = px - cam.x, dy = py - cam.y, dz = pz - cam.z;
       const distanceSquared = dx * dx + dy * dy + dz * dz;
       const walking = !!this.city && grounded(ship);
-      const priority = walking || this.followId === ship.id || this.gunneryLockedShipId === ship.id ||
+      const priority = walking || (!!this.aurora && cityGun(ship)) || this.followId === ship.id || this.gunneryLockedShipId === ship.id ||
         filmTarget === ship.id ||
         (inspect ? this.selectedIds.has(ship.id) : lead === ship.id) ||
         this.cine.fromId === ship.id || this.cine.toId === ship.id ||
@@ -967,7 +1036,7 @@ export class BattleView {
       }
       if(walking) poseWalker(ship,v.built,sim.time,alpha);
       const speedFrac = Math.min(1, Math.hypot(ship.vel.x, ship.vel.y, ship.vel.z) / Math.max(.01, ship.maxSpeed));
-      if (walking) { for (const gl of v.glows) gl.visible = false; }
+      if (walking || (this.aurora && cityGun(ship))) { for (const gl of v.glows) gl.visible = false; }
       else if (level === 'full') for (const gl of v.glows)
         (gl.material as THREE.SpriteMaterial).opacity = this.solar
           ? (.17 + .39 * speedFrac) * ship.subsystems.engines
@@ -1531,6 +1600,7 @@ export class BattleView {
       (v.seamMats ?? []).forEach((mat, i) => { mat.emissiveIntensity = (d.seamBase?.[i] ?? mat.emissiveIntensity) * light; });
       v.glows.forEach((gl, i) => { (gl.material as THREE.SpriteMaterial).opacity = (d.glowBase?.[i] ?? 0) * Math.min(1, light); });
       if (v.reaperRig && isArticulatedReaper(ship)) animateReaperRig(v.reaperRig, ship, this.sim.time, dt * 1.8, false);
+      if (this.city && grounded(ship)) collapseWalker(v.built, f);
     } else {
       // The hull turns as the blow left it; its lights stutter out and its drive dies.
       group.rotateZ(dt * plan.list.roll);
@@ -1577,7 +1647,14 @@ export class BattleView {
     if (v.plume) v.plume.visible = false;
     let sections = 0;
     // A gun in the ground does not drift away: surfaceWorks lays it across its own wall.
-    const emplaced = !!this.env.ground && isSurfaceGun(ship.classId);
+    const emplaced = (!!this.env.ground && isSurfaceGun(ship.classId)) || (!!this.city && cityGun(ship));
+    if (this.city && (grounded(ship) || cityGun(ship))) {
+      const contact = pos.clone().setY(0);
+      const force = ship.role === 'reaper_capital' ? 1 : cityGun(ship) ? .55 : .32;
+      this.lastLanding = this.sim.time;
+      this.city.impact(contact, force);
+      this.street?.collapse(contact, force, this.sim.time);
+    }
     if (!emplaced && d.shown && plan.sections.length && group.visible) {
       const damage = this.ensureDamage(v);
       this.followDamage(v);
@@ -1727,6 +1804,13 @@ export class BattleView {
             const size = signature === 'plasma_torpedo' ? 1.5 : signature === 'archer' ?
               1.1 + .8 * Math.min(1, w.def.damage / 3000) : signature === 'plasma_cannon' ? .5 : .8;
             this.effects.launchFlash(signature, pose.position, outward, (pov || this.settings.reducedFlash) ? size * .6 : size);
+            break;
+          }
+          if (this.aurora && cityGun(ship) && e.weaponId === 'alliance_platform_cannon') {
+            if (v) v.lunarShotAt = e.t;
+            const size = muzzleFlashSize(w.def.damage,pov) * (this.settings.reducedFlash ? .5 : 1.18);
+            this.effects.lanceDischarge(pose.position,pose.direction,size,0x7aeaff,false);
+            if (!this.settings.reducedFlash) this.rig.addShake(.065 / (1 + this.rig.camera.position.distanceTo(pose.position) / 13));
             break;
           }
           if (e.weaponId === 'alliance_teraton_driver') {

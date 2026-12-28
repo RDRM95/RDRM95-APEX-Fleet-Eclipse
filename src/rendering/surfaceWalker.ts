@@ -2,7 +2,7 @@ import { Euler, MathUtils, Mesh, Quaternion, Vector3, type Object3D } from 'thre
 import { SIM_DT } from '@/simulation/battle';
 import type { ShipState } from '@/simulation/types';
 import type { BuiltShip } from './ships';
-import { walkerBeat, walkerBeatSeconds } from './stride';
+import { contactHeight, legLift, legOffset, legPhase, legX, legZ, SUPPORT, TOE_LEAD, transfer, walkerBeat, walkerBeatSeconds, walkerDrive, WATER_CONTACT } from './stride';
 
 type Walker = Pick<ShipState, 'id' | 'role' | 'heading' | 'prevHeading' | 'vel'>;
 const KM = 10;
@@ -10,15 +10,23 @@ const euler = new Euler();
 const yawOf = (s: Walker, alpha: number) => Math.atan2(
   -MathUtils.lerp(s.prevHeading.x, s.heading.x, alpha),
   -MathUtils.lerp(s.prevHeading.z, s.heading.z, alpha));
-const pace = (s: Walker) => Math.min(1, Math.hypot(s.vel.x, s.vel.z) / (s.role === 'reaper_destroyer' ? .012 : .025));
+/** Compression travels from the leg hinges to the mantle, with a short rebound. */
+function compress(beat: number): number {
+  const age = beat - Math.floor(beat);
+  return Math.sin(age * 19) * Math.exp(-age * 8) * (1 - age);
+}
 
 /** The mantle rises over the shoulders, ventral eye toward the march. */
 export function getWalkerAttitude(ship: Walker, time: number, alpha: number, out: Quaternion): Quaternion {
   const beat = walkerBeat(ship, time - (1 - alpha) * SIM_DT);
-  const drive = pace(ship);
-  const pitch = Math.PI / 2 + .16 + .014 * Math.cos(beat * 2 * Math.PI - .6) * drive;
-  const lean = .023 * Math.sin(beat * Math.PI) * drive;
-  return out.setFromEuler(euler.set(pitch, yawOf(ship, alpha), lean, 'YZX'));
+  const drive = walkerDrive(ship);
+  const small = ship.role === 'reaper_destroyer';
+  const cycle = Math.PI * beat;
+  const pitch = Math.PI / 2 + (small ? .12 : .178) +
+    ((small ? .023 : .018) * Math.cos(2 * cycle - .6) - .029 * compress(beat)) * drive;
+  const lean = (small ? .043 : .024) * Math.sin(cycle + .41) * drive;
+  const yaw = yawOf(ship, alpha) + (small ? .048 : .026) * Math.cos(cycle - .28) * drive;
+  return out.setFromEuler(euler.set(pitch, yaw, lean, 'YZX'));
 }
 
 interface Leg {
@@ -33,6 +41,7 @@ interface Leg {
   z: number;
   offset: number;
   foot: Vector3;
+  toe: Vector3;
   strike: number;
 }
 
@@ -63,10 +72,10 @@ function measure(built: BuiltShip, small: boolean): Leg[] {
       shoulder, elbow, socket: shoulder.position.clone().multiplyScalar(scale).add(model.position),
       a: elbow.position.length() * scale, b: lower.length() * scale,
       upper: elbow.position.clone().normalize(), lower: lower.normalize(),
-      x: side * length * (small ? (front ? .21 : .26) : (front ? .148 : .19)),
-      z: length * (small ? (front ? -.26 : .115) : (front ? -.19 : .053)),
-      offset: (side > 0) === front ? 0 : 1,
-      foot: new Vector3(), strike: NaN,
+      x: side * length * legX(small,front),
+      z: length * legZ(small,front),
+      offset: legOffset(side, front),
+      foot: new Vector3(), toe: new Vector3(), strike: NaN,
     });
   }
   legs.set(built.group, out);
@@ -83,39 +92,87 @@ export function poseWalker(ship: Walker, built: BuiltShip, time: number, alpha: 
   const beat = walkerBeat(ship, time - (1 - alpha) * SIM_DT);
   const yaw = yawOf(ship, alpha), sin = Math.sin(yaw), cos = Math.cos(yaw);
   const halfStride = walkerBeatSeconds(ship);
-  const drive = pace(ship);
+  const drive = walkerDrive(ship);
+  // The body settles onto the planted pair while the bent knees absorb
+  // the load. Absolute height also holds the pose still on repeated frames.
+  const heave = (small ? .019 : .011) * Math.sin(beat * Math.PI) ** 2;
+  const drop = (small ? .037 : .021) * compress(beat);
+  // Ease the body over the quay independently of each sharp toe contact.
+  const shore = Math.min(Math.abs(group.position.x) - 7.5, Math.max(20 - group.position.z, group.position.z - 32));
+  const level = WATER_CONTACT * (1 - MathUtils.smoothstep(shore, -.65, .65));
+  group.position.y = level + built.lengthUnits * (.44 + (heave - drop) * drive);
   getWalkerAttitude(ship, time, alpha, group.quaternion);
   inverse.copy(group.quaternion).invert();
   for (const leg of bones) {
-    const step = Math.floor((beat - leg.offset) / 2) * 2 + leg.offset;
-    const phase = beat - step;
+    const phase = legPhase(beat,leg.offset);
+    const step = Math.round(beat - phase);
     const x = group.position.x + cos * leg.x + sin * leg.z;
     const z = group.position.z - sin * leg.x + cos * leg.z;
     const dx = ship.vel.x * KM * halfStride, dz = ship.vel.z * KM * halfStride;
     if (leg.strike !== step) {
-      leg.foot.set(x + dx * (.58 - phase), 0, z + dz * (.58 - phase));
+      leg.foot.set(x + dx * (TOE_LEAD - phase), 0, z + dz * (TOE_LEAD - phase));
+      leg.foot.y = contactHeight(leg.foot.x,leg.foot.z);
       leg.strike = step;
     }
     goal.copy(leg.foot);
-    if (phase > 1.16) {
-      const t = (phase - 1.16) / .84;
-      const f = t * t * (3 - 2 * t);
-      goal.x += (x + dx * (2.58 - phase) - goal.x) * f;
-      goal.z += (z + dz * (2.58 - phase) - goal.z) * f;
-      goal.y = built.lengthUnits * (small ? .073 : .039) * drive * Math.sin(Math.PI * t) ** 2;
+    if (phase > SUPPORT) {
+      const t = (phase - SUPPORT) / (2 - SUPPORT);
+      const f = transfer(t);
+      goal.x += (x + dx * (2 + TOE_LEAD - phase) - goal.x) * f;
+      goal.z += (z + dz * (2 + TOE_LEAD - phase) - goal.z) * f;
+      const target = contactHeight(x + dx * (2 + TOE_LEAD - phase), z + dz * (2 + TOE_LEAD - phase));
+      goal.y = MathUtils.lerp(leg.foot.y,target,f) + built.lengthUnits * legLift(small,t) * drive;
     }
-    // Two rigid segments. Solve the knee in the plane through the hip,
-    // planted toe and outward pole, then convert both rotations to local space.
-    reach.copy(goal).sub(group.position).applyQuaternion(inverse).sub(leg.socket);
-    const d = MathUtils.clamp(reach.length(), Math.abs(leg.a - leg.b) + .0001, leg.a + leg.b - .0001);
-    reach.normalize();
-    const along = (d * d + leg.a * leg.a - leg.b * leg.b) / (2 * d);
-    bend.set(Math.sign(leg.x), leg.z < 0 ? -.7 : .5, 0);
-    bend.addScaledVector(reach, -bend.dot(reach)).normalize();
-    knee.copy(reach).multiplyScalar(along).addScaledVector(bend, Math.sqrt(Math.max(0, leg.a * leg.a - along * along)));
-    reach.multiplyScalar(d).sub(knee);
-    leg.shoulder.quaternion.setFromUnitVectors(leg.upper, knee.normalize());
-    unrotate.copy(leg.shoulder.quaternion).invert();
-    leg.elbow.quaternion.setFromUnitVectors(leg.lower, reach.applyQuaternion(unrotate).normalize());
+    leg.toe.copy(goal);
+    solve(leg, group);
+  }
+}
+
+function solve(leg:Leg, group:Object3D) {
+  // Two rigid segments. Solve the knee in the plane through the hip,
+  // planted toe and outward pole, then convert both rotations to local space.
+  reach.copy(goal).sub(group.position).applyQuaternion(inverse).sub(leg.socket);
+  const d = MathUtils.clamp(reach.length(), Math.abs(leg.a - leg.b) + .0001, leg.a + leg.b - .0001);
+  reach.normalize();
+  const along = (d * d + leg.a * leg.a - leg.b * leg.b) / (2 * d);
+  bend.set(Math.sign(leg.x), leg.z < 0 ? -.7 : .5, 0);
+  bend.addScaledVector(reach, -bend.dot(reach)).normalize();
+  knee.copy(reach).multiplyScalar(along).addScaledVector(bend, Math.sqrt(Math.max(0, leg.a * leg.a - along * along)));
+  reach.multiplyScalar(d).sub(knee);
+  leg.shoulder.quaternion.setFromUnitVectors(leg.upper, knee.normalize());
+  unrotate.copy(leg.shoulder.quaternion).invert();
+  leg.elbow.quaternion.setFromUnitVectors(leg.lower, reach.applyQuaternion(unrotate).normalize());
+}
+
+type Fall = { start: Vector3; tilt: Quaternion };
+const falls = new WeakMap<Object3D,Fall>();
+const axis = new Vector3(0,0,1), tilt = new Quaternion();
+
+/** Replace the flying death roll with the knees yielding and the mantle
+ * falling away from the harbour. The last planted feet act as pivots. */
+export function collapseWalker(built: BuiltShip, fraction: number) {
+  const group=built.group;
+  const bones=legs.get(group);
+  if(!bones?.length) return;
+  let fall=falls.get(group);
+  if(!fall) {
+    fall={start:group.position.clone(),tilt:group.quaternion.clone()};
+    falls.set(group,fall);
+  }
+  const length=built.lengthUnits;
+  const side=fall.start.x<0?-1:1;
+  const f=MathUtils.clamp(fraction,0,1);
+  const buckle=MathUtils.smoothstep(f,.02,.36);
+  const tip=Math.max(0,(f-.17)/.83)**2;
+  const dip=(length<3?.214:.292)*tip + .045*buckle;
+  group.position.copy(fall.start);
+  group.position.y-=length*dip;
+  group.position.x+=side*length*(.018*buckle+.222*tip);
+  group.quaternion.copy(fall.tilt).premultiply(tilt.setFromAxisAngle(axis,-side*(.067*buckle+1.31*tip)));
+  inverse.copy(group.quaternion).invert();
+  for(const leg of bones) {
+    goal.copy(leg.toe);
+    goal.y=MathUtils.lerp(goal.y,contactHeight(goal.x,goal.z),buckle);
+    solve(leg,group);
   }
 }

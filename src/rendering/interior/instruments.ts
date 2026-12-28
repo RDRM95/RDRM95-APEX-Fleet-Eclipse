@@ -1,5 +1,5 @@
 import { displayGun, reloadLabel } from '../sight';
-import { BATTLESPACE_SCALE } from '@/simulation/constants';
+import { displayScale } from '@/simulation/constants';
 import type { ShipState } from '@/simulation/types';
 
 /**
@@ -54,7 +54,6 @@ export const PLOT_RANGES = [10, 25, 50, 100, 250, 500] as const;
 /** Contacts drawn at most; beyond it the plot takes every nth, so a fleet of thousands is still a fleet on it. */
 export const PLOT_CONTACTS = 220;
 
-const km = (units: number): number => units / BATTLESPACE_SCALE;
 const share = (now: number, full: number): number => (full > 0 ? Math.min(1, Math.max(0, now / full)) : 0);
 const weightOf = (role: string): 0 | 1 | 2 => (role === 'fighter' ? 0 : role === 'frigate' || role === 'reaper_destroyer' ? 1 : 2);
 
@@ -65,6 +64,8 @@ export function conditionOf(ship: Pick<ShipState, 'hull' | 'maxHull' | 'barriers
 }
 
 export function readInstruments(ship: ShipState, target: ShipState | undefined, ships: readonly ShipState[]): InstrumentData {
+  const scale = displayScale(ship);
+  const km = (units: number) => units / scale;
   const speed = km(Math.hypot(ship.vel.x, ship.vel.y, ship.vel.z));
   // The plot is level with the battle and turned to the bow: ahead is up the plot.
   const flat = Math.hypot(ship.heading.x, ship.heading.z);
@@ -72,7 +73,7 @@ export function readInstruments(ship: ShipState, target: ShipState | undefined, 
   const rx = fz, rz = -fx; // level right of a hull pointing (fx, fz)
   const range = target ? Math.hypot(target.pos.x - ship.pos.x, target.pos.y - ship.pos.y, target.pos.z - ship.pos.z) : 0;
   const plotRange = target ? PLOT_RANGES.find((r) => r >= km(range) * 1.15) ?? PLOT_RANGES[PLOT_RANGES.length - 1] : PLOT_RANGES[2];
-  const reach = plotRange * BATTLESPACE_SCALE;
+  const reach = plotRange * scale;
   const contacts: PlotContact[] = [];
   let friends = 0, hostiles = 0, inside = 0;
   for (const other of ships) {

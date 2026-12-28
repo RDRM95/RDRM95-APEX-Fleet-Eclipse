@@ -265,13 +265,15 @@ export class BattleAcoustics {
   /** Select before applying cooldowns. A thousand distant events of one
    * kind must not take the near event's only voice in this frame. */
   emit(id: SoundId, position: Vec3, intensity: number, hold?: number, unitsPerKm = 1) {
-    let slot = this.emissions.get(id);
+    // Land and water footfalls compete for one voice per rendered frame.
+    const key = id === 'water_step' ? 'walker_step' : id;
+    let slot = this.emissions.get(key);
     if (!slot) {
-      slot = new Contact(id, id);
-      this.emissions.set(id, slot);
+      slot = new Contact(key, key);
+      this.emissions.set(key, slot);
     }
     const queued = slot.score > 0;
-    slot.offer(this.camera, position, unitsPerKm, intensity, false, undefined, hold);
+    slot.offer(this.camera, position, unitsPerKm, intensity, false, key === 'walker_step' ? id : undefined, hold);
     if (!queued && slot.score) this.volley.push(slot);
   }
 

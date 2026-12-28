@@ -651,10 +651,10 @@ export class EffectsSystem {
     }
   }
 
-  lanceDischarge(position: THREE.Vector3, direction: THREE.Vector3, size: number, colour: number): void {
+  lanceDischarge(position: THREE.Vector3, direction: THREE.Vector3, size: number, colour: number, ring = true): void {
     this.spark(position, direction.clone().multiplyScalar(size * .34), .19, size * .92, size * .46, this.flashTex, 0xffffff);
     this.spark(position, direction.clone().multiplyScalar(size * .12), .43, size * .65, size * 1.55, this.blueTex, colour);
-    if (this.nuclearRings.length < 12) this.shockRing(position, direction, size * 0.5, 0.6, colour);
+    if (ring && this.nuclearRings.length < 12) this.shockRing(position, direction, size * 0.5, 0.6, colour);
     this.flashLight.position.copy(position); this.flashLight.color.setHex(colour); this.flashLight.intensity = Math.max(this.flashLight.intensity, 40 * size); this.flashLightLife = 0.5;
   }
 
