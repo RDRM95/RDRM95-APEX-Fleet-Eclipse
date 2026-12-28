@@ -1,5 +1,5 @@
 APEX FLEET   /   ECLIPSE
-1.7.0   •   Build 08   •   Preview   •   {revision}
+1.8.0   •   Build 09   •   Preview   •   {revision}
 
 PLAY
 Extract into a separate folder. Close any running Eclipse launcher.
@@ -8,6 +8,19 @@ This preview runs the verified bundled player only. For automatic updates
 double-click PLAY_ECLIPSE.cmd in the Eclipse live folder instead.
 Both use the same browser storage at http://127.0.0.1:5196/
 Export your saves in Settings before switching. Press F11 for full screen.
+
+VANCOUVER   /   FORTIFY SECTOR
+Choose Sol defence, Vancouver and either Home Guard or APEX.
+West End covers the walking capital’s approach. East bank guards against
+destroyers. Waterfront covers both banks. Off removes the six squads.
+Select Marine squad in battle to cycle between their fortified positions.
+Each squad shares one launcher, shield and damage record. Keep a mobile
+escort alive until the last evacuation flight clears.
+
+Press Y and select Street, Flyby or Guns. Surviving frigates take over
+as Escort after the fighters are gone. Combined assaults also offer
+Lift / Land during a departure or approach. Listen for the horn over
+the waterfront. Vacuum mode silences it.
 
 BATTLE CAM
 Start a battle, then press Y to watch. Press Y again to return to command.

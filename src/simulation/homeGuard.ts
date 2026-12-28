@@ -1,8 +1,10 @@
+import { SQUAD_POST, squadSites, type District } from './sectorDefence';
 import { v3, normalize, sub } from '@/core/vec3';
 import type { EffectiveShipStats, EffectiveWeapon, RuleSet } from '@/timelines/rules';
 import type { FleetSpec, FleetState, ShipState } from './types';
 import { onGround, type BattleSurface } from './surface';
 import { walkerFoot } from './stride';
+import { grounded, walkingRig } from './vancouver';
 import { hullRadius } from './slotClearance';
 
 export type GuardKind = 'rover' | 'bastion' | 'artillery' | 'silo' | 'hades';
@@ -18,7 +20,13 @@ export function guardKind(ship: Pick<ShipState,'fleetId'>): GuardKind | undefine
   }
 }
 
-export const GUARD_LABEL: Record<GuardKind, string> = {
+export type GroundUnit = GuardKind | 'infantry';
+export function groundUnit(ship: Pick<ShipState,'fleetId'>): GroundUnit | undefined {
+  return ship.fleetId==='van-infantry' ? 'infantry' : guardKind(ship);
+}
+
+export const GUARD_LABEL: Record<GroundUnit, string> = {
+  infantry:'Marine squad',
   rover:'Hover armour', bastion:'Bastion', artillery:'Mass field artillery',
   silo:'ME-field silo', hades:'HADES launcher',
 };
@@ -71,6 +79,7 @@ export function homeGuardFleets(mode:Garrison):FleetSpec[] {
 // No catalogue or rules object is mutated and every shot uses the regular
 // projectile, damage, report and worker snapshot paths.
 const PROFILE = {
+  infantry:  {body:.042,power:.052,cycle:1.16,turn:2.55,tip:.31},
   rover:     {body:.11, power:.085, cycle:.58, turn:2.2, tip:.44},
   bastion:   {body:.26, power:.22,  cycle:.87, turn:1.4, tip:.57},
   artillery: {body:.21, power:.48,  cycle:1.5, turn:.9,  tip:.82},
@@ -78,12 +87,12 @@ const PROFILE = {
   hades:     {body:.38, power:.79,  cycle:2.2, turn:.8,  tip:.53},
 };
 
-export function guardMount(kind:GuardKind) {
+export function guardMount(kind:GroundUnit) {
   return kind === 'silo' ? 'nuclear_battery' : kind === 'hades' ? 'apex_hyper_ma' : 'alliance_platform_cannon';
 }
 
 /** Feed the same local unit values to both live combat and the aggregate estimate. */
-export function guardStats(kind:GuardKind, base:Pick<EffectiveShipStats,'hull'|'barriers'|'armour'>, points:number) {
+export function guardStats(kind:GroundUnit, base:Pick<EffectiveShipStats,'hull'|'barriers'|'armour'>, points:number) {
   const body = PROFILE[kind].body;
   return {
     role:kind === 'rover' ? 'frigate' as const : 'cruiser' as const,
@@ -92,11 +101,18 @@ export function guardStats(kind:GuardKind, base:Pick<EffectiveShipStats,'hull'|'
   };
 }
 
-export function fitGuardMount(kind:GuardKind, def:EffectiveWeapon) {
+export function fitGuardMount(kind:GroundUnit, def:EffectiveWeapon) {
   def.name = GUARD_LABEL[kind];
   def.damage *= PROFILE[kind].power;
   def.cooldown *= PROFILE[kind].cycle;
   if (kind !== 'silo') def.arc = 60;
+  if (kind==='infantry') {
+    def.name='Squad accelerator';
+    def.range=2.4;
+    def.arc=110;
+    def.projectileSpeed=2.6;
+    def.heat*=.09;
+  }
   if (kind === 'hades') {
     // The launcher always has the AU effect, even without a fleetwide upgrade.
     def.internalWarheadFraction = .35;
@@ -105,10 +121,10 @@ export function fitGuardMount(kind:GuardKind, def:EffectiveWeapon) {
   }
 }
 
-export function fitGuard(s:ShipState, kind:GuardKind, luna:boolean) {
+export function fitGuard(s:ShipState, kind:GroundUnit, luna:boolean) {
   const {body,cycle,turn,tip} = PROFILE[kind];
   Object.assign(s,guardStats(kind,s,s.pointValue));
-  s.lengthKm = GUARD_SPECS[kind].lengthKm;
+  s.lengthKm = kind==='infantry' ? SQUAD_POST.lengthKm : GUARD_SPECS[kind].lengthKm;
   s.radiusKm = hullRadius(s.lengthKm);
   s.maxHull = s.hull;
   s.maxBarriers = s.barriers;
@@ -137,15 +153,16 @@ export class HomeGuard {
   private readonly rovers = new Map<ShipState,Site>();
   private readonly foot = v3();
 
-  constructor(ships:readonly ShipState[], fleets:ReadonlyMap<string,FleetState>, private readonly surface?:BattleSurface) {
-    const next = {rover:0,bastion:0,artillery:0,silo:0,hades:0};
+  constructor(ships:readonly ShipState[], fleets:ReadonlyMap<string,FleetState>, private readonly surface?:BattleSurface, sector:District='off') {
+    const sites=squadSites(sector);
+    const next = {infantry:0,rover:0,bastion:0,artillery:0,silo:0,hades:0};
     for (const s of ships) {
-      if (s.fleetId === 'van-ground') this.walkers.push(s);
-      const kind = guardKind(s);
+      if (walkingRig(s)) this.walkers.push(s);
+      const kind = groundUnit(s);
       if (!kind) continue;
-      const site = GUARD_SITES[kind][next[kind]++];
+      const site = (kind==='infantry'?sites:GUARD_SITES[kind])[next[kind]++];
       const {x,z} = site;
-      const {pivotKm} = GUARD_SPECS[kind];
+      const {pivotKm} = kind==='infantry' ? SQUAD_POST : GUARD_SPECS[kind];
       s.pos = surface ? onGround(surface,x,z,pivotKm) : v3(x,pivotKm,z);
       s.heading = normalize(v3(-Math.sign(x)*.3,surface ? 1.8 : .5,1));
       s.prevPos = {...s.pos};
@@ -172,7 +189,7 @@ export class HomeGuard {
 
   crush(time:number, lost:(s:ShipState,walker:ShipState)=>void) {
     for (const walker of this.walkers) {
-      if (!walker.alive || walker.escaped) continue;
+      if (!walker.alive || walker.escaped || !grounded(walker)) continue;
       const toeRadius = walker.role === 'reaper_capital' ? .086 : .019;
       for (let i=0; i<4; i++) {
         const toe = walkerFoot(walker,time,i%2 ? -1 : 1,i>=2,this.foot);

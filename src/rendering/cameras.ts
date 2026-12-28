@@ -1,4 +1,5 @@
 import { LENSES, type Lens } from './optics';
+import type { CityPose } from './vancouverShots';
 import type { FlightFrame } from './longShot';
 import * as THREE from 'three';
 import type { ShipRole } from '@/data/types';
@@ -107,6 +108,7 @@ export interface ShotMove {
 }
 
 export interface CinematicFrame {
+  city?: CityPose;
   from: CameraSubject;
   to?: CameraSubject;
   age: number;
@@ -622,6 +624,17 @@ export class CameraRig {
         let foreground = false;
         const cut = c.shot !== undefined && c.shot !== this.lastShot;
         this.lastShot = c.shot;
+        if (c.city) {
+          // The street curb and mounts are world-space constraints. Only
+          // shake the aim, never translate the eye through the pavement.
+          this.transition=0;
+          this.desiredPos.copy(c.city.eye);
+          this.desiredLook.copy(c.city.look);
+          cam.up.copy(c.city.up);
+          this.lensFov=c.city.fov;
+          if (cut) cam.fov=this.lensFov;
+          return this.apply(dt,true,undefined,cut,true);
+        }
         const from = c.from;
         const to = c.to;
         if (c.move?.staging) {
@@ -855,7 +868,7 @@ export class CameraRig {
    * in the frame whatever the frames do, and the easing is spent on what should be eased (an orbit drag, the hull
    * turning, the move in from another camera).
    */
-  private apply(dt: number, instant: boolean, ride?: CameraSubject, cut = false): void {
+  private apply(dt: number, instant: boolean, ride?: CameraSubject, cut = false, mounted = false): void {
     const cam = this.camera;
     if (this.transition > 0) this.transition = Math.max(0, this.transition - dt / 0.9);
     // Slower blend while transitioning, snappier otherwise.
@@ -896,7 +909,7 @@ export class CameraRig {
       const knock = this.tmp.set((Math.random() - 0.5) * s, (Math.random() - 0.5) * s, (Math.random() - 0.5) * s);
       // From a seat, keep the same angular kick without throwing the eye
       // through the canopy. A full translation can exceed a fighter's length.
-      if (this.mode === 'cockpit') this.currentLook.sub(knock);
+      if (mounted || this.mode === 'cockpit') this.currentLook.sub(knock);
       else cam.position.add(knock);
       // A knock moves the camera and is then eased out, riding or not: it is kept, not redrawn every frame.
       if (ride) this.relPos.add(knock);
@@ -921,7 +934,7 @@ export class CameraRig {
     // A fixed .02 plane could remove almost seven percent of a short
     // fighter, exposing the inner faces of its fairing on a glance down.
     const directed = this.mode === 'cinematic' || (this.mode === 'projectile' && this.lastShot !== undefined);
-    cam.near = directed && ride && !this.film.active
+    cam.near = mounted ? .001 : directed && ride && !this.film.active
       ? THREE.MathUtils.clamp(d*.002,.001,50)
       : this.mode === 'cockpit' && ride?.role === 'fighter'
       ? THREE.MathUtils.clamp(ride.size * .005, .001, .006)

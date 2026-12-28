@@ -8,7 +8,7 @@ import type { BattleEvent, ShipState } from '@/simulation/types';
 import { exteriorGain, MIN_EVENT_LEVEL } from './field';
 import { panOf, type AudioEngine, type SoundId } from './engine';
 
-type Listener = { position: Vec3; matrixWorld: { elements: ArrayLike<number> } };
+export type Listener = { position: Vec3; matrixWorld: { elements: ArrayLike<number> } };
 type Traffic = Pick<ShipState, 'id' | 'role' | 'alive' | 'escaped' | 'vel' | 'pos'>;
 
 /** A complete beam or volley can report hundreds of contacts between two

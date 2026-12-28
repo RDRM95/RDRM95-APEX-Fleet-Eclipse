@@ -1,4 +1,4 @@
-import { guardKind } from './homeGuard';
+import { groundUnit } from './homeGuard';
 
 /**
  * Battlespace compression. Catalogue ranges and speeds are expressed in
@@ -21,5 +21,5 @@ export const FTL_MIN_EXIT_KM = 80;
 /** Only distances printed on instruments. Orders still use the engine's nominal coordinates. */
 export function displayScale(ship: {fleetId: string; pos?: {y:number}}): number {
   // Guard fleets share IDs. Only the lunar deployment sits below the orbital plane.
-  return ship.fleetId?.startsWith('van-') || (guardKind(ship) && (ship.pos?.y ?? 0) >= 0) ? 1 : BATTLESPACE_SCALE;
+  return ship.fleetId?.startsWith('van-') || (groundUnit(ship) && (ship.pos?.y ?? 0) >= 0) ? 1 : BATTLESPACE_SCALE;
 }

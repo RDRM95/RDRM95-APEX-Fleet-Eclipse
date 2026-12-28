@@ -12,7 +12,19 @@ export const CITY_SITES = [
   { x:  1.7, z: 1.2, name: 'Aurora · Summit' },
 ] as const;
 export const CITY_PIVOT = .235;
-export const grounded = (s: Pick<ShipState,'fleetId'>) => s.fleetId === 'van-ground';
+type Walker = Pick<ShipState,'fleetId'|'surfaceRoute'|'pos'> & Partial<Pick<ShipState,'lengthKm'>>;
+/** Flight plans are fixed at deployment. Feet, shadows, the terminal gate and
+ * garrison collisions all use the same contact, including on worker mirrors. */
+export const walkingRig = (s: Pick<ShipState,'fleetId'|'surfaceRoute'>) =>
+  s.fleetId === 'van-ground' || !!s.surfaceRoute;
+export const grounded = (s: Walker) => s.surfaceRoute
+  ? s.pos.y <= (s.lengthKm ?? 0)*.44 + 1e-7
+  : s.fleetId === 'van-ground';
+export function landingPhase(s: Walker & Pick<ShipState,'vel'>) {
+  if (!s.surfaceRoute || grounded(s)) return;
+  if (Math.abs(s.vel.y)<1e-6) return 'Airborne';
+  return s.vel.y>0 ? 'Taking off' : 'Landing';
+}
 export const cityGun = (s: Pick<ShipState,'fleetId'>) => s.fleetId === 'van-grid';
 export const flightsClear = (t: number) => LIFTS.filter(at => t + 1e-8 >= at).length;
 
@@ -25,6 +37,7 @@ const approaches = [
 
 export function placeVancouver(ships: ShipState[]) {
   let walkers = 0, air = 0, capitals = 0, scouts = 0, posts = 0;
+  const mixed = ships.some(s => s.fleetId==='van-sky') && ships.some(s => s.fleetId==='van-ground');
   for (const s of ships) {
     const capital = s.role === 'reaper_capital';
     if (cityGun(s)) {
@@ -36,6 +49,12 @@ export function placeVancouver(ships: ShipState[]) {
       const [x,z] = capital ? [-1.25, 1.17] : approaches[walkers++];
       s.pos = v3(x, s.lengthKm*.44, z);
       s.maxSpeed = capital ? .018 : .024;
+      // In the combined assault two machines clear the inlet under power
+      // before settling into the shallows. Ground-only stays on foot.
+      if (mixed && !capital) {
+        if (walkers===5) s.surfaceRoute={lift:2.8,land:11.8,height:.48,speed:.146,bearing:-.94};
+        if (walkers===2) s.surfaceRoute={lift:6.4,land:13.6,height:.36,speed:.09,bearing:-1.45};
+      }
       s.heading = v3(0, 0, -1);
     } else {
       if (s.fleetId === 'van-guard' && s.classId === 'alliance_frigate' && scouts < 4) {
@@ -48,6 +67,13 @@ export function placeVancouver(ships: ShipState[]) {
           const i = air++;
           s.pos = v3((i%2 ? 1 : -1)*(.52+(i%5)*.68), .91+(i%4)*.38, 2.35+(i%3)*.61);
         }
+      }
+      if (mixed && s.fleetId==='van-sky') {
+        // The capital descends behind the bridge and braces before crossing
+        // the waterfront. The lead escort clears the cables and lands first.
+        if (capital) s.surfaceRoute={land:22,height:s.pos.y,speed:.091,bearing:.29};
+        else if (air===1) s.surfaceRoute={land:9.6,height:s.pos.y,speed:.108,bearing:.035};
+        if (s.surfaceRoute) s.heading=v3(Math.sin(s.surfaceRoute.bearing),0,-Math.cos(s.surfaceRoute.bearing));
       }
       s.pos.y = Math.max(s.pos.y, flightFloor(s));
       s.maxSpeed *= s.role === 'fighter' ? .42 : capital ? .09 : s.role === 'reaper_destroyer' ? .48 : .19;
@@ -75,14 +101,35 @@ export function overCity(s: ShipState) {
   }
 }
 
+function ease(t:number) {
+  t=Math.max(0,Math.min(1,t));
+  return t*t*(3-2*t);
+}
+
 // Integrate a local heading so even a damaged machine stays on its path through the district.
-export function march(s: ShipState, dt: number) {
-  const speed = s.maxSpeed * (.4 + .6*s.subsystems.engines);
+export function march(s: ShipState, dt: number, time: number) {
   const capital = s.role === 'reaper_capital';
-  const angle = capital ? 0 : .49 * Math.sin(5*s.pos.z + (s.pos.x < 0 ? .4 : 2.3));
+  const route = s.surfaceRoute;
+  const drive = .4 + .6*s.subsystems.engines;
+  let speed = s.fleetId==='van-ground' ? s.maxSpeed : capital ? .018 : .024;
+  let angle = capital ? 0 : .49 * Math.sin(5*s.pos.z + (s.pos.x < 0 ? .4 : 2.3));
+  let y = s.lengthKm*.44;
+  if (route && time+1e-8<route.land && time>(route.lift??0)) {
+    const t = (time-(route.lift??0))/(route.land-(route.lift??0));
+    const arrival = route.lift===undefined;
+    const surge = (arrival ? 1 : ease(t/.47)) * (1-ease((t-.56)/.44));
+    // Initial arrivals advance at altitude before extending the legs.
+    // Local sorties lift clear before committing to forward speed.
+    const height = arrival ? 1-ease((t-.14)/.86) :
+      ease(t/.38) * (1-ease((t-.58)/.42));
+    y += (route.height-y)*height;
+    speed += (route.speed-speed)*surge;
+    angle += (route.bearing-angle)*surge;
+  }
+  speed *= drive;
   s.heading = v3(Math.sin(angle), 0, -Math.cos(angle));
-  s.vel = v3(speed*s.heading.x, 0, speed*s.heading.z);
-  s.pos = v3(s.pos.x+s.vel.x*dt, s.lengthKm*.44, s.pos.z+s.vel.z*dt);
+  s.vel = v3(speed*s.heading.x, (y-s.pos.y)/dt, speed*s.heading.z);
+  s.pos = v3(s.pos.x+s.vel.x*dt, y, s.pos.z+s.vel.z*dt);
   s.travel = false;
 }
 

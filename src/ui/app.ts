@@ -15,6 +15,7 @@ import { OCULUS_PER_SHIP, OCULUS_DEFAULT, withOculus } from '@/scenarios/oculus'
 import { audio, panOf, type SoundId } from '@/audio/engine';
 import { BattleAcoustics } from '@/audio/battle';
 import { Footfalls } from '@/audio/surface';
+import { VancouverHorn } from '@/audio/vancouverHorn';
 import { guardKind } from '@/simulation/homeGuard';
 import { cityGun } from '@/simulation/vancouver';
 import { KM } from '@/rendering/geometry';
@@ -109,6 +110,7 @@ export class BattleController {
   readonly view: BattleView;
   private readonly acoustics: BattleAcoustics;
   private readonly footfalls?: Footfalls;
+  private readonly horn?: VancouverHorn;
   readonly overlay: TacticalOverlay;
   hud: Hud;
   readonly gunneryOverlay:TargetTelemetry;
@@ -212,6 +214,7 @@ export class BattleController {
       this.acoustics = new BattleAcoustics(audio, this.view.rig.camera);
       if (config.worldState?.surface_site === 'vancouver') {
         this.footfalls = new Footfalls();
+        this.horn = new VancouverHorn(this.view.rig.camera, this.sim);
         this.view.onCollapse = (point,strength) =>
           this.acoustics.emit('district_collapse', point, .4+.55*strength, undefined, KM);
         // Background tabs can stop receiving animation frames altogether.
@@ -1129,7 +1132,7 @@ export class BattleController {
     if (this.footfalls) {
       const time = this.sim.time - (1 - alpha) * SIM_DT;
       const active = !this.paused && !document.hidden && !this.sim.finished;
-      if (audio.setHarbour(active ? time : undefined, this.view.rig.camera.position.y / KM)) {
+      if (audio.setHarbour(active ? time : undefined, this.view.rig.camera.position.y / KM, this.horn)) {
         this.footfalls.update(time, this.sim.ships, this.acoustics);
       } else this.footfalls.reset();
     }

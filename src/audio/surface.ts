@@ -1,9 +1,10 @@
+import { grounded } from '@/simulation/vancouver';
 import type { ShipState } from '@/simulation/types';
 import { walkerBeat, walkerOnLand } from '@/rendering/stride';
 import type { BattleAcoustics } from './battle';
 import type { Exterior } from './field';
 
-type Walker = Pick<ShipState, 'id' | 'fleetId' | 'role' | 'alive' | 'escaped' | 'pos' | 'vel'>;
+type Walker = Pick<ShipState, 'id' | 'fleetId' | 'surfaceRoute' | 'role' | 'alive' | 'escaped' | 'pos' | 'vel'> & Partial<Pick<ShipState,'lengthKm'>>;
 
 /** Clear close detail at street level, then increasingly diffuse sound across
  * the inlet. Bound the distant delay to keep cuts to an aerial camera legible. */
@@ -32,15 +33,17 @@ export class Footfalls {
     this.last = time;
     if (from === undefined || from >= time || time - from > .65) return;
     for (const ship of ships) {
-      if (ship.fleetId !== 'van-ground' || !ship.alive || ship.escaped ||
+      if (!grounded(ship) || !ship.alive || ship.escaped ||
           (ship.role !== 'reaper_capital' && ship.role !== 'reaper_destroyer')) continue;
-      if (ship.vel.x ** 2 + ship.vel.z ** 2 < 1e-8 ||
-          Math.floor(walkerBeat(ship, time)) === Math.floor(walkerBeat(ship, from))) continue;
+      const land=ship.surfaceRoute?.land;
+      const touchdown=land!==undefined && from<land && time>=land;
+      if (!touchdown && (ship.vel.x ** 2 + ship.vel.z ** 2 < 1e-8 ||
+          Math.floor(walkerBeat(ship, time)) === Math.floor(walkerBeat(ship, from)))) continue;
       this.street.x = ship.pos.x;
       this.street.z = ship.pos.z;
       // Contact.offer copies these coordinates and keeps the strongest audible foot.
       const ground = walkerOnLand(ship.pos.x, ship.pos.z);
-      mix.emit(ground ? 'walker_step' : 'water_step', this.street, ship.role === 'reaper_capital' ? .96 : .46);
+      mix.emit(ground ? 'walker_step' : 'water_step', this.street, touchdown ? (ship.role==='reaper_capital'?1.35:.84) : ship.role === 'reaper_capital' ? .96 : .46);
     }
   }
 }
@@ -51,6 +54,7 @@ export class Footfalls {
 export class HarbourAir {
   readonly dry: GainNode;
   readonly wet: GainNode;
+  private readonly reflections: DelayNode[] = [];
   private readonly wind: AudioBufferSourceNode;
   private readonly swell: GainNode;
   private readonly gust: GainNode;
@@ -74,6 +78,7 @@ export class HarbourAir {
         filter.Q.value = -.7;
         gain.gain.value = level;
         stereo.pan.value = pan;
+        this.reflections.push(bounce);
         this.wet.connect(bounce).connect(filter).connect(stereo).connect(gain).connect(this.dry);
       };
       reflection(.128, -.61, 2300, .39);
@@ -94,6 +99,12 @@ export class HarbourAir {
     this.gust = band(1130, 1.4);
     this.swell = band(146, .72);
     this.wind.start();
+  }
+
+  /** Samples with their own long tail need just the wall reflections. Both
+   * taps end at the city gate, so they cannot ring out into the next map. */
+  reflect(source: AudioNode) {
+    for (const delay of this.reflections) source.connect(delay);
   }
 
   /** Let a heavy blow push down the high wind and leave a rolling low wash. */

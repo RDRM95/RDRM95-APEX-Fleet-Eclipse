@@ -11,6 +11,7 @@ import { applySurface } from './finish';
  * by the fracture geometry in wrecks.ts.
  */
 export const MAX_WOUNDS = 8;
+const CARAPACE_SURFACE_LIMIT = .068, CARAPACE_ENTRY_LIMIT = .076, CARAPACE_EXIT_LIMIT = .092;
 
 export interface HullDamageUniforms {
   /** World to the hull's own frame: wounds and cuts are places on the hull, wherever it has gone since. */
@@ -62,7 +63,7 @@ export interface HullDamage {
 export function createHullDamage(lengthUnits: number, organic = false): HullDamage {
   return {
     materials: [],
-    maxWound: lengthUnits * 0.16,
+    maxWound: lengthUnits * (organic ? CARAPACE_EXIT_LIMIT : .16),
     uniforms: {
       uHullInverse: { value: new THREE.Matrix4() },
       uWounds: { value: Array.from({ length: MAX_WOUNDS }, () => new THREE.Vector4(0, 0, 0, 0)) },
@@ -171,9 +172,16 @@ float hdEdge = 0.0;
   float pixel = max(length(dFdx(p)), length(dFdy(p)));
   float chips = 1.0 - smoothstep(.024, .12, pixel);
   float fine = 1.0 - smoothstep(.009, .044, pixel);
-  float n = hdNoise(p) * 0.7 + hdNoise(p * 3.7) * 0.3;
-  float soot = hdNoise(p * vec3(0.9, 0.9, 0.33) + 5.1) * 0.6 + n * 0.4;
-  hdChar = smoothstep(1.0 - uChar * 1.02, 1.08 - uChar * 0.62, soot) * min(1.0, 0.5 + uChar);
+  float n = .5;
+  if (uOrganic < .5 || uBurn.w > 0. || uCutHeat > 0. ||
+      dot(uCutA.xyz,uCutA.xyz) > .5 || dot(uCutB.xyz,uCutB.xyz) > .5)
+    n = hdNoise(p) * 0.7 + hdNoise(p * 3.7) * 0.3;
+  // A Reaper's soot is confined to its struck plate. A radial mask
+  // around an impact also covered undamaged panels behind the armour.
+  if (uOrganic < .5) {
+    float soot = hdNoise(p * vec3(0.9, 0.9, 0.33) + 5.1) * 0.6 + n * 0.4;
+    hdChar = smoothstep(1.0 - uChar * 1.02, 1.08 - uChar * 0.62, soot) * min(1.0, 0.5 + uChar);
+  }
   float edge = max(hdCut(uCutA, n), hdCut(uCutB, n));
   float exposed = edge;
   float heat = edge * uCutHeat;
@@ -184,7 +192,8 @@ float hdEdge = 0.0;
   float temper = 0.0;
   vec3 facing = vec3(0.0);
   float nearest = 2.0;
-  float struck = 9.0;
+  vec3 radial = vec3(0.0), rake = vec3(0.0);
+  float stamp = 0.;
   if (uBurn.w > 0.0) {
     float d = length(vHullPos - uBurn.xyz) / max(uBurn.w, 0.00001) + (n - 0.5) * 0.46;
     float front = 1.0 - smoothstep(0.0, 0.28, abs(d - 0.89));
@@ -197,7 +206,6 @@ float hdEdge = 0.0;
     vec4 w = uWounds[i];
     if (w.w <= 0.0) continue;
     vec3 rel = vHullPos - w.xyz;
-    struck = min(struck, length(rel) / w.w);
     vec4 way = uWoundWay[i];
     // Keep the furrow tangent to the plating. A long, head-on shot must
     // not paint the opposite side of a thin hull from the inside.
@@ -213,20 +221,33 @@ float hdEdge = 0.0;
     if (d > 2.1) continue;
     // Keep the dominant strike normal. Its pressure-cell frame and all
     // torn edges are hull-locked, even on a sharply angled plate.
-    d = max(d * (1.16 + (n - .5) * .95), abs(depth) / w.w * 4.15);
+    d = max(d * (1.16 + (n - .5) * .95 * (1. - uOrganic)), abs(depth) / w.w * 4.15);
     if (d < nearest) {
       nearest = d;
       facing = face.xyz;
       mantle = face.w;
+      radial = vHullPos - w.xyz;
+      rake = tangent;
+      stamp = float(i);
       strikeSize = w.w * uGrain;
     }
     temper = max(temper, uWoundHeat[i] * (1.0 - smoothstep(.76, 1.52, d)));
   }
-  // A Reaper is burnt where it was hit and nowhere else. Its scorching lies
-  // round the wounds, in tongues; the rest of the carapace keeps its own surface.
-  hdChar *= mix(1.0, 1.0 - smoothstep(1.15, 2.9, struck + (soot - .5) * 1.5), uOrganic);
   hdChar = max(hdChar, max(edge * .91, uCrumble * .85));
   if (exposed > .001 || nearest < 1.79) {
+    // The centre, normal and incoming direction move with the struck
+    // hinge. Express the chips in that frame too. The cut plane above
+    // stays hull-relative so both halves of a wreck continue to match.
+    if (uOrganic > .5 && nearest < 1.79) {
+      if (dot(facing,facing) < .5) facing = vec3(0.,0.,1.);
+      if (dot(rake,rake) < .00001)
+        rake = abs(facing.x) > .9 ? vec3(0.,1.,0.) : vec3(1.,0.,0.);
+      vec3 across = cross(facing,rake);
+      across /= max(.0001,length(across));
+      radial = vec3(dot(radial,cross(across,facing)),dot(radial,across),dot(radial,facing));
+      p = radial * uGrain + stamp * vec3(.53, 3.79, 2.11);
+      n = hdNoise(p) * .7 + hdNoise(p * 3.7) * .3;
+    }
     // Three scales of hammering split the return lip into facets. The
     // coating stays opaque, even when the cell beneath it is incandescent.
     float scale = hdNoise(p * vec3(6.4, 7.2, 6.3) + 4.17);
@@ -238,7 +259,19 @@ float hdEdge = 0.0;
     // Shallow hits plough a hot channel through surface laminate.
     // Only a deep impact should reveal several rows of the interior.
     float depthScale = max(abs(mantle), smoothstep(.36, 1.82, strikeSize) * .68);
-    float d = nearest + rough;
+    vec3 an = abs(facing);
+    float d = nearest * (1. + (n - .5) * .46 * uOrganic) + rough * mix(1., .51, uOrganic);
+    // A penetrator compresses the entry. On the way out one edge
+    // shears along the round's rake. The opposite lip stays dark.
+    float edgeHeat = 1.;
+    if (uOrganic > .5 && mantle > .5) {
+      vec2 dir = radial.xy / max(.00001, length(radial.xy));
+      float peel = smoothstep(-.6,.8, dir.x + .4 * dir.y + .9 * (scale - .5));
+      float split = dir.y * (3. - 4. * dir.y * dir.y);
+      float fold = smoothstep(.12,.97, split + 1.25 * (n - .5));
+      d *= 1.13 - .32 * peel - .24 * fold * (.35 + .65 * chips);
+      edgeHeat = .33 + .64 * peel + .47 * fold;
+    }
     float feather = min(.19, pixel * 1.5);
     float shell = 1.0 - smoothstep(.52 - feather, .62 + feather, d);
     float scorched = 1.0 - smoothstep(.73, 1.43, d - .34 * rough);
@@ -254,9 +287,8 @@ float hdEdge = 0.0;
     // grazing angles to keep a rib behind its own armour, never in space.
     vec3 view = vHullView / max(.00001, length(vHullView));
     vec3 recessed = p - (view - facing * dot(view, facing))
-                     * (.022 + depthScale * .076) * inner;
-    vec3 an = abs(facing);
-    vec2 deck = an.z > max(an.x, an.y) ? recessed.xy :
+                     * (.022 + depthScale * .076) * inner * (1. - uOrganic);
+    vec2 deck = uOrganic > .5 || an.z > max(an.x, an.y) ? recessed.xy :
       an.x > an.y ? recessed.zy : recessed.zx;
     float truss, cable, fire;
     if (uOrganic > .5) {
@@ -310,6 +342,17 @@ float hdEdge = 0.0;
     float ember = min(1.0, uInner * .28);
     hdGlow = clamp((ignition * (rim + bed + fracture) + ember * (bed + fracture + rim * .24))
                     * (1.0 - uCrumble), 0., 1.43);
+    if (uOrganic > .5 && nearest < 1.79) {
+      // Hot armour curls around a carbon-black puncture. Keep most of
+      // the light on its lip, including after the finer fibres fade out.
+      float hollow = inner * abs(mantle);
+      hdSteel *= 1. - .86 * hollow;
+      hdMetal *= 1. - .96 * hollow;
+      float border = max(torn * (.72 + .16 * mantle), .27 * wall);
+      float incandescent = border * (.19 + .75 * crust + .41 * fuel);
+      float hot = (temper + .22 * ember) * incandescent * edgeHeat;
+      hdGlow = min(1.36, max(heat * exposed, hot) * (1. - uCrumble) + hdGlow * (.22 - .2 * hollow));
+    }
   }
 }
 `;
@@ -332,7 +375,7 @@ const RELIEF = /* glsl */`
   vec3 tx = cross(dy, normal), ty = cross(normal, dx);
   float det = dot(dx, tx);
   vec3 slope = (tx * dFdx(hdRelief) + ty * dFdy(hdRelief)) * sign(det) / max(1.0e-10, abs(det));
-  vec3 adjusted = normal - slope * min(0.40, 0.62 / max(0.001, length(slope)));
+  vec3 adjusted = normal - slope * min(0.40, 0.62 / max(0.001, length(slope))) * (1. - .46 * uOrganic);
   normal = adjusted / max(.0001, length(adjusted));
   roughnessFactor = mix(roughnessFactor, 0.91 - hdMetal * 0.45, hdChar);
   metalnessFactor *= 1.0 - 0.68 * hdChar;
@@ -440,6 +483,15 @@ export function addWound(damage: HullDamage, at: THREE.Vector3, width: number, h
                          reach = 0, face?: THREE.Vector3, side: -1 | 0 | 1 = 0, protect = -1): number {
   const faces = damage.uniforms.uWoundFace.value;
   const wounds = damage.uniforms.uWounds.value, heats = damage.uniforms.uWoundHeat.value, ways = damage.uniforms.uWoundWay.value;
+  const organic = damage.uniforms.uOrganic.value > .5;
+  // A burst in the same plate should reveal detail there. Limit surface
+  // scoring separately so the largest marks still belong to penetrations.
+  let limit = damage.maxWound;
+  if (organic) {
+    if (side <= 0) limit *= (side < 0 ? CARAPACE_ENTRY_LIMIT : CARAPACE_SURFACE_LIMIT) / CARAPACE_EXIT_LIMIT;
+    width = Math.min(limit, width * (side < 0 ? .58 : .72));
+    reach = Math.min(reach, width * (side ? .42 : 1.15));
+  }
   const furrow = way && way.lengthSq() > 1e-10 ? Math.min(Math.max(0, reach), Math.max(damage.maxWound, 0) * 1.5) : 0;
   let free = -1, smallest = -1;
   for (let i = 0; i < MAX_WOUNDS; i++) {
@@ -449,20 +501,29 @@ export function addWound(damage: HullDamage, at: THREE.Vector3, width: number, h
     const f = faces[i];
     // Close points on opposite sides of a narrow spar are separate scars.
     const opposite = face && f.x * face.x + f.y * face.y + f.z * face.z < -.1;
-    if (!opposite && WOUND.set(w.x, w.y, w.z).distanceTo(at) < (w.w + width) * 0.7) {
+    const merge = (w.w + width) * (organic ? .32 : .7);
+    const separate = organic && side && f.w && f.w !== side;
+    if (!opposite && !separate && WOUND.set(w.x, w.y, w.z).distanceToSquared(at) < merge * merge) {
       // The same hole, larger: its area grows by the new round's, and it is hot again. It keeps the longer furrow.
-      w.w = Math.min(Math.max(damage.maxWound, w.w), Math.sqrt(w.w * w.w + width * width));
+      w.w = Math.min(Math.max(limit, w.w), Math.sqrt(w.w * w.w + width * width));
       heats[i] = Math.max(heats[i], heat);
+      // Preserve an existing through-hole's centre, orientation and
+      // silhouette when a later volley catches its rim.
+      if (organic && f.w) return i;
       if (face && (side || f.lengthSq() < 1e-8)) {
         f.set(face.x,face.y,face.z,side);
         if (side) w.set(at.x,at.y,at.z,w.w);
       }
+      if (organic && side) ways[i].w = 0;
       if (furrow > ways[i].w) { WOUND.copy(way!).normalize(); ways[i].set(WOUND.x, WOUND.y, WOUND.z, furrow); }
       return i;
     }
+    // Retain both ends of a confirmed channel. A narrow penetrator can
+    // still displace broad surface scratches when the pool is full.
+    if (organic && f.w) continue;
     if (smallest < 0 || w.w < wounds[smallest].w) smallest = i;
   }
-  const slot = free >= 0 ? free : smallest >= 0 && wounds[smallest].w < width ? smallest : -1;
+  const slot = free >= 0 ? free : smallest >= 0 && ((organic && side) || wounds[smallest].w < width) ? smallest : -1;
   if (slot < 0) return -1;
   wounds[slot].set(at.x, at.y, at.z, Math.min(width, Math.max(damage.maxWound, 0)));
   heats[slot] = heat;

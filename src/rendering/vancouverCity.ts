@@ -1,7 +1,7 @@
 import * as T from 'three';
 import type { ShipState } from '@/simulation/types';
 import { GUARD_SPECS, guardKind } from '@/simulation/homeGuard';
-import { CITY_SITES } from '@/simulation/vancouver';
+import { CITY_SITES, grounded } from '@/simulation/vancouver';
 import { walkerBeat } from './stride';
 import { CityCollapse, CityLot, type CityBlock as Block } from './cityCollapse';
 import { Rng } from '@/core/rng';
@@ -21,10 +21,13 @@ function inletGeometry() {
     points.push(left,y,near, left,y,far, right,y,far, left,y,near, right,y,far, right,y,near);
   };
   tile(-1500,1500,-1500,-99.9);
-  tile(-1500,1500,19.9,1500);
-  tile(-1500,-92.4,-99.9,19.9);
-  tile(92.4,1500,-99.9,19.9);
-  tile(-7.6,7.6,-99.9,19.9);
+  // Keep the north bank out of the 300 km ocean triangles too. From an
+  // oblique landing approach the near-clipped sea used to cover its roads.
+  tile(-1500,1500,103.9,1500);
+  tile(-1500,-92.4,-99.9,103.9);
+  tile(92.4,1500,-99.9,103.9);
+  tile(-92.4,92.4,19.9,32.1);
+  tile(-7.6,7.6,-46.1,19.9);
   const geometry=new T.BufferGeometry();
   geometry.setAttribute('position',new T.Float32BufferAttribute(points,3));
   return geometry;
@@ -40,14 +43,14 @@ const preamble = /* glsl */ `
   vec3 horizon(vec3 ray) {
     float s=max(0.,dot(ray,solar));
     vec3 edge=mix(vec3(.70,.71,.84),vec3(1.23,.79,.54),s*s*s);
-    vec3 mist=mix(vec3(.36,.42,.55),vec3(.99,.65,.45),pow(s,4.));
+    vec3 mist=mix(vec3(.36,.42,.55),vec3(.99,.65,.45),pow(max(0.,s),4.));
     return mix(edge,mist,smoothstep(.0,.18,-ray.y));
   }
   vec3 atmosphere(vec3 col) {
     vec3 dir=wp-cameraPosition;
     float d=length(dir);
     float glow=max(0.,dot(dir/max(.001,d),solar));
-    vec3 mist=mix(vec3(.36,.42,.55),vec3(.99,.65,.45),pow(glow,4.));
+    vec3 mist=mix(vec3(.36,.42,.55),vec3(.99,.65,.45),pow(max(0.,glow),4.));
     return mix(col,mist,1.-exp(-.0075*d));
   }
   void finish(vec3 col){
@@ -75,7 +78,7 @@ const sky = /* glsl */ `
     float facing=max(0.,dot(ray,solar));
     float arc=length(ray-solar);
     vec3 zenith=vec3(.055,.115,.226);
-    vec3 day=mix(vec3(.47,.53,.69),vec3(1.,.61,.39),pow(facing,3.));
+    vec3 day=mix(vec3(.47,.53,.69),vec3(1.,.61,.39),pow(max(0.,facing),3.));
     vec3 col=mix(day,zenith,1.-exp(-h*3.1));
     col+=vec3(.23,.18,.15)*exp(-h*7.);
     vec2 p=ray.xz/(h+.065)*vec2(.044,.114);
@@ -143,13 +146,13 @@ const water = /* glsl */ `
     vec3 n=normalize(vec3(.12*(surf.x+wave.x-1.),1.,.18*(surf.z+wave.z-1.)));
     vec3 refl=reflect(-eye,n);
     float sunward=max(0.,dot(refl,solar));
-    float grazing=pow(1.-max(0.,eye.y),3.);
+    float grazing=pow(max(0.,1.-max(0.,eye.y)),3.);
     vec3 col=mix(vec3(.042,.108,.156),vec3(.32,.40,.55),grazing);
-    col+=vec3(1.,.53,.28)*(.38*pow(sunward,14.)+.75*pow(sunward,280.));
+    col+=vec3(1.,.53,.28)*(.38*pow(max(0.,sunward),14.)+.75*pow(max(0.,sunward),280.));
     float wind=texture2D(field,wp.xz*vec2(.027,.23)+clock*.0009).r;
     col+=vec3(.04,.12,.15)*(wind+surf.y-1.);
     float bank=1.-smoothstep(0.,6.,abs(abs(wp.x)-7.8));
-    float streak=pow(texture2D(field,vec2(wp.z*.078,wp.x*.006+surf.y*.02)).b,6.);
+    float streak=pow(max(0.,texture2D(field,vec2(wp.z*.078,wp.x*.006+surf.y*.02)).b),6.);
     col+=bank*streak*vec3(1.,.68,.31)*.85;
     float shadow=0., foam=0.;
     float pixel=min(.24,length(fwidth(wp.xz)));
@@ -249,7 +252,16 @@ const facade = /* glsl */ `
       float flow=along*2.65+clock*direction*(.48+.38*idx)+idx*45.;
       float signal=1.-smoothstep(.049,.14,abs(fract(flow)-.5));
       float traffic=(1.-smoothstep(.007,.017,abs(abs(lane)-.032)))*signal;
-      col+=mix(vec3(1.,.16,.04),vec3(.81,.92,1.),step(0.,direction))*traffic*small;
+      // Traffic light trails resolve into painted lanes at street height.
+      float closeup=1.-smoothstep(.3,1.5,distance(cameraPosition,wp));
+      col+=mix(vec3(1.,.16,.04),vec3(.81,.92,1.),step(0.,direction))*traffic*small*(1.-closeup);
+      if(closeup>0.){
+        float divider=1.-smoothstep(.0009,.0018+min(.03,min(px.x,px.y)),abs(road-.003));
+        float shoulder=1.-smoothstep(.001,.002+min(.03,min(px.x,px.y)),abs(road-.088));
+        float bolts=step(.93,fract(along*12.));
+        col+=closeup*step(.233,max(d.x,d.y))*(gold*.56*divider+ice*shoulder*(.18+.59*bolts));
+        col*=.84+.26*texture2D(field,wp.xz*1.4).r*closeup+.16*(1.-closeup);
+      }
       float zebra=(1.-step(.105,road))*step(.14,max(d.x,d.y))*(1.-step(.204,max(d.x,d.y)));
       col+=zebra*step(.48,fract(road*54.))*.22*small;
       float pavement=texture2D(field,wp.xz*.04).r;
@@ -470,6 +482,7 @@ export class VancouverCity {
   private readonly atmosphere:T.Mesh;
   private readonly collapse:CityCollapse;
   private readonly size=new T.Vector3();
+  clearSight(eye:T.Vector3,look:T.Vector3){return this.collapse.clearSight(eye,look);}
   get collapsedBuildings():number {return this.collapse.collapsed;}
   get collapsingBuildings():number {return this.collapse.moving;}
   set onCollapse(f:((point:T.Vector3,strength:number)=>void)|undefined){this.collapse.onCollapse=f;}
@@ -563,6 +576,14 @@ export class VancouverCity {
         neighbourhood += fade*(.3*band + .15);
         x += fade*(.69*Math.sin(.4*z)+rng.range(-.25,.25));
         z += fade*(1.03*Math.sin(.245*x)+rng.range(-.23,.23));
+        // The outer neighbourhoods wander off-grid. Keep a full half
+        // diagonal of support where a parcel borders a seawall.
+        if (iz*tile>=32) z=Math.max(z,32.84);
+        else {
+          z=Math.min(z,19.16);
+          if (iz*tile<=-46) z=Math.min(z,-46.84);
+          else if(Math.abs(x)<8.34) x=Math.sign(x)*8.34;
+        }
       }
       const urban=Math.exp(-((ax-17)**2/270+z*z/850))+.53*Math.exp(-((x+8)**2+(z-41)**2)/170)
         +.48*Math.exp(-((x-41)**2+(z-15)**2)/245)+.36*Math.exp(-((x+38)**2+(z+29)**2)/350);
@@ -710,6 +731,30 @@ export class VancouverCity {
     box(round,12,2.58,7,1.56,.056,1.56,7);
     box(towers,12,2.97,7,.05,.87,.05,6);
     lot=undefined;
+    // Pedestrian crossings along the two transit spines. A six-metre
+    // signal arm, beacon and crash rail share the waterfront draw call.
+    for(const side of [-1,1]) for(const avenue of [7.5,9.5,12.5]){
+      const x=side*avenue*tile;
+      for(let j=-3;j<=11;j+=3){
+        const z=(j+.5)*tile;
+        if (CITY_SITES.some(s=>Math.hypot(s.x*10-x,s.z*10-z)<1.8)) continue;
+        for(const sign of [-1,1]){
+          const a=x+sign*.128, b=z+sign*.194;
+          box(blocks,a,.009,b,.012,.018,.012,6);
+          box(blocks,a,.036,b,.005,.068,.005,15);
+          box(blocks,a-sign*.028,.067,b,.061,.005,.005,6);
+          box(blocks,a-sign*.028,.064,b,.045,.002,.004,7);
+          box(blocks,a-sign*.052,.061,b,.011,.019,.006,15);
+          box(blocks,a-sign*.052,.065,b,.007,.004,.007,9);
+          box(blocks,a,.023,b,.007,.003,.007,8);
+          for(const offset of [.05,.14]){
+            box(blocks,a,.006,b+sign*offset,.006,.012,.006,15);
+            box(blocks,a,.013,b+sign*offset,.006,.002,.006,8);
+          }
+          box(blocks,a,.01,b+sign*.095,.003,.003,.09,6);
+        }
+      }
+    }
     // The inlet crossings. Catenaries and hangers share a single geometry.
     const cableSegments:T.Vector3[]=[];
     const cable=(x:number,y:number,z:number,x2:number,y2:number)=>{
@@ -797,7 +842,7 @@ export class VancouverCity {
   update(time:number,camera:T.PerspectiveCamera,ships:readonly ShipState[]=[]):void{
     let n=0;
     for(const ship of ships){
-      if(ship.fleetId!=='van-ground'||!ship.alive||ship.escaped)continue;
+      if(!grounded(ship)||!ship.alive||ship.escaped)continue;
       this.tracks[n++].set(ship.pos.x*10,ship.pos.z*10,ship.lengthKm*10,walkerBeat(ship,time));
       if(n===this.tracks.length)break;
     }

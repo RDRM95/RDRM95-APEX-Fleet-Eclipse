@@ -211,6 +211,8 @@ export interface ShipStats {
 }
 
 export interface ShipState {
+  /** Fixed Vancouver flight plan. Sent once with the spawn, including to replay mirrors. */
+  surfaceRoute?: { lift?: number; land: number; height: number; speed: number; bearing: number };
   /** Only the first deployed SR-2 carries Shepard and Joker. Immutable even after loss. */
   readonly isNormandy?: boolean;
   /** Diverting barrier power to the drive during a sublight approach. */
@@ -443,7 +445,7 @@ export type BattleEvent =
       /** A projectile_impact already carries this rupture. Other sources include a contact directly. */
       located?: true; pos?: Vec3; from?: Vec3; damage?: number }
   | { t: number; type: 'subsystem_disabled'; shipId: string; subsystem: keyof Subsystems; level: number }
-  | { t: number; type: 'ship_destroyed'; shipId: string; killerId?: string; installation?: import('./homeGuard').GuardKind | 'aurora'; classId: string; faction: FactionId; side: Side; name: string; pos: Vec3; role: ShipRole }
+  | { t: number; type: 'ship_destroyed'; shipId: string; killerId?: string; installation?: import('./homeGuard').GroundUnit | 'aurora'; classId: string; faction: FactionId; side: Side; name: string; pos: Vec3; role: ShipRole }
   | { t: number; type: 'missile_intercepted'; missileId: number; interceptorId: string; pos: Vec3 }
   | { t: number; type: 'fighters_launched'; carrierId: string; count: number }
   | { t: number; type: 'ammunition_depleted'; shipId: string; weaponId: string }

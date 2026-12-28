@@ -109,3 +109,24 @@
 @container (max-width:735px){
   .sol-plan[data-sector] .sol-photo{background-size:auto 74%;background-position:60% top}
 }
+
+.sol-fort:not([hidden]) {
+ margin-top:1.55em; padding:1em 1.1em; max-width:33em;
+ border-left:2px solid #c9ff80; background:linear-gradient(110deg,#061526f2,#091a29cc)
+}
+.sol-fort-title {display:flex;justify-content:space-between;align-items:center;
+ font:600 1.04em var(--head); text-transform:uppercase;letter-spacing:.09em}
+.sol-fort-title span {color:#c9ff80;font:500 .82em var(--mono); letter-spacing:.04em}
+.sol-fort .sol-modes {display:flex;margin:.7em 0 .48em}
+.sol-fort .sol-modes button:first-child {flex:.5}
+.sol-fort .sol-modes button[aria-pressed=true] {background:#214443;color:#e1ffbb;border-color:#bcea75}
+.sol-fort small {font:500 .92em var(--sans);color:#c9daeb}
+@container (min-width:736px) {
+  .sol-plan[data-sector=vancouver] .sol-table > div {padding:.435em 0}
+}
+@container (min-width:736px) and (max-height:615px) {
+  .sol-plan[data-sector=vancouver] .sol-table > div {padding:.31em 0}
+  .sol-plan[data-sector=vancouver] .sol-keys {display:none}
+  .sol-plan[data-sector=vancouver] .sol-go {margin-top:.7em}
+  .sol-plan[data-sector=vancouver] nav {padding-bottom:.7em}
+}

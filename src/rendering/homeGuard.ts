@@ -101,7 +101,7 @@ const fragment=/* glsl */ `
     float sky=n.y*.5+.5;
     vec3 light=normalize(vec3(.48,.65,.59));
     float diffuse=max(0.,dot(n,light));
-    float rim=pow(1.-max(.0,dot(n,eye)),3.);
+    float rim=pow(max(0.,1.-max(.0,dot(n,eye))),3.);
     float gloss=pow(max(0.,dot(reflect(-eye,n),light)),32.);
     vec3 tint=mix(vec3(.25,.29,.39),vec3(.74,.87,.99),sky)+diffuse*vec3(.46,.335,.25);
     vec3 c=enamel.rgb*tint+vec3(.46,.59,.71)*(.16*rim+.49*gloss);
@@ -111,7 +111,7 @@ const fragment=/* glsl */ `
     if(enamel.w>.9){
       float beat=.95+.05*sin(clock*3.2+local.z*.065);
       c=enamel.rgb*(beat+.31*kick);
-      c+=.126*pow(1.-abs(dot(n,eye)),2.);
+      c+=.126*pow(max(0.,1.-abs(dot(n,eye))),2.);
     } else if(enamel.w>.1){
       c+=vec3(.055,.24,.36)*(.17+sky*.72+rim);
     }

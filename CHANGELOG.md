@@ -1,5 +1,14 @@
 # Changelog
 
+## Eclipse 09 · Vancouver · 1.8.0 preview
+
+- Added street, flyby, battery and lift or landing controls to Vancouver Battle Cam. Street sightlines use the city's existing collision grid when the shot starts.
+- Added six optional four-person Marine positions in the West End, on the east bank or along the waterfront. Team weapons and casualties use the regular combat simulation. Close infantry and cover use at most two draw calls.
+- Combined assaults include destroyer departures, low passes and landings. An airborne capital can land if it survives. Ground and air presets retain their separate roles.
+- Added a positional mechanical horn in Vancouver with shoreline reflections. Vacuum mode silences it. Space and Luna retain weapon and rupture sounds.
+- Kept hit marks on articulated plates and separated the entry and exit of confirmed penetrations. Narrower bursts preserve the silhouette during ordinary breakups. The broad discharge requires a fatal internal detonation.
+- Added street markings, signal arms and impact-safe pedestrian camera movement. Corrected northern shoreline depth and guarded shader inputs.
+
 ## Eclipse 08 · Battle cam · 1.7.0 preview
 
 - Fixed the cinematic camera cutting through the Oculus hull. Close shots now allow for the chosen lens, aspect ratio and small craft in tight turns.

@@ -1,3 +1,4 @@
+import { grounded } from '@/simulation/vancouver';
 import * as T from 'three';
 import type { ShipState } from '@/simulation/types';
 import { sceneDefines, SCENE_COLOUR_GLSL } from './sceneColour';
@@ -180,6 +181,52 @@ export class CityCollapse {
     lot.pieces.push({item,mesh,index});
   }
 
+  /** Check only parcels along a proposed sightline. The rendered instance
+   * matrices include all the tilted decks of a falling tower and its rubble.
+   * Transform the segment onto the three local axes by dot products, without
+   * raycasting meshes, reading GPU data or rebuilding the collision grid. */
+  clearSight(eye:T.Vector3, look:T.Vector3):boolean {
+    if (eye.y <= 0) return false;
+    if (eye.y > 7 && look.y > 7) return true;
+    const dx=look.x-eye.x, dy=look.y-eye.y, dz=look.z-eye.z;
+    // Everything on the grid fits below this height. A gun aiming at
+    // the sky can skip the part of the line above the roofs.
+    const end=dy>0 ? Math.min(1,(7-eye.y)/dy) : 1;
+    const x=eye.x+end*dx, z=eye.z+end*dz;
+    const padding=3; // includes the offset of a fallen crown from its lot
+    const left=Math.floor((Math.min(x,eye.x)-padding)/6), right=Math.floor((Math.max(x,eye.x)+padding)/6);
+    const back=Math.floor((Math.min(z,eye.z)-padding)/6), front=Math.floor((Math.max(z,eye.z)+padding)/6);
+    const length2=dx*dx+dz*dz;
+    for (let i=Math.max(-16,left);i<=Math.min(16,right);i++) {
+      for(let j=Math.max(-16,back);j<=Math.min(16,front);j++){
+        const list=this.grid.get(i*1024+j);
+        if (!list) continue;
+        for (const lot of list) {
+          const ax=lot.x-eye.x, az=lot.z-eye.z;
+          const t=length2>0 ? Math.min(end,Math.max(0,(dx*ax+dz*az)/length2)) : 0;
+          const r=lot.start<0 ? lot.radius+.59 : padding;
+          if ((ax-dx*t)**2+(az-dz*t)**2>r*r) continue;
+          piece: for (const {mesh,index} of lot.pieces) {
+            const m=mesh.instanceMatrix.array, offset=index*16;
+            const ox=eye.x-m[offset+12],oy=eye.y-m[offset+13],oz=eye.z-m[offset+14];
+            let lo=0,hi=end;
+            for(let k=offset;k<offset+12;k+=4) {
+              const a=m[k],b=m[k+1],c=m[k+2],s=a*a+b*b+c*c;
+              const half=.53*s+.012*Math.sqrt(s);
+              const at=a*ox+b*oy+c*oz, dir=a*dx+b*dy+c*dz;
+              if (Math.abs(dir)<1e-10) { if (Math.abs(at)>half) continue piece; continue; }
+              const t0=(-half-at)/dir,t1=(half-at)/dir;
+              lo=Math.max(lo,Math.min(t0,t1)); hi=Math.min(hi,Math.max(t0,t1));
+              if (lo>hi) continue piece;
+            }
+            return false;
+          }
+        }
+      }
+    }
+    return true;
+  }
+
   private breakApart(lot:CityLot){
     const {x,z,dx,dz,start,height,seed}=lot;
     const scale=Math.min(1.5,.44+height*.29);
@@ -258,7 +305,7 @@ export class CityCollapse {
     if(time===this.clock && this.total>0)return;
     this.clock=time;
     for(const s of ships){
-      if(s.fleetId!=='van-ground'||!s.alive||s.escaped)continue;
+      if(!grounded(s)||!s.alive||s.escaped)continue;
       const big=s.role==='reaper_capital';
       for(const side of [-1,1] as const)for(const front of [true,false]){
         const foot=walkerFoot(s,time,side,front,this.foot);

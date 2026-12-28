@@ -32,6 +32,8 @@ export type DestructionStyle = 'burst' | 'spiral' | 'backbreak' | 'gutted' | 'hu
 
 /** What killed the hull, as far as the picture needs it: the kind of blow, where it fell and which way it was going. */
 export interface FatalBlow {
+  /** An internal warhead confirmed by the solver on the fatal strike. */
+  internalKill?:boolean;
   cause: DeathCause;
   at?: V3;
   dir?: V3;
@@ -397,17 +399,24 @@ export function destructionPlan(role: string, seed: string, blow: FatalBlow = { 
       // A Reaper's staged death, as it was: bursts from the hood aft along the spine, quickening; each now opens the
       // armour. Then the body parts across the spine and what powered it burns out of the middle.
       const staged = deathPlan(role, seed);
+      // A beam hit, ordinary breakup or exterior nuke alone cannot
+      // justify the whole-body flash of an internal catastrophe.
+      plan.core = cause==='nuclear' && blow.internalKill===true;
       plan.staged = true;
       plan.bursts = staged.bursts.map((b) => { const out = outward(rng); return { ...b, across: out[0], up: Math.abs(out[1]) * 0.6 + 0.4, wound: role === 'reaper_capital' ? 0.035 : 0.05 }; });
       const core: V3 = cause === 'nuclear' && blow.at ? [at[0] * 0.3, at[1] * 0.3, clamp(at[2], -0.4, 0.05)] : [0, 0, rng.range(-0.2, -0.08)];
-      plan.burn = { centre: core, radius: cause === 'nuclear' ? rng.range(0.1, 0.14) : rng.range(0.035, 0.055), start: plan.duration * 0.82, seconds: 1.8 };
+      plan.burn = { centre: core, radius: plan.core ? rng.range(0.1, 0.14) : rng.range(0.035, 0.055), start: plan.duration * 0.82, seconds: 1.8 };
       // By a beam, the body parts along the beam; otherwise across the spine at the core.
       const lengthways: V3 = [0, 0, 1];
       const cut = cause === 'beam' && blow.dir
         ? cutThrough(unit(add(lengthways, dir, -dot(lengthways, dir)), [1, 0, 0]), [at[0], at[1], clamp(at[2], -0.38, 0.02)])
         : crossCut(rng, core[2] + rng.range(-0.04, 0.04), rng.range(0.15, 0.5));
       plan.sections = sectionsBetween([cut]).map((c, i) => section(c, 0.04, 0.24, i === 1 ? { burning: rng.range(3, 6) } : {}));
-      plan.flash = 0.6; plan.edgeHeat = 1; plan.cooling = 10; plan.inner = .7; plan.shards = 1.6;
+      plan.flash = plan.core ? .85 : .41;
+      plan.edgeHeat = plan.core ? 1 : .51;
+      plan.cooling = plan.core ? 10 : 5;
+      plan.inner = plan.core ? 1.65 : .37;
+      plan.shards = 1.6;
       plan.list = { roll: 0, pitch: 0, yaw: 0 };
       break;
     }

@@ -1,7 +1,7 @@
 import { battleCamera } from './battleCamera';
 import { solDock } from './solDock';
 import { CONTACT, postKind, solTheatre } from '../sol';
-import { guardKind } from '@/simulation/homeGuard';
+import { groundUnit } from '@/simulation/homeGuard';
 import { createCommandStrip } from './commandStrip';
 import { getSite } from '@/system/sol';
 import { CONVERGENCE } from '@/scenarios/convergence';
@@ -28,7 +28,7 @@ import './battle-console.css';
 import type { ComparisonReport } from '@/scenarios/comparison';
 import { engagementBand, shipEngagementRange } from '@/simulation/ai';
 import { displayScale } from '@/simulation/constants';
-import { flightsClear, LIFTS, grounded, cityGun, PIER } from '@/simulation/vancouver';
+import { flightsClear, LIFTS, landingPhase, grounded, cityGun, PIER } from '@/simulation/vancouver';
 import { createApproachPanel } from './approachPanel';
 import { isFixedDefence } from '@/simulation/defence';
 import { distance } from '@/core/vec3';
@@ -714,13 +714,13 @@ export function createHud(app: App, ctrl: BattleController): Hud {
     const movement = !s.alive ? 'Destroyed' : s.escaped ? 'Escaped'
       : s.travel ? (s.maxBarriers > 0 ? 'TRAVEL · Barrier drain' : 'TRAVEL · Sublight')
       : s.rearming ? 'Rearming' : s.withdrawing ? 'Recovering'
-      : grounded(s) ? 'Advancing on foot' : guardKind(s)==='rover' ? 'Surface patrol' : isFixedDefence(s.classId) ? 'Fixed defence'
+      : landingPhase(s) ?? (grounded(s) ? 'Advancing on foot' : groundUnit(s)==='infantry' ? 'Fortified squad' : groundUnit(s)==='rover' ? 'Surface patrol' : isFixedDefence(s.classId) ? 'Fixed defence'
       : fleet?.guarding && !s.command ? 'Guarding defence line'
       : fleet?.orders.order === 'retreat' ? 'Retreating' : fleet?.orders.order === 'withdraw' ? 'Withdrawing'
       : fleet?.orders.order === 'escort' || s.escortId ? 'Escorting'
       : fleet?.orders.order === 'hold_formation' || fleet?.orders.order === 'defend_position' ? 'Holding'
       : !target?.alive || target.escaped ? 'Seeking target'
-      : s.engagementMode === 'approach' ? 'Closing' : s.engagementMode === 'reposition' ? 'Repositioning' : 'On station';
+      : s.engagementMode === 'approach' ? 'Closing' : s.engagementMode === 'reposition' ? 'Repositioning' : 'On station');
     const nominalKm = (value: number) => (value / displayScale(s)).toFixed(1);
     const targetDistance = battery?.distance ?? (target?.alive && !target.escaped ? distance(s.pos, target.pos) : undefined);
     const rangeText = `${targetDistance === undefined ? '—' : nominalKm(targetDistance)} / ${nominalKm(battery?.range ?? shipEngagementRange(s))} km · band ${nominalKm(band.min)}–${nominalKm(band.max)} km`;

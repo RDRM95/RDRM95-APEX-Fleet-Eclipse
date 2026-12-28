@@ -66,3 +66,28 @@
 @container(max-width:530px) {
   .station-strip button {font-size:10px;padding:.65em .48em;letter-spacing:0}
 }
+
+/* Keep the same control positions on every cut, even after a wing goes down. */
+@container (min-width:795px) {
+  .battle-camera.bc-city:not([hidden]) {
+    display:grid;grid-template-columns:max-content minmax(0,auto) repeat(6,max-content);
+  }
+}
+.bc-angles {
+  display:flex;grid-column:1/-1;gap:.32em;
+  padding-top:.29em;border-top:1px solid #91eaff29
+}
+.battle-camera .bc-angles button {
+  flex:1;display:block;font:600 .89em var(--mono);letter-spacing:.12em;
+  padding:.46em .2em;color:#b8d8eb;background:none;border:0;
+}
+.bc-angles button::before {
+  content:'';display:inline-block;width:.45em;height:.45em;
+  margin-right:.7em;border:1px solid currentColor;transform:rotate(45deg) translateY(-.1em)
+}
+.battle-camera .bc-angles button:enabled:is(:hover,:focus-visible,[aria-pressed=true]) {
+  color:var(--ice);background:linear-gradient(0deg,#3fb9e52e,transparent);
+  box-shadow:inset 0 -2px var(--ice);
+}
+.bc-angles button[aria-pressed=true]::before {background:currentColor;box-shadow:0 0 8px currentColor}
+.battle-camera .bc-angles button:disabled {opacity:.43;cursor:default}

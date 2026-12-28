@@ -1,3 +1,4 @@
+import { district, DISTRICTS, infantryFleet } from '@/simulation/sectorDefence';
 import { v3 } from '@/core/vec3';
 import type { ScenarioDef } from './index';
 import type { FleetSpec } from '@/simulation/types';
@@ -35,6 +36,11 @@ export const vancouver: ScenarioDef = {
       {id:'guard',label:'Home Guard · 12 units',description:'Six hover armour units patrol the waterfront with four bastions and two mass field artillery posts.'},
       {id:'apex',label:'APEX · 16 units (AU)',description:'Add two ME-field silos and two HADES launchers to the Home Guard. Canon timelines retain the regular guard.'},
     ]},
+    {id:'district',label:'Fortify sector',kind:'extrapolation',default:'off',
+      description:'Six four-person teams with field cover and 2.4 km accelerators.',choices:[
+        {id:'off',label:'No infantry',description:'Leave the avenues open.'},
+        ...Object.entries(DISTRICTS).map(([id,d])=>({id,label:d.name+' · 6 squads',description:d.description}))
+      ]},
     {id:'flagship',label:'Escort flagship',kind:'au',default:'standard',description:'Alternate timeline support.',choices:[
       {id:'standard',label:'Standard escort',description:'Keep the regular Alliance dreadnoughts.'},
       {id:'omaha',label:'SSV Omaha · Nuclear support',description:'Replace one dreadnought with the Omaha and its nuclear battery.'},
@@ -72,8 +78,10 @@ export const vancouver: ScenarioDef = {
     });
     const garrison = allowedGarrison(ws.garrison, rules);
     fleets.push(...homeGuardFleets(garrison));
+    const sector=rules.strictLore ? 'off' : district(ws.district);
+    if (sector!=='off') fleets.push(infantryFleet(sector));
     return {id:'vancouver-'+rules.id+'-'+seed, name:'Vancouver • Last flight',scenarioId:'vancouver',seed,rules,
       fleets,environment:'earth_orbit',maxDuration:LAST_LIFT,objective,perspectiveSide:'A',
-      worldState:{...ws, garrison,surface_site:'vancouver',theatre_layout:'legacy_plane',timeLimit:'on'}};
+      worldState:{...ws, garrison,district:sector,surface_site:'vancouver',theatre_layout:'legacy_plane',timeLimit:'on'}};
   },
 };

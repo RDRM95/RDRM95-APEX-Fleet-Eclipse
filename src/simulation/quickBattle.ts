@@ -1,6 +1,6 @@
 import { assertShipCounts } from './types';
 import { isUniqueHull } from './uniqueHulls';
-import { GUARD_LABEL, guardKind, guardStats, guardMount, fitGuardMount } from './homeGuard';
+import { GUARD_LABEL, groundUnit, guardStats, guardMount, fitGuardMount } from './homeGuard';
 import { assertLoreCompatible } from '@/timelines/lore';
 import { SHIP_CLASSES } from '@/data/ships';
 import { WEAPONS } from '@/data/weapons';
@@ -111,7 +111,7 @@ export function resolveQuickBattle(config: BattleConfig): QuickBattleReport {
       if (!cls)throw new Error('Unknown ship class in quick resolver: '+spec.classId);
       if (cls.faction!==fleet.faction)throw new Error('Fleet/class faction mismatch: '+spec.classId);
       const stats=applyRulesToShip(cls,rules);
-      const guard = guardKind({fleetId:fleet.id});
+      const guard = groundUnit({fleetId:fleet.id});
       const local = guard ? guardStats(guard,stats,cls.pointValue) : undefined;
       let damagePerSecond=0;
       let shotsPerSecond=0;

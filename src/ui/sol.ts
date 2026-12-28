@@ -1,11 +1,12 @@
 import type { BattleConfig, ShipState } from '@/simulation/types';
-import { guardKind, type GuardKind } from '@/simulation/homeGuard';
+import { groundUnit, type GroundUnit } from '@/simulation/homeGuard';
 import { cityGun } from '@/simulation/vancouver';
 import { isSurfaceGun } from '@/simulation/surface';
 
-export type Post = GuardKind | 'tower' | 'teraton' | 'station' | 'platform' | 'torpedo';
+export type Post = GroundUnit | 'tower' | 'teraton' | 'station' | 'platform' | 'torpedo';
 export type DotRole = Post | 'fleet' | 'hostile';
 export const CONTACT: Record<DotRole, { name:string; tint:string }> = {
+  infantry: { name:'Marine squad', tint:'#c9ff80' },
   tower: { name:'Aurora tower', tint:'#fff3cf' },
   teraton: { name:'Teraton gun', tint:'#fff3cf' },
   rover: { name:'Hover armour', tint:'#86f6a9' },
@@ -29,7 +30,7 @@ export function solTheatre(config: Pick<BattleConfig,'worldState'|'environment'>
 export function postKind(s: Pick<ShipState,'fleetId'|'classId'>): Post | undefined {
   if (cityGun(s)) return 'tower';
   if (isSurfaceGun(s.classId)) return 'teraton';
-  return guardKind(s);
+  return groundUnit(s);
 }
 export function orbitalPost(classId:string): Post | undefined {
   switch(classId) {

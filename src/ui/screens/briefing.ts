@@ -1,4 +1,4 @@
-import { allowedGarrison, GUARD_LABEL, guardKind, type Garrison } from '@/simulation/homeGuard';
+import { allowedGarrison, GUARD_LABEL, groundUnit, type Garrison } from '@/simulation/homeGuard';
 import { CONVERGENCE, CONVERGENCE_RULES } from '@/scenarios/convergence';
 import { freshSeed } from '@/core/rng';
 import { missionLocation } from '@/rendering/locations';
@@ -9,7 +9,7 @@ import { stageThreeDimensionalTheatre } from '@/scenarios/theatre';
 import { getShipClass } from '@/data/ships';
 import { resolveQuickBattle, type QuickBattleReport } from '@/simulation/quickBattle';
 
-export function renderBriefing(app: App, params?: { scenarioId?: string; garrison?:Garrison; seed?:number; timeline?:string }): HTMLElement {
+export function renderBriefing(app: App, params?: { scenarioId?: string; garrison?:Garrison; district?:string; seed?:number; timeline?:string }): HTMLElement {
   let scenarioId = params?.scenarioId ?? app.prefs.lastScenarioId;
   if (!SCENARIOS.some((s) => s.id === scenarioId) || scenarioId === 'custom') scenarioId = 'battle_of_earth';
   let scenario = getScenario(scenarioId);
@@ -17,6 +17,7 @@ export function renderBriefing(app: App, params?: { scenarioId?: string; garriso
   let seed = params?.seed ?? freshSeed();
   let worldState = defaultWorldState(scenario);
   const setGuard = () => {
+    if (scenario.id==='vancouver' && params?.district) worldState.district=params.district;
     if (scenario.id==='vancouver') worldState.garrison = allowedGarrison(params?.garrison ?? 'guard', app.getTimeline(timelineId));
   };
   setGuard();
@@ -116,7 +117,7 @@ export function renderBriefing(app: App, params?: { scenarioId?: string; garriso
           el('div', { class: 'entry-block' }, [
             el('b', {}, f.name + (f.arrivalTime ? ` (arrives by T+${f.arrivalTime}s)` : '')),
             el('div', { class: 'dim mono', style: { fontSize: '11px', marginTop: '4px' } }, f.ships.map(s => {
-              const guard=guardKind({fleetId:f.id});
+              const guard=groundUnit({fleetId:f.id});
               const label=guard?GUARD_LABEL[guard]:f.id==='van-grid'?'Aurora tower':getShipClass(s.classId).name;
               return s.count+'× '+label;
             }).join(' · ')),
@@ -157,7 +158,7 @@ export function renderBriefing(app: App, params?: { scenarioId?: string; garriso
 
     const worldStateControls = (scenario.worldState ?? [])
       .filter(o => scenario.id !== 'vancouver' || (o.id !== 'flagship' || (rules.category !== 'canon' && !rules.strictLore)) &&
-        (!['batteries','garrison'].includes(o.id) || !rules.strictLore))
+        (!['batteries','garrison','district'].includes(o.id) || !rules.strictLore))
       .map((o) =>
       el('label', { class: 'field' }, [
         el('span', {}, [o.label, ' ', el('span', { class: `badge ${o.kind === 'player_dependent' ? 'inferred' : o.kind === 'au' ? 'au' : 'estimate'}` }, o.kind.replace('_', ' '))]),

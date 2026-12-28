@@ -1,5 +1,6 @@
-import { grounded, cityGun, march, placeVancouver, surfaceBeat, overCity, flightFloor, PIER, flightsClear } from './vancouver';
-import { HomeGuard, fitGuard, guardKind, guardMount } from './homeGuard';
+import { district } from './sectorDefence';
+import { grounded, walkingRig, cityGun, march, placeVancouver, surfaceBeat, overCity, flightFloor, PIER, flightsClear } from './vancouver';
+import { HomeGuard, fitGuard, groundUnit, guardMount } from './homeGuard';
 import { spendTravelPower } from './travel';
 import { assertShipCounts, type CarriedShip } from './types';
 import { disembark, embark } from './fleetTransfer';
@@ -222,8 +223,8 @@ export class BattleSimulation implements AiContext, CommandHost {
     }
     this.formDefences(0);
     if (this.vancouver) placeVancouver(this.ships);
-    if ((this.vancouver || this.surface) && this.ships.some(s => guardKind(s))) {
-      this.homeGuard = new HomeGuard(this.ships,this.fleets,this.surface);
+    if ((this.vancouver || this.surface) && this.ships.some(s => groundUnit(s))) {
+      this.homeGuard = new HomeGuard(this.ships,this.fleets,this.surface,district(this.config.worldState?.district));
     }
     if (config.scenarioId === 'custom') this.guarding = guardLine(this.ships, this.fleets, true, canonHarvest(this));
     this.pendingFleets.sort((a, b) => (a.arrivalTime ?? 0) - (b.arrivalTime ?? 0));
@@ -466,7 +467,7 @@ export class BattleSimulation implements AiContext, CommandHost {
     const n = (this.shipCounter.get(classId) ?? 0) + 1;
     this.shipCounter.set(classId, n);
     const id = `${spec.id}-${classId}-${n}`;
-    const guard = (this.vancouver || this.surface) && guardKind({fleetId:spec.id});
+    const guard = (this.vancouver || this.surface) && groundUnit({fleetId:spec.id});
     const onGrid = !guard && this.config.worldState?.defence_grid === 'orbital' && isFixedDefence(classId) && !isSurfaceGun(classId);
     const weapons: WeaponState[] = [];
     let wi = 0;
@@ -1066,7 +1067,7 @@ export class BattleSimulation implements AiContext, CommandHost {
         if (ship.aiTimer <= 0) ship.aiTimer = FACTIONS[ship.faction].doctrine.decisionInterval * (0.7 + 0.6 * this.rng.next());
         const wasWithdrawing = ship.withdrawing;
         shipDecision(this, ship, fleet);
-        if (this.homeGuard && guardKind(ship)) ship.withdrawing = false;
+        if (this.homeGuard && groundUnit(ship)) ship.withdrawing = false;
         if (ship.withdrawing && !wasWithdrawing) this.emit({ t: this.time, type: 'ship_withdrawing', shipId: ship.id });
       }
       this.updateMovement(ship, fleet, dt);
@@ -1118,8 +1119,8 @@ export class BattleSimulation implements AiContext, CommandHost {
   // --------------------------------------------------------------- movement
 
   private updateMovement(ship: ShipState, fleet: FleetState, dt: number): void {
-    if (this.vancouver && grounded(ship)) return march(ship, dt);
-    if (this.homeGuard && guardKind(ship)) {
+    if (this.vancouver && walkingRig(ship)) return march(ship, dt, this.time);
+    if (this.homeGuard && groundUnit(ship)) {
       this.homeGuard.move(ship,this.time,dt);
       const target = ship.targetId && this.shipById.get(ship.targetId);
       if (target) this.turnTo(ship,sub(target.pos,ship.pos),dt);
@@ -1529,7 +1530,7 @@ export class BattleSimulation implements AiContext, CommandHost {
     }
 
     if (this.approach && target && this.fleets.get(target.fleetId)?.ftl?.phase === 'transit') return;
-    const emplaced = isSurfaceGun(ship.classId) || (this.homeGuard && guardKind(ship));
+    const emplaced = isSurfaceGun(ship.classId) || (this.homeGuard && groundUnit(ship));
     const commanded = isCommandedBattery(ship, w);
     const manualWindow = commanded && this.primaryVolleys.remaining(this.time, fleet.spec.id) > 1e-8;
     if (commanded) {
@@ -1889,7 +1890,7 @@ export class BattleSimulation implements AiContext, CommandHost {
     this.emit({
       t: this.time,
       type: 'ship_destroyed',
-      ...(cityGun(ship) ? {installation:'aurora' as const} : guardKind(ship) ? {installation:guardKind(ship)} : {}),
+      ...(cityGun(ship) ? {installation:'aurora' as const} : groundUnit(ship) ? {installation:groundUnit(ship)} : {}),
       shipId: ship.id,
       killerId: killer?.id,
       classId: ship.classId,
@@ -1972,7 +1973,7 @@ export class BattleSimulation implements AiContext, CommandHost {
     const bAlive = toArrive('B') || this.ships.some((s) => s.side === 'B' && s.alive && !s.escaped && s.role !== 'fighter');
     if (this.vancouver) {
       const lost = this.ships.some(s => grounded(s) && s.alive && !s.escaped && s.pos.z <= PIER);
-      const escort = this.ships.some(s => s.side === 'A' && !cityGun(s) && !guardKind(s) && s.alive && !s.escaped && s.role !== 'fighter');
+      const escort = this.ships.some(s => s.side === 'A' && !cityGun(s) && !groundUnit(s) && s.alive && !s.escaped && s.role !== 'fighter');
       if (lost || !escort) return this.end('B', (lost ? 'The terminal was overrun. ' : 'The harbour guard fell. ') + flightsClear(this.time) + ' of 3 flights escaped.');
       if (!bAlive) return this.end('A', 'The approach is clear. All three flights have safe passage.');
       if (this.time + 1e-8 >= this.config.maxDuration) return this.end('A','Vancouver held. All three flights cleared the harbour.');

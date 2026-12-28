@@ -1,13 +1,13 @@
 import { isSignatureSound, SIGNATURE_SOUNDS, SignatureSynth, type SignatureSound } from './signatures';
 import { MetalStream, type StreamPosition } from './stream';
 import { HarbourAir, harbourDistance } from './surface';
+import type { VancouverHorn } from './vancouverHorn';
 import { ConvergenceScore } from './convergence';
 import { activityAfter, Ambience, distanceCutoff, Exterior, exteriorGain, MIN_EVENT_LEVEL } from './field';
 
 /**
- * Procedural Web Audio sound design. No recorded assets: every sound is
- * synthesised (noise bursts, filtered oscillators, modulated drones). Audio
- * starts only after a user gesture, per browser policy.
+ * Web Audio sound design. The procedural mix and Vancouver's sampled
+ * horn share the same effects routing. Audio starts on a user gesture.
  */
 export type SoundId = SignatureSound
   | 'pylon_pulse'
@@ -190,18 +190,26 @@ export class AudioEngine {
   private transit?: ConvergenceScore;
   private exterior?: Exterior;
   private harbour?: HarbourAir;
+  private horn?: VancouverHorn;
 
   /** No context or active surface battle means no dedicated audio graph. */
-  setHarbour(time?: number, altitudeKm = 0): boolean {
+  setHarbour(time?: number, altitudeKm = 0, horn?: VancouverHorn): boolean {
     const { muted, master, sfx, vacuum } = this.settings;
     if (time === undefined || !this.ctx || !this.exterior || !this.noiseBuffer ||
         muted || master <= 0 || sfx <= 0 || vacuum) {
+      this.horn?.stop();
+      this.horn = undefined;
       this.harbour?.dispose();
       this.harbour = undefined;
       return false;
     }
     this.harbour ??= new HarbourAir(this.ctx, this.noiseBuffer, this.exterior);
     this.harbour.update(time, altitudeKm);
+    if (this.horn !== horn) {
+      this.horn?.stop();
+      this.horn = horn;
+    }
+    horn?.update(time, this.ctx, this.harbour);
     return true;
   }
   private activity = 0;
@@ -734,35 +742,12 @@ export class AudioEngine {
         this.noise(1.4, 'highpass', 3200, 0.7, 0.07 * att, bus, 0.05, 1.3);
         break;
       case 'reaper_beam': {
-        // Iconic low-frequency blast: deep sub tone with a modulated mid growl.
-        this.tone('sawtooth', 48, 42, 2.6, 0.55 * att, bus);
-        this.tone('square', 96, 90, 2.4, 0.18 * att, bus);
-        this.noise(2.6, 'lowpass', 400, 0.7, 0.5 * att, bus, 0, 2.4);
-        this.noise(0.3, 'bandpass', 1200, 1, 0.4 * att, bus);
-        if (this.ctx) {
-          const lfo = this.ctx.createOscillator();
-          lfo.frequency.value = 11;
-          const lg = this.ctx.createGain();
-          // The throat of the beam opens over the first blast, then decays.
-          // Repeated fire can overlap without leaving a full-level drone.
-          const t = this.ctx.currentTime;
-          lg.gain.setValueAtTime(0.0001, t);
-          lg.gain.exponentialRampToValueAtTime(0.15 * att, t + 0.094);
-          lg.gain.exponentialRampToValueAtTime(0.065 * att, t + 0.78);
-          lg.gain.exponentialRampToValueAtTime(0.0001, t + 2.45);
-          const carrier = this.ctx.createOscillator();
-          carrier.type = 'triangle';
-          carrier.frequency.setValueAtTime(144 * j, t);
-          carrier.frequency.exponentialRampToValueAtTime(115 * j, t + 2.45);
-          const cg = this.ctx.createGain();
-          cg.gain.value = 0;
-          lfo.connect(lg).connect(cg.gain);
-          carrier.connect(cg).connect(bus);
-          lfo.start(t);
-          carrier.start(t);
-          lfo.stop(t + 2.5);
-          carrier.stop(t + 2.5);
-        }
+        // Single-shot fallback for the metal stream. Its pressure kick and
+        // granular wash stay distinct from the atmospheric call.
+        this.sweep(bus, 103 * j, 42 * j, .007, .24, .63 * att, 'triangle');
+        this.sweep(bus, 64 * j, 37 * j, .027, .45, .46 * att);
+        this.noise(2.6, 'lowpass', 400, .7, .5 * att, bus, 0, 2.4);
+        this.noise(.3, 'bandpass', 1200, 1, .4 * att, bus);
         break;
       }
       case 'field_rupture':
@@ -874,15 +859,13 @@ export class AudioEngine {
         break;
       case 'reaper_death':
       case 'reaper_death_small': {
-        // A Reaper dying: its horn sags in pitch and breaks up over the seconds before the hull comes apart.
-        // Original synthesis; 5 s for a capital ship, 2.2 s for a destroyer (their staged deaths last 5.2 and 2.4 s).
+        // Keep the structural rumble and tearing hull in every theatre.
+        // The city horn belongs to a living caller and stops on death.
         const length = id === 'reaper_death' ? 5 : 2.2;
-        this.tone('sawtooth', 58 * j, 21, length, 0.32 * att, bus);
+        this.tone('sine', 58 * j, 21, length, 0.32 * att, bus);
         // Strained, beating harmonics separate as the hull loses cohesion.
         this.sweep(bus, 87 * j, 28, length * 0.29, length * 0.65, 0.16 * att, 'triangle');
         this.sweep(bus, 89 * j, 36, length * 0.27, length * 0.65, 0.12 * att);
-        this.tone('square', 116, 38, length * 0.9, 0.16 * att, bus);
-        this.tone('triangle', 174, 52, length * 0.7, 0.1 * att, bus, 0.1);
         this.noise(length, 'lowpass', 320, 0.7, 0.4 * att, bus, 0, length * 0.9);
         // Stutters as the lights fail, in the second half.
         for (let i = 0; i < 4; i++) this.noise(0.14, 'bandpass', 900 - i * 150, 1.2, 0.22 * att, bus, length * (0.5 + 0.11 * i));
@@ -953,7 +936,7 @@ export class AudioEngine {
     const pitch = (small ? 1.46 : kind === 'ascendant' ? .84 : 1) * detuneOf(count, .039);
     const bus = this.voice(id, aboard ? 0 : pan, aboard ? 0 : distance, undefined, moving);
     // Very short interrupted discharges can restart between two accelerated
-    // frames. Keep the wash, but never stack a screenful of opening horns.
+    // frames. Keep the wash, but never stack a screenful of pressure kicks.
     if (attack && ctx.currentTime - this.lastStream[kind] >= .26) {
       this.lastStream[kind] = ctx.currentTime;
       this.activity = activityAfter(this.activity, 0, .23 * level);

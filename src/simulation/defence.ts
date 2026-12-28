@@ -2,7 +2,7 @@ import { addScaled, clone, distanceSq, dot, normalize, sub, v3, type Vec3 } from
 import { SHIP_CLASSES } from '@/data/ships';
 import { BATTLESPACE_SCALE } from './constants';
 import { isSurfaceGun } from './surface';
-import { guardKind } from './homeGuard';
+import { groundUnit } from './homeGuard';
 import type { FleetState, ShipState } from './types';
 
 /** Platforms use ordinary ship roles, including carrier for orbital stations.
@@ -24,7 +24,7 @@ const CLEARANCE = 1.1;
 export function formDefenceLine(ships: readonly ShipState[], fleets: ReadonlyMap<string, FleetState>, first: number, orbital = false, ground = false): void {
   // A gun standing on the ground is not part of the line in orbit above it.
   if (ground) {
-    const stationed = (s:ShipState) => isSurfaceGun(s.classId) || !!guardKind(s);
+    const stationed = (s:ShipState) => isSurfaceGun(s.classId) || !!groundUnit(s);
     first -= ships.slice(0, first).filter(stationed).length;
     ships = ships.filter(s => !stationed(s));
   }
@@ -45,7 +45,7 @@ export function formDefenceLine(ships: readonly ShipState[], fleets: ReadonlyMap
     const depth = (v: Vec3) => dot(axis, v);
     let own = -Infinity, enemy = Infinity;
     for (const { spec } of fleets.values()) {
-      if (ground && guardKind({fleetId:spec.id})) continue;
+      if (ground && groundUnit({fleetId:spec.id})) continue;
       const z = depth(spec.position) * BATTLESPACE_SCALE;
       if (spec.side === side && spec.approach) continue;
       if (spec.side === side) own = Math.max(own, z);

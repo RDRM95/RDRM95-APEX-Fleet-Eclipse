@@ -1,3 +1,4 @@
+import { grounded } from '@/simulation/vancouver';
 import * as T from 'three';
 import type { ShipState } from '@/simulation/types';
 import { walkerBeat, walkerBeatSeconds, walkerFoot, walkerOnLand } from './stride';
@@ -213,10 +214,22 @@ export class SurfaceFX {
     }
     let shock=0;
     for(const s of ships) {
-      if(s.fleetId!=='van-ground'||!s.alive||s.escaped||s.vel.z===0)continue;
+      if(!s.alive||s.escaped||!grounded(s)||s.vel.z===0)continue;
       const small=s.role==='reaper_destroyer';
       const d2=this.near.copy(s.pos).multiplyScalar(10).distanceToSquared(camera.position);
       if(small && d2>(this.low?24:52)**2) continue;
+      const since = s.surfaceRoute ? time-s.surfaceRoute.land : -1;
+      if (since>=0 && since<(small?.87:2.52)) {
+        // Drive four simultaneous contact fronts from the same low-cost
+        // sheet pool as walking. Reconstruct the landing point once per toe.
+        if (this.gain===1 && since<time-from && time-from<.65)
+          shock=Math.max(shock,(small?.07:.18)/(1+d2/(small?100:1600)));
+        for (let leg=0;leg<4;leg++) {
+          const at=walkerFoot(s,time-since,leg%2?-1:1,leg>=2,this.near);
+          const x=at.x-s.vel.x*10*since, z=at.z-s.vel.z*10*since;
+          this.footfall(x,z,small,walkerOnLand(x/10,z/10),since,0,leg*.71);
+        }
+      }
       const beat=walkerBeat(s,time), n=Math.floor(beat), period=walkerBeatSeconds(s);
       const age=(beat-n)*period;
       if(this.gain===1 && age<time-from && time-from<.65 && time>=age) {
@@ -227,7 +240,7 @@ export class SurfaceFX {
       // Older imprints stay in world space while the next pair is in swing.
       for(let step=0;step<=(small?0:2) && n-step>=0;step++) {
         const elapsed=age+step*period;
-        if(elapsed>time) continue;
+        if(elapsed>time || (since>=0 && elapsed>since)) continue;
         for(let leg=0;leg<2;leg++) {
           const side=(n-step+leg)%2? -1:1;
           const at=walkerFoot(s,time-step*period,side,leg===0,this.near);

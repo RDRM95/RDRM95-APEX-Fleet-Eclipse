@@ -1,3 +1,4 @@
+import { DISTRICTS, type District } from '@/simulation/sectorDefence';
 import type { App } from '../app';
 import { el } from '../dom';
 import { CONTACT, postKind, orbitalPost, type Post } from '../sol';
@@ -20,7 +21,7 @@ const sectors = {
     goal:'Hold the stations above Earth against the invasion fleet. Turian reinforcements arrive after 24 seconds.' },
 } as const;
 const roles:Record<Post,string>={
-  tower:'Planetary gun', teraton:'Corridor defence', rover:'Mobile patrol', bastion:'Fixed emplacement',
+  infantry:'Fortified infantry', tower:'Planetary gun', teraton:'Corridor defence', rover:'Mobile patrol', bastion:'Fixed emplacement',
   artillery:'Mass field', silo:'Mass effect ICBM', hades:'APEX launcher',
   station:'Command & support', platform:'Orbital battery', torpedo:'Orbital salvo',
 };
@@ -28,8 +29,8 @@ const roles:Record<Post,string>={
 export function solSetup(sector:Exclude<Sector,'vancouver'>, seed:number, mode:Garrison) {
   return sector==='luna' ? {...lunarDefence(seed), garrison:mode} : orbitalDefence(seed);
 }
-export function solConfig(sector:Sector, seed:number, mode:Garrison) {
-  if(sector==='vancouver') return buildScenario('vancouver','prime_apex',seed,{garrison:mode});
+export function solConfig(sector:Sector, seed:number, mode:Garrison, district:District='off') {
+  if(sector==='vancouver') return buildScenario('vancouver','prime_apex',seed,{garrison:mode,district});
   const config=buildCustomBattle({...solSetup(sector,seed,mode),ftlTransit:true});
   config.name=sectors[sector].name+' · '+sectors[sector].title;
   config.worldState={...config.worldState,timeLimit:'none'};
@@ -53,7 +54,7 @@ export function solManifest(config:ReturnType<typeof solConfig>) {
 
 export function renderSol(app:App) {
   const seed=freshSeed();
-  let sector:Sector='vancouver', garrison:Garrison='apex';
+  let sector:Sector='vancouver', garrison:Garrison='apex', district:District='west';
   const root=el('div',{class:'screen sol-plan'});
   const hero=el('div',{class:'sol-photo','aria-hidden':'true'});
   const nav=el('nav',{'aria-label':'Sol theatre'});
@@ -70,8 +71,17 @@ export function renderSol(app:App) {
     'data-garrison':key,onclick:()=>{garrison=key;app.playUi('ui_click');update();}
   },['Guns only','Home Guard','APEX'][i]));
   modes.append(...choices);
+  const selection=()=>garrison==='off'?'off':district;
+  const fort=el('div',{class:'sol-fort'});
+  const squadPlan=el('span'),text=el('small');
+  const line=el('div',{class:'sol-modes',role:'group','aria-label':'Fortify sector'});
+  const zones=(['off','west','east','harbour'] as const).map(key=>el('button',{
+    'data-district':key,onclick:()=>{district=key;app.playUi('ui_click');update();}
+  },key==='off'?'Off':DISTRICTS[key].name));
+  line.append(...zones);
+  fort.append(el('div',{class:'sol-fort-title'},[el('b',{},'Fortify sector'),squadPlan]),line,text);
   const update=()=>{
-    const site=sectors[sector], config=solConfig(sector,seed,garrison);
+    const site=sectors[sector], config=solConfig(sector,seed,garrison,selection());
     const {posts,mobile,later,enemy}=solManifest(config);
     root.dataset.sector=sector;
     for(const b of cards)b.setAttribute('aria-pressed',String(sector===b.dataset.sector));
@@ -82,6 +92,10 @@ export function renderSol(app:App) {
     goal.textContent=site.goal;
     heading.textContent=sector==='orbit'?'Orbital defences':'Surface defences';
     modes.hidden=sector==='orbit';
+    fort.hidden=sector!=='vancouver' || garrison==='off';
+    for(const b of zones)b.setAttribute('aria-pressed',String(district===b.dataset.district));
+    squadPlan.textContent=district==='off'?'No infantry':'6 squads  /  24 marines';
+    text.textContent=district==='off'?'Choose a sector to deploy fortified teams.':DISTRICTS[district].description;
     table.replaceChildren(...Array.from(posts,([key,count])=>{
       const row=el('div',{'data-post':key},[
         el('i'),el('b',{},CONTACT[key].name),el('small',{},roles[key]),el('strong',{},String(count).padStart(2,'0'))
@@ -97,17 +111,17 @@ export function renderSol(app:App) {
   root.append(hero,
     el('header',{},[el('button',{onclick:()=>app.show('menu')},'‹  Operations'),el('b',{},'Sol defence'),el('span',{},'Prime APEX  /  AU')]),
     el('main',{},[
-      el('section',{class:'sol-mission'},[area,title,goal,summary]),
+      el('section',{class:'sol-mission'},[area,title,goal,summary,fort]),
       el('aside',{},[
         el('div',{class:'sol-eyebrow'},'Systems Alliance'),heading,modes,table,
         el('div',{class:'sol-keys'},'Select a defence group in battle to watch its units. Select it again to cycle.'),
         el('div',{class:'sol-go'},[
           el('button',{'data-action':'sol-edit',onclick:()=>{
-            if(sector==='vancouver')app.show('briefing',{scenarioId:sector,timeline:'prime_apex',seed,garrison});
+            if(sector==='vancouver')app.show('briefing',{scenarioId:sector,timeline:'prime_apex',seed,garrison,district:selection()});
             else app.show('custom',{template:solSetup(sector,seed,garrison)});
           }},'Customise'),
           el('button',{'data-action':'sol-launch',onclick:()=>{
-            app.playUi('ui_confirm');app.startBattle(solConfig(sector,seed,garrison));
+            app.playUi('ui_confirm');app.startBattle(solConfig(sector,seed,garrison,selection()));
           }},'Launch battle  ›')
         ])
       ])
