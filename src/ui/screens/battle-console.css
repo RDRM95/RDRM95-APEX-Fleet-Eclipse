@@ -528,3 +528,17 @@
 }
 
 .hud.hidden:has(.signal-panel:not([hidden])) .radio-caption:not([hidden]) { display: none; }
+
+/* Keep live radio text above the Vancouver camera and departure controls. */
+.hud:has(> .van-strip:not([hidden])) .radio-caption {
+  bottom: calc(2.6% + 64px);
+}
+.hud.panels-open > .van-strip {
+  left: calc((100% + var(--rail) - var(--orders)) / 2);
+}
+@container (max-width: 980px) {
+  .hud.panels-open > .van-strip:not([hidden]) { display: none; }
+}
+@media (max-width: 560px) {
+  .hud:has(> .van-strip:not([hidden])) .radio-caption { bottom: calc(2.6% + 100px); }
+}
