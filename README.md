@@ -31,6 +31,8 @@ Press **Y** for Battle Cam. **Street** looks up from 1.8 metres above the road. 
 
 [Marine position](docs/vancouver-sector.jpg) · [Flyby](docs/vancouver-flyby.jpg) · [Gun deck](docs/vancouver-deck.jpg) · [Entry wound](docs/vancouver-entry.jpg) · [Exit wound](docs/vancouver-exit.jpg)
 
+[Ground builder proposal for the next build](docs/ground-builder.md)
+
 ## Battle cam
 
 Press **Y** in a battle. The top strip identifies the current shot and subject. **2** cuts immediately, **Z** holds the angle on the moving subject, and **/** changes how the director chooses the next shot. Press **Y** to return to command. **T** hides the strip for theatre.
