@@ -1,20 +1,33 @@
 # APEX Fleet · Eclipse
 
-**Build 04 preview · 1.3.0**   [War films guide and stills](docs/films/README.md) ·  [Play guide](docs/ECLIPSE.txt) · [War assets](docs/war-assets.md) · [Fleet command](docs/command.md) · [Gallery and timings](docs/showcase/README.md)
+**Build 05 preview · 1.4.0**   [War films guide and stills](docs/films/README.md) ·  [Play guide](docs/ECLIPSE.txt) · [War assets](docs/war-assets.md) · [Fleet command](docs/command.md) · [Gallery and timings](docs/showcase/README.md)
 
-![The Asari Second Fleet arrives over Earth](docs/films/ascension.jpg)
+![A walking capital enters Vancouver harbour as the evacuation begins](docs/vancouver.jpg)
 
 ## Play on Windows
 
 | Edition | Download | Updates |
 | --- | --- | --- |
-| **Eclipse 04 Earth Corridor** | [Download Earth Corridor](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-04.zip) | Extract all, then open the top-level PLAY_ECLIPSE.cmd. Choose Fleet Builder → Load Luna · Teraton guns. |
+| **Eclipse 05 Vancouver** | [Download Vancouver](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-05.zip) | Extract all, then open the top-level PLAY_ECLIPSE.cmd. Select Vancouver · Surface → Launch battle. |
+| Eclipse 04 Earth Corridor | [Download Earth Corridor](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-04.zip) | Extract all, then open the top-level PLAY_ECLIPSE.cmd. Choose Fleet Builder → Load Luna · Teraton guns. |
 | Eclipse 04 preview | [War films ZIP](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/feature/eclipse-refuse.zip) | Runs the bundled player at `c52f5ef68708`. Your live cache stays separate. |
 | Eclipse 04 preview, Luna | [Luna ZIP](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/claude/amazing-mendel-ftfu8i.zip) | Adds Luna, the Teraton guns and the new orbital grid. Its revision is at the top of `player/READ ME.txt`. |
 | Eclipse 03 preview | [Showcase ZIP](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/feature/eclipse-showcase.zip) | Runs its bundled game, revision `0d181f78e34a`. The preview leaves your live update cache alone. |
 | Eclipse 02 live | [Live player ZIP](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/eclipse-live.zip) | Checks the Eclipse release channel each time you launch. The original offline-only launcher needs this one-time replacement. |
 
 Install Node.js 24, extract each ZIP into its own folder and double-click **PLAY_ECLIPSE.cmd**. Keep the console open. No npm installation is needed to play. Close the other launcher before switching builds. Both use **127.0.0.1:5196** and the same browser storage in the same profile. Export saves in Settings before switching. Opening the HTML directly uses separate browser storage and bypasses updates.
+
+## Vancouver · Last flight
+
+Keep the terminal open until the third flight clears the inlet. The shuttles leave at **25, 55 and 90 seconds**. You lose if a walker crosses the gate or you lose your last non-fighter escort. Clearing the enemy early also secures the evacuation.
+
+- Start with **Combined assault** to face walkers in the harbour and a second formation above the skyline. **Ground Reapers** and **Air assault** isolate the two fronts.
+- Change **Alliance strength** for a harder or easier defence. On an alternate timeline such as Prime/Apex, **Escort flagship** can swap one dreadnought for SSV Omaha with nuclear support.
+- **Harbour**, **Street** and **Air** change the view. **Panels** opens fleet orders. The strip shows the next departure and the nearest walker's distance to the gate.
+
+![Street view with a capital and destroyers above the waterfront](docs/vancouver-street.jpg)
+
+The city is an original interpretation of a future Vancouver. It uses the existing fleet dimensions. The slower movement and altitude limits apply only here. The skyline and impact effects use instancing. Shield shaders now warm up with the ships so the first hit can reuse the program.
 
 ## Luna and the orbital grid
 

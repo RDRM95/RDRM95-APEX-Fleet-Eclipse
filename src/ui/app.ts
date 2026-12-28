@@ -14,6 +14,7 @@ import { isFixedDefence } from '@/simulation/defence';
 import { OCULUS_PER_SHIP, OCULUS_DEFAULT, withOculus } from '@/scenarios/oculus';
 import { audio, panOf, type SoundId } from '@/audio/engine';
 import { BattleAcoustics } from '@/audio/battle';
+import { Footfalls } from '@/audio/surface';
 import { KM } from '@/rendering/geometry';
 import { deathSounds } from '@/rendering/deathSequence';
 import { installShipReferenceInspector } from '@/references/ShipReferenceInspector';
@@ -103,6 +104,7 @@ export class BattleController {
   sim: BattleLike;
   readonly view: BattleView;
   private readonly acoustics: BattleAcoustics;
+  private readonly footfalls?: Footfalls;
   readonly overlay: TacticalOverlay;
   hud: Hud;
   readonly gunneryOverlay:TargetTelemetry;
@@ -204,12 +206,21 @@ export class BattleController {
       }
       this.view = new BattleView(canvas, this.sim, app.prefs.graphics);
       this.acoustics = new BattleAcoustics(audio, this.view.rig.camera);
+      if (config.worldState?.surface_site === 'vancouver') {
+        this.footfalls = new Footfalls();
+        // Background tabs can stop receiving animation frames altogether.
+        const silent = () => { this.footfalls?.reset(); audio.setHarbour(); };
+        this.input.signal.addEventListener('abort', silent, { once: true });
+        document.addEventListener('visibilitychange', () => { if (document.hidden) silent(); }, { signal: this.input.signal });
+      }
       this.view.onSignatureCharge = (ship, w) => {
         if (this.view.rig.mode !== 'gunnery' || ship.id === (this.view.gunneryLockedShipId ?? this.view.followId)) this.acoustics.charge(ship, w);
       };
       this.view.onBeamContact = (id, position, shielded, damage) => {
         const aboard = this.listeningAboard(id);
         if (!aboard && this.view.rig.mode === 'gunnery') return;
+        if (this.footfalls && !shielded && damage > 120)
+          this.acoustics.emit('air_crack', position, Math.min(.72, Math.sqrt(damage / 2000)), undefined, KM);
         this.acoustics.impact(position, shielded ? damage : 0, shielded ? 0 : damage, aboard, true, this.sim.getShip(id)?.faction);
       };
       this.view.onDetonation = (moment, distance) => {
@@ -874,6 +885,11 @@ export class BattleController {
         if (ship) this.overlay.track.observe(e, ship);
       }
     }
+    if (this.footfalls) {
+      if (e.type === 'surface_impact') this.acoustics.emit('street_strike', e.pos, e.strength);
+      if (e.type === 'projectile_impact' && !e.glancing && e.hullDamage > 120)
+        this.acoustics.emit('air_crack', e.pos, Math.min(.84, Math.sqrt(e.hullDamage / 1800)));
+    }
     if (e.type === 'normandy_jump') { audio.jumpArrival('alliance'); return; }
     if (e.type === 'reinforcement_arrival' || e.type === 'ftl_arrival') {
       const spec = this.sim.fleets.get(e.fleetId)?.spec ?? this.config.fleets.find(f => f.id === e.fleetId);
@@ -1076,6 +1092,13 @@ export class BattleController {
     if (this.studio.active) this.studio.update(this.pendingEvents);
     this.view.timeScale = this.paused ? 0 : this.speed;
     this.view.update(dtReal, alpha);
+    if (this.footfalls) {
+      const time = this.sim.time - (1 - alpha) * SIM_DT;
+      const active = !this.paused && !document.hidden && !this.sim.finished;
+      if (audio.setHarbour(active ? time : undefined, this.view.rig.camera.position.y / KM)) {
+        this.footfalls.update(time, this.sim.ships, this.acoustics);
+      } else this.footfalls.reset();
+    }
     this.acoustics.flush(this.paused ? 0 : this.speed,
       this.view.rig.mode === 'gunnery' ? this.view.gunneryLockedShipId ?? this.view.followId ?? null : null);
     if (!this.paused && this.speed <= 2 && this.view.rig.mode !== 'gunnery' &&

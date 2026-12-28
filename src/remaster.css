@@ -1086,3 +1086,22 @@ textarea,
   font: 500 clamp(12px, 0.94cqw, 16px) / 1.55 var(--mono);
 }
 .pace-result .row { flex-wrap: wrap; }
+
+/* A low profile strip keeps the skyline clear when the command rails are folded. */
+.ops-shell .ops-actions button.ops-surface {
+  background:linear-gradient(108deg,#113743,#10222f);
+  border-color:#58e2db; color:#affff5;
+}
+.van-strip:not([hidden]) {
+  position:absolute; bottom:2.6%; left:50%; transform:translateX(-50%);
+  display:flex; align-items:center; gap:5px; background:#07141fed;
+  padding:8px 12px; border-left:3px solid #ffb36e; box-shadow:0 3px 16px #040c1699;
+  white-space:nowrap; font:500 11px var(--mono); color:#d6e9f5;
+}
+.van-strip .van-count {display:grid;gap:2px; min-width:171px;margin-right:6px}
+.van-strip strong {color:#ffc486;letter-spacing:.12em;text-transform:uppercase}
+.van-strip button {font-size:11px;min-height:30px}
+@media(max-width:560px){
+  .van-strip:not([hidden]) {flex-wrap:wrap;width:254px;justify-content:center}
+  .van-strip .van-count {text-align:center}
+}

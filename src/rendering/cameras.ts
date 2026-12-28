@@ -273,6 +273,22 @@ export class CameraRig {
     this.currentLook.set(0, 0, 0);
   }
 
+  /** Cut directly to a framed tactical view, also resetting the orbit/pan controls. */
+  frameSurface(eye:THREE.Vector3, look:THREE.Vector3):void {
+    this.setMode('tactical');
+    this.focus.copy(look);
+    const d=this.tmp.subVectors(eye,look);
+    this.distance=d.length();
+    this.yaw=Math.atan2(d.x,d.z);
+    this.pitch=Math.asin(d.y/this.distance);
+    this.currentLook.copy(look);
+    this.transition=this.shake=0;
+    this.camera.position.copy(eye);
+    this.camera.up.set(0,1,0);
+    this.camera.lookAt(look);
+    this.camera.updateMatrixWorld();
+  }
+
   /** Preserve the exact framing through a discontinuous translation. Relative ride offsets stay valid. */
   translateFrame(offset: THREE.Vector3): void {
     if (this.mode === 'tactical' || this.mode === 'command') this.focus.add(offset);

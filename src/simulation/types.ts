@@ -420,6 +420,7 @@ export interface FleetState {
 // -------------------------------------------------------------------- Events
 
 export type BattleEvent =
+  | { t: number; type: 'surface_impact'; shipId: string; pos: Vec3; strength: number }
   | { t: number; type: 'battle_start'; name: string }
   | { t: number; type: 'ship_deployed'; shipId: string; classId: string; faction: FactionId; side: Side; name: string }
   | { t: number; type: 'fleet_arrived'; fleetId: string }

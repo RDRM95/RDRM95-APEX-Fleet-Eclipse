@@ -24,6 +24,7 @@ import './battle-console.css';
 import type { ComparisonReport } from '@/scenarios/comparison';
 import { engagementBand, shipEngagementRange } from '@/simulation/ai';
 import { BATTLESPACE_SCALE } from '@/simulation/constants';
+import { flightsClear, LIFTS, grounded, PIER } from '@/simulation/vancouver';
 import { createApproachPanel } from './approachPanel';
 import { isFixedDefence } from '@/simulation/defence';
 import { distance } from '@/core/vec3';
@@ -238,6 +239,7 @@ export function createHud(app: App, ctrl: BattleController): Hud {
 
   // Opening the command panels in a fighter should not change the layout back on the map.
   const panelPrefs = new Map<string, boolean>();
+  if(ctrl.config.worldState?.surface_site==='vancouver') panelPrefs.set('map',false);
   let compact = false;
   const panelContext = () => ctrl.view.rig.mode === 'cockpit' ? 'seat' : compact ? 'compact' : 'map';
   const panelsVisible = () => ctrl.hudLevel === 'full' && ctrl.view.rig.mode !== 'gunnery'
@@ -267,7 +269,8 @@ export function createHud(app: App, ctrl: BattleController): Hud {
       rail === 'ships' ? 'Fleet lists' : 'Selection & orders'));
   }
 
-  const site = ctrl.system ? { name:getSite(ctrl.system.site).name, system:'Sol', cluster:'Local Cluster' } : LOCATIONS[battleLocation(ctrl.config)];
+  const city = ctrl.config.worldState?.surface_site === 'vancouver';
+  const site = city ? {name:'Vancouver',system:'Earth',cluster:'Burrard Inlet'} : ctrl.system ? { name:getSite(ctrl.system.site).name, system:'Sol', cluster:'Local Cluster' } : LOCATIONS[battleLocation(ctrl.config)];
   const plotBtn = el('button', { class:'btn small', 'data-action':'sensors', onclick:()=>ctrl.sensors.active?ctrl.sensors.close():ctrl.sensors.open() }, 'Sensors (U)');
   const systemBtn = ctrl.system ? el('button',{class:'btn small primary','data-action':'system-map',onclick:()=>app.toggleSystemMap(true)},'Sol (Shift U)') : null;
   const header = el('div', { class: 'hud-top' }, [
@@ -346,6 +349,16 @@ export function createHud(app: App, ctrl: BattleController): Hud {
   if (signal) root.append(signal.root);
   const defence=ctrl.config.scenarioId==='apex-second-earth'?el('div',{class:'aw-sol',hidden:true}):null;
   if(defence)root.append(defence);
+  const liftCount = el('strong');
+  const liftStatus = el('span');
+  const harbour = city ? el('div',{class:'van-strip'},[
+    el('div',{class:'van-count'},[liftCount,liftStatus]),
+    ...(['harbour','street','air'] as const).map(view=>el('button',{
+      class:'btn small', 'data-city-view':view,
+      onclick:()=>{ctrl.setCamera('tactical');ctrl.view.cityView(view);}
+    },view)),
+  ]) : null;
+  if(harbour)root.append(harbour);
 
   let toastEl: HTMLElement | undefined;
   // The side columns and the centre notice start below whatever part of the top bar is above them (see hudLayout).
@@ -749,6 +762,16 @@ export function createHud(app: App, ctrl: BattleController): Hud {
     glassIFF.setAttribute('aria-pressed',String(ctrl.overlay.visible));
     glassPause.textContent = ctrl.paused ? 'Resume' : 'Pause';
     plotBtn.classList.toggle('active',ctrl.sensors.active);
+    if(harbour){
+      harbour.hidden=ctrl.hudLevel!=='full'||ctrl.theatre?.active||menuOpen||ctrl.view.rig.mode==='cockpit'||ctrl.view.rig.mode==='gunnery';
+      const t=ctrl.sim.time, clear=flightsClear(t);
+      const next=LIFTS[clear];
+      liftCount.textContent='Evacuation  '+clear+' / 3';
+      let gap=Infinity;
+      for(const s of ctrl.sim.ships) if(grounded(s)&&s.alive)gap=Math.min(gap,s.pos.z-PIER);
+      liftStatus.textContent=(next?'Next '+Math.ceil(next-t)+'s':'Flights clear')+
+        (gap<Infinity?'   ·   Gate '+Math.max(0,Math.round(1000*gap))+' m':'   ·   Inlet clear');
+    }
     if(defence){
       const d=ctrl.sim.solDefence;
       defence.hidden=!d || ctrl.hudLevel!=='full' || ctrl.theatre.active || ctrl.view.rig.mode==='cockpit';

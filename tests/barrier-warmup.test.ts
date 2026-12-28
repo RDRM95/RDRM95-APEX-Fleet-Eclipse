@@ -1,0 +1,33 @@
+import { it, expect, vi } from 'vitest';
+import * as THREE from 'three';
+import { HullBarriers } from '@/rendering/barriers';
+
+it.each([true, false])('warms one invisible shield program without a contact (HDR %s)', hdr => {
+  const field = new HullBarriers(true);
+  field.hdr = hdr;
+  const a = new THREE.Group(), b = new THREE.Group();
+  field.prewarm('alliance_frigate', a);
+  field.prewarm('reaper_destroyer', b);
+  expect(a.children).toHaveLength(1);
+  expect(b.children).toHaveLength(0);
+  expect(field.cachedClasses).toBe(2);
+  expect(field.activeCount).toBe(0);
+  expect(field.group.children).toHaveLength(0);
+  const warm = a.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  expect(warm.material.colorWrite).toBe(false);
+  expect(warm.material.depthWrite).toBe(false);
+  expect(warm.material.uniforms.opacity.value).toBe(0);
+  const disposed = vi.spyOn(warm.material,'dispose');
+  field.hit('b', 'reaper_destroyer', b, new THREE.Vector3(0, 0, .25), 10);
+  const real = field.group.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  expect(real.material.defines).toEqual(warm.material.defines);
+  expect(real.material.fragmentShader).toEqual(warm.material.fragmentShader);
+  expect(real.material.vertexShader).toEqual(warm.material.vertexShader);
+  expect(real.material.colorWrite).toBe(true);
+  expect(real.material.uniforms.opacity.value).toBeGreaterThan(0);
+  expect(warm.material.uniforms.opacity.value).toBe(0);
+  field.clear();
+  expect(disposed).not.toHaveBeenCalled();
+  field.dispose();
+  expect(disposed).toHaveBeenCalledOnce();
+});

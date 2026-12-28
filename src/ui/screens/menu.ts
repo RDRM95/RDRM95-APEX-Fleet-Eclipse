@@ -110,6 +110,7 @@ export function renderMenu(app: App): HTMLElement {
     title,
     intro,
     el('div', { class: 'ops-actions' }, [
+      menuButton('Vancouver', () => app.show('briefing', { scenarioId: 'vancouver' }), 'campaign ops-surface', 'globe', 'Vancouver · Surface'),
       menuButton('Quick Battle', () => app.show('briefing', { scenarioId: chosen.id }), 'gold', 'arrow'),
       menuButton(
         'New Galactic Campaign',

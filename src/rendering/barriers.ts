@@ -211,6 +211,7 @@ export class HullBarriers {
   private cache = new Map<string, BarrierEnvelope>();
   private active = new Map<string, Shell>();
   private pool: BarrierMesh[] = [];
+  private warmMaterial?: THREE.ShaderMaterial;
   private inverse = new THREE.Matrix4();
   private origin = new THREE.Vector3();
   get activeCount(): number { return this.active.size; }
@@ -235,7 +236,20 @@ export class HullBarriers {
     return shape;
   }
 
-  prewarm(classId: string): void { this.shape(classId); }
+  prewarm(classId: string, warmHull?: THREE.Group): void {
+    const { geometry } = this.shape(classId);
+    if (!warmHull || this.warmMaterial) return;
+    // All hull classes use the same shader variant. Submit one real draw
+    // alongside the temporary damage hulls, before combat starts. Retain
+    // only the material so Three keeps the program until the view is freed.
+    const material = this.warmMaterial = shieldMaterial(this.hdr, this.eclipse);
+    material.colorWrite = false;
+    material.uniforms.radii.value.setScalar(1);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = 'barrier-warmup';
+    mesh.frustumCulled = false;
+    warmHull.add(mesh);
+  }
 
   /** Return the rendered world-space contact without firing a pulse, e.g.
    * for a continuous beam. Passing the beam's endpoint as out is safe. */
@@ -378,6 +392,8 @@ export class HullBarriers {
 
   dispose(): void {
     this.clear();
+    this.warmMaterial?.dispose();
+    this.warmMaterial = undefined;
     for (const mesh of this.pool) mesh.material.dispose();
     this.pool = [];
     for (const shape of this.cache.values()) shape.geometry.dispose();

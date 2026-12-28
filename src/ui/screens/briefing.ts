@@ -101,6 +101,7 @@ export function renderBriefing(app: App, params?: { scenarioId?: string }): HTML
     const needsCrossover = scenario.id === CONVERGENCE && rules.category === 'canon';
     launchButton.disabled = needsCrossover || (!!rules.strictLore && !!scenario.auOnly);
     instantButton.disabled = launchButton.disabled;
+    instantButton.hidden = scenario.id === 'vancouver';
     const config = scenario.build(rules, seed, { ...worldState, ...campaignWorldState() });
     const fleetSummary = (side: 'A' | 'B') =>
       config.fleets
@@ -143,10 +144,12 @@ export function renderBriefing(app: App, params?: { scenarioId?: string }): HTML
       render();
     } }, app.allTimelines().map((t) => el('option', { value: t.id, selected: t.id === timelineId }, `${t.name}${t.category === 'canon' ? '' : ` [${t.category.toUpperCase()}]`}`)));
 
-    const worldStateControls = (scenario.worldState ?? []).map((o) =>
+    const worldStateControls = (scenario.worldState ?? [])
+      .filter(o => !(scenario.id === 'vancouver' && o.id === 'flagship' && (rules.category === 'canon' || rules.strictLore)))
+      .map((o) =>
       el('label', { class: 'field' }, [
         el('span', {}, [o.label, ' ', el('span', { class: `badge ${o.kind === 'player_dependent' ? 'inferred' : o.kind === 'au' ? 'au' : 'estimate'}` }, o.kind.replace('_', ' '))]),
-        el('select', { onchange: (e: Event) => {
+        el('select', { 'data-option': o.id, onchange: (e: Event) => {
           worldState = { ...worldState, [o.id]: (e.target as HTMLSelectElement).value };
           render();
         } }, o.choices.map((c) => el('option', { value: c.id, selected: (worldState[o.id] ?? o.default) === c.id, title: c.description }, c.label))),
@@ -184,7 +187,7 @@ export function renderBriefing(app: App, params?: { scenarioId?: string }): HTML
             el('label', { class: 'field' }, ['Timeline', timelineSelect]),
             el('p', { class: 'dim', style: { fontSize: '12px' } }, rules.tagline),
             el('p', { class: 'dim', style: { fontSize: '11px' } }, 'Weapon cycles use simulated seconds. Multiple guns fire independently; 4× playback makes a four-second cycle appear to take one real second. Fleet Database lists individual mount cycles.'),
-            el('label', { class: 'field' }, ['Battlespace layout', el('select', { 'data-action': 'briefing-theatre', onchange: (e: Event) => {
+            scenario.id==='vancouver' ? null : el('label', { class: 'field' }, ['Battlespace layout', el('select', { 'data-action': 'briefing-theatre', onchange: (e: Event) => {
               theatreLayout = (e.target as HTMLSelectElement).value as typeof theatreLayout;
             } }, [
               el('option', { value: 'multi_axis', selected: theatreLayout === 'multi_axis' }, 'MULTIPLE APPROACHES — WINGS HIGH, LOW, ABEAM'),

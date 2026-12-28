@@ -1,3 +1,4 @@
+import { grounded, march, placeVancouver, surfaceBeat, overCity, flightFloor, PIER, flightsClear } from './vancouver';
 import { spendTravelPower } from './travel';
 import { assertShipCounts, type CarriedShip } from './types';
 import { disembark, embark } from './fleetTransfer';
@@ -154,6 +155,7 @@ export class BattleSimulation implements AiContext, CommandHost {
   private guarding = false;
   /** Ground under the battle, where there is any to hit. */
   readonly surface?: BattleSurface;
+  private readonly vancouver: boolean;
   private readonly approach?: ApproachControl;
   private pendingFleets: FleetSpec[] = [];
   /** Fleets called in ahead of their timetable (see `step`). Kept apart from the config, which is not altered. */
@@ -190,6 +192,7 @@ export class BattleSimulation implements AiContext, CommandHost {
     assertShipCounts(config);
     this.config = config;
     this.surface = battleSurface(config);
+    this.vancouver = config.worldState?.surface_site === 'vancouver';
     this.massedFire = config.worldState?.gunnery === 'massed';
     this.watch = new NormandyWatch(this.ships, (ship, text) =>
       this.emit({ t: this.time, type: 'comms', faction: ship.faction, side: ship.side, text }), config);
@@ -216,6 +219,7 @@ export class BattleSimulation implements AiContext, CommandHost {
       else this.pendingFleets.push(f);
     }
     this.formDefences(0);
+    if (this.vancouver) placeVancouver(this.ships);
     if (config.scenarioId === 'custom') this.guarding = guardLine(this.ships, this.fleets, true, canonHarvest(this));
     this.pendingFleets.sort((a, b) => (a.arrivalTime ?? 0) - (b.arrivalTime ?? 0));
     if (config.scenarioId === SECOND_EARTH) {
@@ -976,6 +980,7 @@ export class BattleSimulation implements AiContext, CommandHost {
     const dt = SIM_DT;
     this.time += dt;
     this.tick++;
+    if (this.vancouver) surfaceBeat(this.ships, this.tick, this.time, dt, e => this.emit(e));
 
     // Reinforcements. A fleet on its way comes early when its side has fought and has no hull left on the field:
     // the battle no longer ends there (see checkEnd), and waiting out the timetable left the victors of the first
@@ -1101,6 +1106,7 @@ export class BattleSimulation implements AiContext, CommandHost {
   // --------------------------------------------------------------- movement
 
   private updateMovement(ship: ShipState, fleet: FleetState, dt: number): void {
+    if (this.vancouver && grounded(ship)) return march(ship, dt);
     const goal: MovementGoal = fleet.orders.ftlWait && !ship.command
       ? { position: slotToWorld(fleet.anchor, fleet.heading, ship.openingSlot ?? ship.slot), speedFraction: 1 }
       : movementGoal(this, ship, fleet);
@@ -1124,7 +1130,13 @@ export class BattleSimulation implements AiContext, CommandHost {
     // Aim for a place over the ground, then hold the hull off it whatever it did on the way.
     const ground = ship.maxSpeed > 0 ? this.surface : undefined;
     if (ground) goal.position = clearOfGround(goal.position, ship.radiusKm, ground);
+    if (this.vancouver) {
+      goal.position = {...goal.position, y:Math.max(goal.position.y,flightFloor(ship))};
+      goal.travelSpeed = undefined;
+      goal.sprint = 1;
+    }
     advanceMotion(ship, goal, dt, pilot);
+    if (this.vancouver) overCity(ship);
     if (ground) {
       const clear = clearOfGround(ship.pos, ship.radiusKm, ground);
       if (clear !== ship.pos) { ship.pos = clear; ship.vel = slideOverGround(ship.vel, clear, ground); }
@@ -1935,6 +1947,13 @@ export class BattleSimulation implements AiContext, CommandHost {
     const toArrive = (side: Side): boolean => this.pendingFleets.some((f) => f.side === side);
     const aAlive = toArrive('A') || this.ships.some((s) => s.side === 'A' && s.alive && !s.escaped && s.role !== 'fighter');
     const bAlive = toArrive('B') || this.ships.some((s) => s.side === 'B' && s.alive && !s.escaped && s.role !== 'fighter');
+    if (this.vancouver) {
+      const lost = this.ships.some(s => grounded(s) && s.alive && !s.escaped && s.pos.z <= PIER);
+      if (lost || !aAlive) return this.end('B', (lost ? 'The terminal was overrun. ' : 'The harbour guard fell. ') + flightsClear(this.time) + ' of 3 flights escaped.');
+      if (!bAlive) return this.end('A', 'The approach is clear. All three flights have safe passage.');
+      if (this.time + 1e-8 >= this.config.maxDuration) return this.end('A','Vancouver held. All three flights cleared the harbour.');
+      return;
+    }
     if (this.solObjective) {
       const previous = this.solDefence!;
       const defence = this.solDefence = this.solObjective.measure(this.ships, this.pendingFleets, this.time);
@@ -1983,7 +2002,7 @@ export class BattleSimulation implements AiContext, CommandHost {
     if (winner !== 'draw') {
       this.comms(winner, 'victory');
       this.comms(winner === 'A' ? 'B' : 'A', 'defeat');
-      this.emit({ t: this.time, type: 'objective_completed', side: winner, text: this.solDefence ? reason : this.config.objective });
+      this.emit({ t: this.time, type: 'objective_completed', side: winner, text: this.solDefence || this.vancouver ? reason : this.config.objective });
     }
     this.result = summarise(this);
   }

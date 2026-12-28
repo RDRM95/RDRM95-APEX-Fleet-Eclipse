@@ -1,6 +1,7 @@
 import { isSurfaceGun } from '@/simulation/surface';
 import { namedHulls } from '@/simulation/uniqueHulls';
 import { FTL_COMMAND_KM, FTL_MIN_OPENING_KM } from '@/simulation/constants';
+import { vancouver } from './vancouver';
 import { convergence } from './convergence';
 import { v3, type Vec3 } from '@/core/vec3';
 import { stageThreeDimensionalTheatre } from './theatre';
@@ -645,7 +646,7 @@ SCENARIOS.push(...AU_CHAPTERS.map(chapter=>({
   }
 })));
 
-SCENARIOS.push(convergence);
+SCENARIOS.push(convergence, vancouver);
 
 export const getScenario = (id: string): ScenarioDef => {
   const s = SCENARIOS.find((x) => x.id === id);

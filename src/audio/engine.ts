@@ -1,5 +1,6 @@
 import { isSignatureSound, SIGNATURE_SOUNDS, SignatureSynth, type SignatureSound } from './signatures';
 import { MetalStream, type StreamPosition } from './stream';
+import { HarbourAir } from './surface';
 import { ConvergenceScore } from './convergence';
 import { activityAfter, Ambience, distanceCutoff, Exterior, exteriorGain, MIN_EVENT_LEVEL } from './field';
 
@@ -9,6 +10,9 @@ import { activityAfter, Ambience, distanceCutoff, Exterior, exteriorGain, MIN_EV
  * starts only after a user gesture, per browser policy.
  */
 export type SoundId = SignatureSound
+  | 'street_strike'
+  | 'walker_step'
+  | 'air_crack'
   | 'oculus_pulse'
   | 'gunner_spinal'
   | 'gunner_beam'
@@ -72,7 +76,8 @@ export interface AudioSettings {
 }
 
 /** Sounds made outside the listener's own ship: silent with `vacuum` on. */
-const OUTSIDE: ReadonlySet<SoundId> = new Set<SoundId>(['oculus_pulse', 'ma_small', 'ma_large', 'teraton', 'hades_internal', 'nuclear_internal', 'nuclear_external', 'thanix', 'reaper_beam',
+const CITY: ReadonlySet<SoundId> = new Set<SoundId>(['street_strike', 'walker_step', 'air_crack']);
+const OUTSIDE: ReadonlySet<SoundId> = new Set<SoundId>([...CITY, 'oculus_pulse', 'ma_small', 'ma_large', 'teraton', 'hades_internal', 'nuclear_internal', 'nuclear_external', 'thanix', 'reaper_beam',
   'field_rupture', 'hades_entry', 'hull_rupture',
   'impact_barrier', 'impact_hull', 'explosion_small', 'explosion_large', 'reaper_death', 'reaper_death_small', 'gardian', 'torpedo', 'rail_fire', 'barrier_down', 'fighter_launch', 'fighter_pass',
   'klendagon_charge', 'klendagon_release', 'klendagon_contact', ...SIGNATURE_SOUNDS]);
@@ -80,6 +85,7 @@ const OUTSIDE: ReadonlySet<SoundId> = new Set<SoundId>(['oculus_pulse', 'ma_smal
 // Preserve a few slots for contact cues even during a large simultaneous salvo.
 // Longer voices need time to decay before another can start.
 const MIN_INTERVAL: Partial<Record<SoundId, number>> = {
+  street_strike: .62, walker_step: .46, air_crack: .27,
   mac_charge: .28, mac_fire: .35, mac_fire_heavy: .6, mac_impact: .18,
   projector_charge: .4, projector_fire: .55, pulse_laser: .15, plasma_cannon: .09, plasma_impact: .16,
   archer_launch: .15, javelin_launch: .12, overload_launch: .12, overload_impact: .18,
@@ -92,6 +98,7 @@ const MIN_INTERVAL: Partial<Record<SoundId, number>> = {
   reaper_beam: 0.26, teraton: 0.36, rail_fire: 0.14, ma_large: 0.09, thanix: 0.14, gardian: 0.08,
 };
 const FOREGROUND: ReadonlySet<SoundId> = new Set<SoundId>([
+  'street_strike', 'walker_step',
   'klendagon_charge', 'klendagon_release', 'klendagon_contact',
   'field_rupture', 'hades_entry', 'hull_rupture',
   'mac_fire_heavy', 'projector_fire', 'shield_down',
@@ -104,6 +111,8 @@ const FOREGROUND: ReadonlySet<SoundId> = new Set<SoundId>([
  * be tested.
  */
 export function spaceOf(id: SoundId): number {
+  if (id === 'street_strike' || id === 'air_crack') return .49;
+  if (id === 'walker_step') return .36;
   if (id.startsWith('ui') || id === 'alert' || id === 'target_lock' || id === 'battery_ready' || id === 'gunner_glance' || id === 'gunner_warning' || id === 'console_blip') return 0;
   if (id === 'field_rupture' || id === 'hull_rupture') return 0.41;
   if (id === 'hades_entry') return 0.24;
@@ -172,6 +181,21 @@ export class AudioEngine {
   private convergence?: ConvergenceScore;
   private transit?: ConvergenceScore;
   private exterior?: Exterior;
+  private harbour?: HarbourAir;
+
+  /** No context or active surface battle means no dedicated audio graph. */
+  setHarbour(time?: number, altitudeKm = 0): boolean {
+    const { muted, master, sfx, vacuum } = this.settings;
+    if (time === undefined || !this.ctx || !this.exterior || !this.noiseBuffer ||
+        muted || master <= 0 || sfx <= 0 || vacuum) {
+      this.harbour?.dispose();
+      this.harbour = undefined;
+      return false;
+    }
+    this.harbour ??= new HarbourAir(this.ctx, this.noiseBuffer, this.exterior);
+    this.harbour.update(time, altitudeKm);
+    return true;
+  }
   private activity = 0;
   private noiseOffset = 0;
   private lastDrive = -1;
@@ -314,7 +338,7 @@ export class AudioEngine {
   /** A sound's own way to the listener: placed left or right, and a share of it sent into the space. */
   private voice(id: SoundId, pan: number, distance: number, endPan?: number, moving?: StreamPosition, aboard = false): AudioNode {
     const ctx = this.ctx!;
-    const field = !aboard && OUTSIDE.has(id) ? this.exterior : undefined;
+    const field = !aboard && OUTSIDE.has(id) ? (CITY.has(id) ? this.harbour : this.exterior) : undefined;
     // A distant salvo loses brightness before it loses body. Substitute this
     // filter for the input gain, keeping the same per-event node count.
     let out: AudioNode;
@@ -352,6 +376,7 @@ export class AudioEngine {
     if (!this.ctx || !this.master || !this.sfxBus || !this.musicBus) return;
     const s = this.settings;
     this.exterior?.vacuum(!!s.vacuum);
+    if (this.harbour && (s.muted || s.vacuum || s.master <= 0 || s.sfx <= 0)) this.setHarbour();
     if (s.muted || s.vacuum) this.activity = 0;
     this.master.gain.setTargetAtTime(s.muted ? 0 : s.master, this.ctx.currentTime, 0.05);
     this.sfxBus.gain.setTargetAtTime(s.sfx, this.ctx.currentTime, 0.05);
@@ -430,6 +455,7 @@ export class AudioEngine {
    */
   play(id: SoundId, distance = 0, intensity = 1, pan = 0, endPan?: number, hold?: number, aboard = false): void {
     if (!this.ctx || !this.sfxBus || this.settings.muted || this.settings.master <= 0 || this.settings.sfx <= 0) return;
+    if (!this.harbour && CITY.has(id)) return;
     const outside = !aboard && OUTSIDE.has(id);
     if (this.settings.vacuum && outside) return;
     let att = outside ? intensity * exteriorGain(distance) : intensity / (1 + Math.max(0, distance) / 25);
@@ -548,6 +574,35 @@ export class AudioEngine {
         this.tone('sawtooth', 250 * j, 64, 0.11, 0.1 * att, bus);
         this.tone('sine', 112 * j, 46, 0.13, 0.09 * att, bus);
         break;
+      case 'walker_step': {
+        // Two parts of one landing. Smaller walkers have a shorter pitched knock.
+        const k = intensity > .65 ? 1 : 1.48;
+        this.noise(.12, 'bandpass', 790 * j, 1, .58 * att, bus);
+        this.sweep(bus, 116 * k * j, 37 * k, .025, .44, .31 * att, 'triangle');
+        this.sweep(bus, 61 * k, 29 * k, .078, .96, .4 * att, 'sine', .046);
+        this.noise(.95, 'lowpass', 360, .7, .87 * att, bus, .13);
+        this.noise(.43, 'bandpass', 1370 * j, 1.3, .15 * att, bus, .21);
+        break;
+      }
+      case 'air_crack':
+        // Arrival of the pressure front and the sharper return off the waterfront.
+        this.noise(.085, 'highpass', 1620 * j, .8, .25 * att, bus);
+        this.sweep(bus, 166 * j, 52, .016, .36, .22 * att, 'triangle');
+        this.noise(.48, 'bandpass', 520 * j, .9, .68 * att, bus, .057);
+        this.noise(.34, 'bandpass', 830 * j, 1.3, .24 * att, bus, .19);
+        break;
+      case 'street_strike': {
+        // A sharp break in the street, then two displaced thunder crests under the glass.
+        const lag = .14 + Math.min(.42, distance * .043);
+        this.noise(.09, 'highpass', 2200 * j, .85, .32 * att, bus);
+        this.noise(.56, 'lowpass', 1260 * j, .8, .92 * att, bus);
+        this.sweep(bus, 122 * j, 35, .026, .53, .4 * att, 'triangle');
+        this.sweep(bus, 63 * j, 23, .102, 1.63, .46 * att, 'sine', lag);
+        this.noise(1.7, 'lowpass', 302 * j, .9, 1.15 * att, bus, lag);
+        this.noise(.72, 'bandpass', 2350 * j, 1.4, .11 * att, bus, lag + .12);
+        this.noise(1.85, 'lowpass', 180, .85, .8 * att, bus, lag + .39);
+        break;
+      }
       case 'teraton':
         // A short metallic snap, descending body and staggered structural echoes.
         this.noise(.074, 'highpass', 2100, 1, .35 * att, bus);
