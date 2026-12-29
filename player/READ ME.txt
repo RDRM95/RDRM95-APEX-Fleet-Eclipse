@@ -1,5 +1,5 @@
 APEX FLEET   /   ECLIPSE
-1.10.0   •   Build 11   •   Preview   •   2a47b9f92b21
+1.11.0   •   Build 12   •   Preview   •   495fa2f912f6
 
 PLAY
 Extract into a separate folder. Close any running Eclipse launcher.
@@ -8,6 +8,33 @@ This preview runs the verified bundled player only. For automatic updates
 double-click PLAY_ECLIPSE.cmd in the Eclipse live folder instead.
 Both use the same browser storage at http://127.0.0.1:5196/
 Export your saves in Settings before switching. Press F11 for full screen.
+
+BUILD 12   /   CARAPACE
+Open Battle rules on the Operations screen for Prime APEX, Reaper
+Annihilation and Mass Effect 3. Expand a section to find other histories
+and custom rules. The two leading modes reduce long-range misses between
+steady capital ships. Fighters keep their agility.
+
+Standalone Annihilation replenishes regular ammunition. Weapons still need
+time to cycle and cool. Campaigns, persistent theatres, single-use stores
+and the three Rift imprints retain their limits.
+
+Press 9 for the cockpit and use the arrow keys to look around. The Alliance
+fighter has a 3D canopy with interiors enabled. Main bridge windows use
+compact symbols instead of tactical labels. Press O to toggle contacts.
+
+Living Reapers keep their graphite armour. The eye and newly hit plates
+can glow. Watch a second hit after the first cools to see the old scar.
+A spreading burn is reserved for a core failure during destruction.
+
+Reaper capitals and destroyers leave fighters to point defence and Oculus.
+Explicit attack orders still work. Watch a strike in slow motion. The cool
+field ripple sits above the ship. After the field fails, the hot tip tracks
+the plating. Mass rounds give a short white flash and shed fragments.
+
+Open Squad orders in a Vancouver ground battle. Select a moving team or
+group to see its estimated street route and time to cover. Amber means
+at least one team may arrive after the objective clock runs out.
 
 VANCOUVER   /   HALO RELIEF
 Choose Sol defence, Vancouver, Ground builder, Halo, Load joint relief.
