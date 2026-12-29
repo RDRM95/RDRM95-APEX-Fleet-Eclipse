@@ -4,7 +4,7 @@ import type { FlightFrame } from './longShot';
 import * as THREE from 'three';
 import type { ShipRole } from '@/data/types';
 import { FilmCamera, filmMode, type FilmShot } from './filmCamera';
-import { CHASE_VIEWS, COCKPIT_FOV, type Seat } from './cockpit';
+import { canopyPitch, CHASE_VIEWS, COCKPIT_FOV, type Seat } from './cockpit';
 
 /**
  * Battle camera rig. All modes write a desired position/look target; the rig
@@ -562,8 +562,7 @@ export class CameraRig {
         const across = this.tmp.crossVectors(s.heading, up).normalize();
         // The sill rises ahead of the pilot. Keep the lower sight clear
         // over the nose, preserving the full glance out of either side.
-        const pitch = canopy && this.glancePitch < 0
-          ? this.glancePitch * (1 - .42 * Math.cos(this.glanceYaw) ** 2) : this.glancePitch;
+        const pitch = canopy ? canopyPitch(this.glanceYaw, this.glancePitch) : this.glancePitch;
         const cp = Math.cos(pitch), reach = s.size * 4 + 400;
         this.desiredLook.copy(this.desiredPos).addScaledVector(s.heading, reach * cp * Math.cos(this.glanceYaw))
           .addScaledVector(across, reach * cp * Math.sin(this.glanceYaw)).addScaledVector(up, reach * Math.sin(pitch));

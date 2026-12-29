@@ -1,3 +1,4 @@
+import { modeOptions } from '../battleModes';
 import type { App } from '../app';
 import { freshSeed } from '@/core/rng';
 import { el } from '../dom';
@@ -38,7 +39,7 @@ export function renderComparison(app: App, params?: { report?: ComparisonReport 
       el('div', { class: 'row' }, [
         el('label', { class: 'field' }, ['Scenario', el('select', { onchange: (e: Event) => (scenarioId = (e.target as HTMLSelectElement).value) }, SCENARIOS.filter((s) => s.id !== 'custom').map((s) => el('option', { value: s.id, selected: s.id === scenarioId }, s.name)))]),
         el('label', { class: 'field' }, ['Side A', el('input', { type: 'text', value: 'Canon Mass Effect 3', disabled: true })]),
-        el('label', { class: 'field' }, ['Side B (alternate timeline)', el('select', { onchange: (e: Event) => (timelineB = (e.target as HTMLSelectElement).value) }, app.allTimelines().filter((t) => t.id !== 'canon_me3').map((t) => el('option', { value: t.id, selected: t.id === timelineB }, t.name)))]),
+        el('label', { class: 'field' }, ['Side B', el('select', { onchange: (e: Event) => (timelineB = (e.target as HTMLSelectElement).value) }, modeOptions(app.allTimelines().filter((t) => t.id !== 'canon_me3'), timelineB))]),
         el('label', { class: 'field' }, ['Seed', el('input', { type: 'number', value: seed, 'data-option': 'seed', disabled: running, onchange: (e: Event) => {
           const field = e.target as HTMLInputElement;
           seed = field.value === '' ? freshSeed() : field.valueAsNumber;
@@ -70,7 +71,7 @@ export function renderComparison(app: App, params?: { report?: ComparisonReport 
           ]),
           el('div', { class: 'row', style: { marginTop: '12px' } }, [
             el('button', { class: 'btn', 'data-action': 'watch-a', onclick: () => app.startBattle(r.a.config, { replay: true, comparison: r, comparisonSide: 'a' }) }, '▶ Watch A (canon)'),
-            el('button', { class: 'btn primary', 'data-action': 'watch-b', onclick: () => app.startBattle(r.b.config, { replay: true, comparison: r, comparisonSide: 'b' }) }, '▶ Watch B (AU)'),
+            el('button', { class: 'btn primary', 'data-action': 'watch-b', onclick: () => app.startBattle(r.b.config, { replay: true, comparison: r, comparisonSide: 'b' }) }, '▶ Watch B'),
           ]),
         ]),
         el('div', { class: 'col' }, [
@@ -86,7 +87,7 @@ export function renderComparison(app: App, params?: { report?: ComparisonReport 
   render();
 
   return el('div', { class: 'screen' }, [
-    el('div', { class: 'screen-header' }, [el('h1', {}, 'CANON VS AU COMPARISON'), el('span', { class: 'sub' }, 'SAME BATTLE · SAME SEED · DIFFERENT RULES')]),
+    el('div', { class: 'screen-header' }, [el('h1', {}, 'COMPARE BATTLE RULES'), el('span', { class: 'sub' }, 'SAME BATTLE · SAME SEED · DIFFERENT RULES')]),
     body,
     el('div', { class: 'screen-footer' }, [el('button', { class: 'btn', onclick: () => app.show('menu') }, '← Main menu')]),
   ]);

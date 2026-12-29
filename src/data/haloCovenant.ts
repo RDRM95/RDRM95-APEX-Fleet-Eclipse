@@ -147,7 +147,7 @@ export const COVENANT_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
     maxSpeed: 3.7, acceleration: 1.5, turnRate: 88, sensorRange: 32, signature: 0.07, ecm: 0.12, crewQuality: 1,
     hardpoints: [hp('covenant_fighter_plasma', [0, -2, 12], 0, 2), hp('covenant_fighter_charge', [0, -2, 2])],
     pointValue: 12,
-    description: 'Halo crossover. The Covenant\'s space fighter (Morsam-pattern): a flat teardrop of a craft, blunt at the nose and drawn out to a point astern, where its one drive is. It is shielded, which no Mass Effect fighter of its size is, and a little slower than one; it brings two plasma charges a sortie for use against ships. Carried by the Ruma-pattern light carrier and the CSO-class supercarrier. All figures are AU estimates.',
+    description: 'Halo crossover. The Covenant\'s space fighter (Morsam-pattern): a flat teardrop of a craft, blunt at the nose and drawn out to a point astern, where its one drive is. It is shielded, which no Mass Effect fighter of its size is, and a little slower than one; it brings two plasma charges a sortie for use against ships. Carried by the Ruma-pattern light carrier and the CSO-class supercarrier. All figures are simulation estimates.',
   }),
   // ------------------------------------------------------------------ the screen
   covenant_sdv: hull({
@@ -157,7 +157,7 @@ export const COVENANT_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
     maxSpeed: 1.05, acceleration: 0.26, turnRate: 12, sensorRange: 150, signature: 1.1, ecm: 0.3, crewQuality: 1,
     hardpoints: [hp('covenant_plasma_cannon', [165, -58, 6], 74), hp('covenant_plasma_cannon', [-165, -58, 6], -74), hp('covenant_pulse_laser', [0, 38, 231], 0, 2), hp('covenant_pulse_laser', [0, -70, -51], 0, 2)],
     pointValue: 540,
-    description: 'Halo crossover. The fleet\'s scout and screen (Ceudar-pattern): a long whale-backed hull riding over a flat hoop of a lower hull twice its breadth, the two parted like an open jaw. A plasma turret on each arm of the hoop and pulse lasers above and below; it has no projector and no torpedoes, and should not be sent against a ship of the line alone. Fast for its size; its shield is more than its hull. All figures are AU estimates.',
+    description: 'Halo crossover. The fleet\'s scout and screen (Ceudar-pattern): a long whale-backed hull riding over a flat hoop of a lower hull twice its breadth, the two parted like an open jaw. A plasma turret on each arm of the hoop and pulse lasers above and below; it has no projector and no torpedoes, and should not be sent against a ship of the line alone. Fast for its size; its shield is more than its hull. All figures are simulation estimates.',
   }),
   covenant_crs: hull({
     id: 'covenant_crs', name: 'CRS-class light cruiser', shortName: 'CRS', role: 'frigate',
@@ -166,7 +166,7 @@ export const COVENANT_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
     maxSpeed: 1.12, acceleration: 0.27, turnRate: 14, sensorRange: 140, signature: 0.75, ecm: 0.25, crewQuality: 1,
     hardpoints: [hp('covenant_plasma_torpedo', [70, 1, -17], 90, 2), hp('covenant_plasma_torpedo', [-70, 1, -17], -90, 2), hp('covenant_pulse_laser', [0, 22, 90]), hp('covenant_pulse_laser', [0, -4, -29])],
     pointValue: 420,
-    description: 'Halo crossover. The smallest warship of the fleet, whatever its name (Zanar-pattern): three hundred metres, a bulbous head on a short neck and a broad body of three lobes. Two plasma torpedo tubes in each flank and pulse lasers for its own defence: a torpedo boat, dangerous to a large ship with little point defence and of little use against one with plenty. It fights in the screen (the simulator gives a role by what a ship does, and this one escorts). Shielded, as every Covenant warship is. All figures are AU estimates.',
+    description: 'Halo crossover. The smallest warship of the fleet, whatever its name (Zanar-pattern): three hundred metres, a bulbous head on a short neck and a broad body of three lobes. Two plasma torpedo tubes in each flank and pulse lasers for its own defence: a torpedo boat, dangerous to a large ship with little point defence and of little use against one with plenty. It fights in the screen (the simulator gives a role by what a ship does, and this one escorts). Shielded, as every Covenant warship is. All figures are simulation estimates.',
   }),
   covenant_cpv: hull({
     id: 'covenant_cpv', name: 'CPV-class heavy destroyer', shortName: 'CPV', role: 'frigate',
@@ -175,7 +175,7 @@ export const COVENANT_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
     maxSpeed: 0.88, acceleration: 0.2, turnRate: 8, sensorRange: 165, signature: 1.9, ecm: 0.26, crewQuality: 1,
     hardpoints: [hp('covenant_plasma_torpedo', [256, -40, 487], 90), hp('covenant_plasma_cannon', [115, -54, 671], 63), hp('covenant_plasma_cannon', [82, 147, -40], 77), hp('covenant_plasma_torpedo', [-256, -40, 487], -90), hp('covenant_plasma_cannon', [-115, -54, 671], -63), hp('covenant_plasma_cannon', [-82, 147, -40], -77), hp('covenant_light_lance', [0, -312, 480]), hp('covenant_pulse_laser', [0, 120, 55]), hp('covenant_pulse_laser', [0, 230, -404]), hp('covenant_pulse_laser', [0, 85, -683])],
     pointValue: 1100,
-    description: 'Halo crossover. An escort that hunts other escorts (Sinaris-pattern): a broad shield of a fore body with a dome in its deck, a thin neck, and a stern that carries two spires above and two long blades below. A light energy projector under the belly, a plasma torpedo bank in each edge of the deck, four plasma turrets and pulse lasers. It keeps station with the cruisers and turns faster than they do (the simulator has no destroyer role, and it fights in the screen). All figures are AU estimates.',
+    description: 'Halo crossover. An escort that hunts other escorts (Sinaris-pattern): a broad shield of a fore body with a dome in its deck, a thin neck, and a stern that carries two spires above and two long blades below. A light energy projector under the belly, a plasma torpedo bank in each edge of the deck, four plasma turrets and pulse lasers. It keeps station with the cruisers and turns faster than they do (the simulator has no destroyer role, and it fights in the screen). All figures are simulation estimates.',
   }),
 
   // ------------------------------------------------------------------ the line
@@ -186,7 +186,7 @@ export const COVENANT_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
     maxSpeed: 0.6, acceleration: 0.11, turnRate: 3.6, sensorRange: 195, signature: 3.4, ecm: 0.26, crewQuality: 1.05,
     hardpoints: [hp('covenant_plasma_torpedo', [555, -80, -379], 90, 2), hp('covenant_plasma_cannon', [120, 177, 910], 63), hp('covenant_plasma_cannon', [78, 191, 310], 72), hp('covenant_plasma_cannon', [270, -1, -170], 74), hp('covenant_plasma_cannon', [210, 7, -979], 92), hp('covenant_plasma_torpedo', [-555, -80, -379], -90, 2), hp('covenant_plasma_cannon', [-120, 177, 910], -63), hp('covenant_plasma_cannon', [-78, 191, 310], -72), hp('covenant_plasma_cannon', [-270, -1, -170], -74), hp('covenant_plasma_cannon', [-210, 7, -979], -92), hp('covenant_cruiser_lance', [0, -32, 1359], 0, 2), hp('covenant_pulse_laser', [0, 204, 610], 0, 2), hp('covenant_pulse_laser', [0, -167, -289], 0, 4), hp('covenant_pulse_laser', [0, 19, -1189], 0, 2)],
     pointValue: 3800,
-    description: 'Halo crossover. The heaviest ship of the line short of a carrier (Varric-pattern): a low, broad after body round a citadel, and a long paddle of a prow carried forward over it for half the ship\'s length. Two energy projectors half as heavy again as a battlecruiser\'s under the prow, plasma torpedo banks in the shoulders, eight plasma turrets along the back. Slow to turn. All figures are AU estimates.',
+    description: 'Halo crossover. The heaviest ship of the line short of a carrier (Varric-pattern): a low, broad after body round a citadel, and a long paddle of a prow carried forward over it for half the ship\'s length. Two energy projectors half as heavy again as a battlecruiser\'s under the prow, plasma torpedo banks in the shoulders, eight plasma turrets along the back. Slow to turn. All figures are simulation estimates.',
   }),
   covenant_rcs: hull({
     id: 'covenant_rcs', name: 'RCS-class armoured cruiser', shortName: 'RCS', role: 'cruiser',
@@ -196,7 +196,7 @@ export const COVENANT_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
     hardpoints: [hp('covenant_plasma_cannon', [215, 78, -104], 80), hp('covenant_plasma_cannon', [167, 95, -849], 97), hp('covenant_plasma_cannon', [-215, 78, -104], -80), hp('covenant_plasma_cannon', [-167, 95, -849], -97), hp('covenant_plasma_lance', [0, -8, 234]), hp('covenant_pulse_laser', [0, 105, 662], 0, 2), hp('covenant_pulse_laser', [0, -28, -332], 0, 2), hp('covenant_pulse_laser', [0, 132, -889], 0, 2)],
     // Measured (COVENANT.md): it beats a battlecruiser every time with three quarters of its hull left, and beats two heavy destroyers narrowly.
     pointValue: 2300,
-    description: 'Halo crossover. The battlecruiser\'s longer, slimmer and thicker-skinned kin (Maugen-pattern): a hooked head on a long neck, a lens of a body, a stern in three lobes. It carries the battlecruiser\'s energy projector and four plasma turrets where that ship has torpedoes, and the thickest armour of any Covenant cruiser, which is still under a UNSC cruiser\'s. All figures are AU estimates.',
+    description: 'Halo crossover. The battlecruiser\'s longer, slimmer and thicker-skinned kin (Maugen-pattern): a hooked head on a long neck, a lens of a body, a stern in three lobes. It carries the battlecruiser\'s energy projector and four plasma turrets where that ship has torpedoes, and the thickest armour of any Covenant cruiser, which is still under a UNSC cruiser\'s. All figures are simulation estimates.',
   }),
 
   // ------------------------------------------------------------------ carriers
@@ -208,7 +208,7 @@ export const COVENANT_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
     hardpoints: [hp('covenant_plasma_torpedo', [275, 8, 3], 90, 2), hp('covenant_plasma_cannon', [228, 137, -296], 69), hp('covenant_plasma_cannon', [299, 119, -925], 97), hp('covenant_plasma_torpedo', [-275, 8, 3], -90, 2), hp('covenant_plasma_cannon', [-228, 137, -296], -69), hp('covenant_plasma_cannon', [-299, 119, -925], -97), hp('covenant_pulse_laser', [0, 201, 1021], 0, 4), hp('covenant_pulse_laser', [0, -195, -476], 0, 4)],
     fighterComplement: { classId: 'covenant_seraph', count: 30 },
     pointValue: 2600,
-    description: 'Halo crossover. A carrier small enough to go with the cruisers (Ruma-pattern): the carriers\' hooded head and jaw on a short neck, and one broad body behind it with a hangar slot down each flank. Thirty Seraphs, plasma torpedo banks, four plasma turrets and pulse lasers; it has no projector and stands off. The atlas has no picture of this class, and its hull here is an adaptation. All figures are AU estimates.',
+    description: 'Halo crossover. A carrier small enough to go with the cruisers (Ruma-pattern): the carriers\' hooded head and jaw on a short neck, and one broad body behind it with a hangar slot down each flank. Thirty Seraphs, plasma torpedo banks, four plasma turrets and pulse lasers; it has no projector and stands off. The atlas has no picture of this class, and its hull here is an adaptation. All figures are simulation estimates.',
   }),
   covenant_cso: hull({
     id: 'covenant_cso', name: 'CSO-class supercarrier', shortName: 'CSO', role: 'carrier',
@@ -218,6 +218,6 @@ export const COVENANT_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
     hardpoints: [hp('covenant_plasma_torpedo', [2279, 46, 9576], 90, 3), hp('covenant_plasma_torpedo', [5366, 162, -3406], 90, 3), hp('covenant_pulse_laser', [3404, 560, -5714], 0, 6), hp('covenant_plasma_torpedo', [-2279, 46, 9576], -90, 3), hp('covenant_plasma_torpedo', [-5366, 162, -3406], -90, 3), hp('covenant_pulse_laser', [-3404, 560, -5714], 0, 6), hp('covenant_super_lance', [0, -2300, 11595], 0, 2), hp('covenant_pulse_laser', [0, 2383, 8710], 0, 6), hp('covenant_pulse_laser', [0, -1252, -6291], 0, 6)],
     fighterComplement: { classId: 'covenant_seraph', count: 60 },
     pointValue: 23000,
-    description: 'Halo crossover. A fleet\'s flagship and its base (Sh\'wada-pattern), twenty-nine kilometres long: the assault carrier\'s hooded head, spine and winged after hull at more than five times the length. Two energy projectors heavier than any other ship\'s under its jaw, twelve plasma torpedo tubes, pulse lasers by the dozen and sixty Seraphs. Nothing in either Halo crossover fleet is longer; it turns like a continent. All figures are AU estimates.',
+    description: 'Halo crossover. A fleet\'s flagship and its base (Sh\'wada-pattern), twenty-nine kilometres long: the assault carrier\'s hooded head, spine and winged after hull at more than five times the length. Two energy projectors heavier than any other ship\'s under its jaw, twelve plasma torpedo tubes, pulse lasers by the dozen and sixty Seraphs. Nothing in either Halo crossover fleet is longer; it turns like a continent. All figures are simulation estimates.',
   }),
 };

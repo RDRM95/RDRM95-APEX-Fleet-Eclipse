@@ -84,7 +84,7 @@ export function renderGroundBuilder(app:App,initial=groundPreset(freshSeed())){
   sidebar.append(el('nav',{},tabs),palette,totals);
   root.append(el('header',{class:'gb-header'},[
     btn('‹  Sol defence','Return to Sol defence',()=>app.show('sol')),
-    el('div',{class:'gb-heading'},[el('small',{},'Vancouver  /  Prime APEX  ·  AU'),el('b',{},'Ground builder')]),
+    el('div',{class:'gb-heading'},[el('small',{},'Vancouver  /  Prime APEX'),el('b',{},'Ground builder')]),
     title,layouts,launch]),
     el('main',{},[sidebar,el('section',{class:'gb-workspace'},[
       el('div',{class:'gb-tools'},[...tools,el('span'),recon,undo,redo,

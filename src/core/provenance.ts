@@ -37,5 +37,5 @@ export const PROVENANCE_LABEL: Record<Provenance, string> = {
   CANON_CONFIRMED: 'Canon (confirmed)',
   CANON_INFERRED: 'Canon (inferred)',
   SIMULATION_ESTIMATE: 'Simulation estimate',
-  AU_MODIFIED: 'AU modified',
+  AU_MODIFIED: 'Original / refit',
 };

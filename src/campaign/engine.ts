@@ -246,7 +246,7 @@ export function orderMove(state: CampaignState, fleetId: string, to: SystemId, m
     }
     f.route = [to]; f.destination = to;
     f.travelMode = 'independent'; f.transitWeeksRemaining = INDEPENDENT_TRANSIT_WEEKS;
-    log(state, 'move', `${f.name} begins a relay-independent crossing to ${getSystem(to).name}: ${INDEPENDENT_TRANSIT_WEEKS} weeks (AU transit estimate). Fleet unavailable until arrival.`, f.location);
+    log(state, 'move', `${f.name} begins a relay-independent crossing to ${getSystem(to).name}: ${INDEPENDENT_TRANSIT_WEEKS} weeks (transit estimate). Fleet unavailable until arrival.`, f.location);
     return { ok: true };
   }
   f.travelMode = undefined;

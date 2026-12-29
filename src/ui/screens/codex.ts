@@ -16,7 +16,7 @@ export function renderCodex(app: App): HTMLElement {
       el('div', { class: 'dim mono', style: { fontSize: '11px', marginBottom: '14px' } }, e.category.toUpperCase()),
       e.canon.length > 0 ? el('div', { class: 'entry-block' }, [el('div', { class: 'panel-title' }, [el('span', { class: 'badge canon' }, 'established canon')]), ...e.canon.map((p) => el('p', {}, p))]) : null,
       e.estimate && e.estimate.length > 0 ? el('div', { class: 'entry-block' }, [el('div', { class: 'panel-title' }, [el('span', { class: 'badge estimate' }, 'simulation estimate')]), ...e.estimate.map((p) => el('p', {}, p))]) : null,
-      auLines.length > 0 ? el('div', { class: 'entry-block au' }, [el('div', { class: 'panel-title' }, [el('span', { class: 'badge au' }, `AU — ${rules.name}`)]), ...auLines.map((p) => el('p', {}, p))]) : null,
+      auLines.length > 0 ? el('div', { class: 'entry-block au' }, [el('div', { class: 'panel-title' }, [el('span', { class: 'badge au' }, `${rules.name}`)]), ...auLines.map((p) => el('p', {}, p))]) : null,
       rules.category === 'canon' && e.au && Object.keys(e.au).length > 0 ? el('p', { class: 'dim', style: { fontSize: '12px' } }, `This entry changes in: ${Object.keys(e.au).map((id) => app.allTimelines().find((t) => t.id === id)?.name ?? id).join(', ')}. Select that timeline to see the alternate history.`) : null,
     );
     for (const b of nav.querySelectorAll<HTMLButtonElement>('[data-entry]')) b.classList.toggle('active', b.dataset.entry === e.id);
@@ -30,7 +30,7 @@ export function renderCodex(app: App): HTMLElement {
         current = e;
         app.playUi('ui_click');
         renderEntry();
-      } }, [e.title, changed ? el('span', { class: 'tag' }, 'AU') : null]));
+      } }, [e.title, changed ? el('span', { class: 'tag' }, 'Updated') : null]));
     }
   }
   renderEntry();

@@ -45,6 +45,6 @@ export const fmtNum = (n: number, d = 0): string => n.toLocaleString(undefined, 
 
 export function provenanceBadge(p: string): HTMLElement {
   const cls = p === 'CANON_CONFIRMED' ? 'canon' : p === 'CANON_INFERRED' ? 'inferred' : p === 'AU_MODIFIED' ? 'au' : 'estimate';
-  const label = p === 'CANON_CONFIRMED' ? 'canon' : p === 'CANON_INFERRED' ? 'inferred' : p === 'AU_MODIFIED' ? 'AU' : 'estimate';
+  const label = p === 'CANON_CONFIRMED' ? 'canon' : p === 'CANON_INFERRED' ? 'inferred' : p === 'AU_MODIFIED' ? 'original' : 'estimate';
   return el('span', { class: `badge ${cls}` }, label);
 }

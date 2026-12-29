@@ -40,7 +40,7 @@ describe('Convergence AU fleet builder', () => {
       for (const c of classes) {
         expect(SHIP_CLASSES[c.id]).toBe(c);
         expect(c.designProvenance.provenance).toBe('AU_MODIFIED');
-        expect(c.lengthM.note).toContain('AU simulation estimate');
+        expect(c.lengthM.note).toContain('Convergence simulation estimate');
         expect(isShipAllowedInRules(c, getPreset('strict_lore'))).toBe(false);
         expect(isShipAllowedInRules(c, getPreset('multiverse_crossover'))).toBe(true);
         for (const h of c.hardpoints) {

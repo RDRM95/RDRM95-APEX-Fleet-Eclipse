@@ -8,7 +8,7 @@ import { SKYNET_FACTION, SKYNET_SHIPS, SKYNET_WEAPONS } from './auFactions';
  * different settings share physical yields, shield rules or a canonical scale.
  * Values use the simulator's existing damage, barrier and compressed-space units.
  */
-export const CROSSOVER_CONVERSION_NOTE = 'Crossover AU simulation estimate. Uses a common game-system scale; not a canonical cross-universe yield or equivalence. Shared barrier/weapon rules are an abstraction.';
+export const CROSSOVER_CONVERSION_NOTE = 'Crossover simulation estimate. Uses a common game-system scale; not a canonical cross-universe yield or equivalence. Shared barrier/weapon rules are an abstraction.';
 const au = <T>(value: T, note = CROSSOVER_CONVERSION_NOTE): Sourced<T> => ({ value, provenance: 'AU_MODIFIED', note });
 
 const communication = (opening: string, firing: string): Record<CommsEvent, string[]> => ({
@@ -31,28 +31,28 @@ export const CROSSOVER_FACTIONS: Record<CrossoverFactionId, FactionDef> = {
     id: 'unsc', name: 'UNSC — Halo crossover', shortName: 'UNSC', universe: 'halo', sandboxOnly: true,
     colour: '#8eb9db', colourHex: 0x8eb9db, engineColourHex: 0x8fcbff,
     doctrine: doctrine({ preferredRangeFactor: 0.92, protectCapitals: 0.85, withdrawThreshold: 0.25 }),
-    description: 'Halo crossover sandbox. Armoured MAC warships depend on measured firing solutions and missile support; older hulls lack energy shields. All conversions are AU estimates.',
+    description: 'Halo crossover sandbox. Armoured MAC warships depend on measured firing solutions and missile support; older hulls lack energy shields. All conversions are simulation estimates.',
     comms: communication('UNSC battlegroup, establish MAC solutions. Hold the line.', 'MAC solution confirmed. Firing.'),
   },
   covenant: {
     id: 'covenant', name: 'Covenant — Halo crossover', shortName: 'Covenant', universe: 'halo', sandboxOnly: true,
     colour: '#ce8cff', colourHex: 0xce8cff, engineColourHex: 0xc87aff,
     doctrine: doctrine({ preferredRangeFactor: 0.78, aggression: 0.78, withdrawThreshold: 0.12 }),
-    description: 'Halo crossover sandbox. Shielded cruisers and assault carriers combine plasma weapons with heavy forward energy projectors. Shield and damage conversions are AU estimates.',
+    description: 'Halo crossover sandbox. Shielded cruisers and assault carriers combine plasma weapons with heavy forward energy projectors. Shield and damage conversions are simulation estimates.',
     comms: communication('Fleet, bring the energy projectors to bear.', 'Projector aligned. Plasma batteries engaging.'),
   },
   imperium: {
     id: 'imperium', name: 'Imperium — Warhammer 40,000 crossover', shortName: 'Imperium', universe: 'warhammer40k', sandboxOnly: true,
     colour: '#d9ba7a', colourHex: 0xd9ba7a, engineColourHex: 0xffb45c,
     doctrine: doctrine({ preferredRangeFactor: 0.74, cohesion: 0.93, aggression: 0.72, withdrawThreshold: 0.10, decisionInterval: 2.2 }),
-    description: 'Warhammer 40,000 crossover sandbox. Vast armoured hulls, void-shield equivalents, lance decks and heavy broadsides occupy a higher encounter-power tier. This is a configurable AU conversion.',
+    description: 'Warhammer 40,000 crossover sandbox. Vast armoured hulls, void-shield equivalents, lance decks and heavy broadsides occupy a higher encounter-power tier. This is a configurable crossover conversion.',
     comms: communication('Battlefleet, form the gun line. Prepare the broadsides.', 'Lance decks and macrobatteries, fire.'),
   },
   chaos: {
     id: 'chaos', name: 'Chaos — Warhammer 40,000 crossover', shortName: 'Chaos', universe: 'warhammer40k', sandboxOnly: true,
     colour: '#df6257', colourHex: 0xdf6257, engineColourHex: 0xff4a35,
     doctrine: doctrine({ preferredRangeFactor: 0.76, cohesion: 0.76, aggression: 0.85, withdrawThreshold: 0.08, finishWounded: 0.8, decisionInterval: 1.9 }),
-    description: 'Warhammer 40,000 crossover sandbox. Ancient raider cruisers and battleships use long-ranged lance and macro fire. Warp powers and boarding are not modelled; numerical conversions are AU estimates.',
+    description: 'Warhammer 40,000 crossover sandbox. Ancient raider cruisers and battleships use long-ranged lance and macro fire. Warp powers and boarding are not modelled; numerical conversions are simulation estimates.',
     comms: communication('Bring the raiding wings forward. Mark their capital ships.', 'Batteries have the range. Open fire.'),
   },
   skynet: SKYNET_FACTION,
@@ -144,7 +144,7 @@ export const CROSSOVER_SHIPS: Record<string, ShipClassDef> = {
     maxSpeed: 0.72, acceleration: 0.15, turnRate: 5, sensorRange: 160, signature: 1.9, ecm: 0.18, crewQuality: 1,
     hardpoints: [hp('unsc_mac', [0, 0, 500], 0, 2), hp('unsc_archer', [100, 0, 0], 90, 3), hp('unsc_archer', [-100, 0, 0], -90, 3), hp('crossover_point_defence', [0, 70, 0], 0, 6)],
     pointValue: 950,
-    description: 'Halo crossover. An armoured MAC cruiser with missile support and no energy shields. 1,192 m is the length Halo sources give the class; yields and every combat value are AU estimates.',
+    description: 'Halo crossover. An armoured MAC cruiser with missile support and no energy shields. 1,192 m is the length Halo sources give the class; yields and every combat value are simulation estimates.',
   }),
   unsc_infinity: hull({
     id: 'unsc_infinity', name: 'Infinity-class supercarrier', shortName: 'Infinity', faction: 'unsc', role: 'carrier',
@@ -168,7 +168,7 @@ export const CROSSOVER_SHIPS: Record<string, ShipClassDef> = {
     maxSpeed: 0.44, acceleration: 0.06, turnRate: 2, sensorRange: 230, signature: 5.8, ecm: 0.3, crewQuality: 1.1,
     hardpoints: [hp('covenant_heavy_lance', [0, -200, 1800], 0, 2), hp('covenant_plasma_torpedo', [600, 0, 0], 90, 4), hp('covenant_plasma_torpedo', [-600, 0, 0], -90, 4), hp('crossover_point_defence', [0, 250, 0], 0, 10)],
     pointValue: 7400,
-    description: 'Halo crossover. A vast assault carrier with heavy shielding and paired projectors. The starter model simulates its main batteries; embarked fighter wings are not yet represented. All conversion values are AU estimates.',
+    description: 'Halo crossover. A vast assault carrier with heavy shielding and paired projectors. The starter model simulates its main batteries; embarked fighter wings are not yet represented. All conversion values are simulation estimates.',
   }),
   imperium_lunar: hull({
     id: 'imperium_lunar', name: 'Lunar-class cruiser', shortName: 'Lunar', faction: 'imperium', role: 'cruiser',
@@ -184,7 +184,7 @@ export const CROSSOVER_SHIPS: Record<string, ShipClassDef> = {
     maxSpeed: 0.28, acceleration: 0.027, turnRate: 1.2, sensorRange: 280, signature: 9, ecm: 0.13, crewQuality: 1.1,
     hardpoints: [hp('wh_macro_battleship', [900, 0, 0], 90, 6), hp('wh_macro_battleship', [-900, 0, 0], -90, 6), hp('wh_lance_battleship', [0, 350, 0], 0, 3), hp('wh_torpedo', [0, 0, 3500], 0, 4), hp('crossover_point_defence', [0, 450, 0], 0, 14)],
     pointValue: 31000,
-    description: 'Warhammer 40,000 crossover. An imposing eight-kilometre-scale battleship built around heavy broadside fire. Its high encounter tier and point value are explicit AU balancing estimates, not a canonical verdict against another universe.',
+    description: 'Warhammer 40,000 crossover. An imposing eight-kilometre-scale battleship built around heavy broadside fire. Its high encounter tier and point value are estimates for gameplay balance.',
   }),
   chaos_murder: hull({
     id: 'chaos_murder', name: 'Murder-class cruiser', shortName: 'Murder', faction: 'chaos', role: 'cruiser',
@@ -200,7 +200,7 @@ export const CROSSOVER_SHIPS: Record<string, ShipClassDef> = {
     maxSpeed: 0.32, acceleration: 0.035, turnRate: 1.5, sensorRange: 290, signature: 8.2, ecm: 0.23, crewQuality: 1.1,
     hardpoints: [hp('wh_macro_battleship', [800, 0, 0], 90, 4), hp('wh_macro_battleship', [-800, 0, 0], -90, 4), hp('wh_lance_battleship', [0, 300, 0], 0, 4), hp('wh_torpedo', [0, 0, 3200], 0, 3), hp('crossover_point_defence', [0, 420, 0], 0, 12)],
     pointValue: 28500,
-    description: 'Warhammer 40,000 crossover. A lance-heavy battleship with torpedo support and a broad, shallow attack wing. Relative durability, firing cadence and weapon energy are common-system AU estimates.',
+    description: 'Warhammer 40,000 crossover. A lance-heavy battleship with torpedo support and a broad, shallow attack wing. Relative durability, firing cadence and weapon energy are estimates on the shared game scale.',
   }),
   ...SKYNET_SHIPS,
   ...CONVERGENCE_SHIPS,

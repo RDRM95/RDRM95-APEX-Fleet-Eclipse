@@ -1,6 +1,6 @@
 import { displayGun as primaryGun, reloadLabel, trackPoint } from '@/rendering/sight';
 import './cockpit.css';
-import { CockpitGlass, crewLabel } from './cockpitGlass';
+import { CockpitGlass, crewLabel, flightStores } from './cockpitGlass';
 import { bridgeFrame, canopyFrame } from './flightGlass';
 import { el } from '../dom';
 import { cockpitStyle, type CockpitStyle } from '@/rendering/cockpit';
@@ -32,8 +32,8 @@ export function cockpitReadout(ship: ShipState, target: ShipState | undefined): 
   const travel = ship.travel && ship.alive && !ship.escaped;
   const field = (travel ? '↓ ' : '') + pct(ship.barriers, ship.maxBarriers);
   const range = target ? Math.hypot(target.pos.x - ship.pos.x, target.pos.y - ship.pos.y, target.pos.z - ship.pos.z) : 0;
-  const torpedoes = ship.weapons.filter((w) => w.def.kind === 'disruptor_torpedo' || w.def.kind === 'missile');
-  const rounds = torpedoes.reduce((n, w) => n + (w.ammo ?? 0), 0);
+  const stores = flightStores(ship);
+  const rounds = stores?.unlimited ? (stores.capacity ? stores.rounds + ' +∞' : '∞') : stores?.rounds;
   const gun = primaryGun(ship);
   const gunLine = gun ? reloadLabel(gun,ship) : '—';
   if (style === 'optic') {
@@ -45,7 +45,7 @@ export function cockpitReadout(ship: ShipState, target: ShipState | undefined): 
   }
   return { style, title: crewLabel(ship),
     left: [`${travel ? 'TRAVEL' : 'SPD'} ${speed.toFixed(2)} km/s`, `HULL ${pct(ship.hull, ship.maxHull)}`, ship.maxBarriers > 0 ? `BARRIER ${field}` : 'NO BARRIER'],
-    right: [`GUN ${gunLine}`, ...(torpedoes.length ? [`TORPEDOES ${rounds}`] : []), ship.rearming ? 'RETURNING TO REARM' : ''].filter(Boolean),
+    right: [`GUN ${gunLine}`, ...(stores ? [`${stores.label.toUpperCase()} ${rounds}`] : []), ship.rearming ? 'RETURNING TO REARM' : ''].filter(Boolean),
     target: target ? [`TARGET ${target.name.toUpperCase()}`, `RANGE ${km(range)} km`, target.maxBarriers > 0 && target.barriers > 0 ? `BARRIER ${pct(target.barriers, target.maxBarriers)}` : `HULL ${pct(target.hull, target.maxHull)}`] : ['NO TARGET'] };
 }
 

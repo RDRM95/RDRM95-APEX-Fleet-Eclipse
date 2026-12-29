@@ -31,7 +31,7 @@ export const CODEX: CodexEntry[] = [
     estimate: ['The simulator fields Alliance fleets of 4–8 dreadnoughts, 1–2 carriers and dozens of cruisers and frigates per engagement: compressed stand-ins for the much larger canon forces at Earth.'],
     au: {
       humanity_ascendant: ['In this timeline the Alliance discovered element zero a century early and fields a navy more than twice canon size with heavier mass accelerators.'],
-      prime_apex: ['Prime/Apex: the Alliance of this timeline fields hyper-mass accelerators and HADES rounds. The Homeworld Defence Rule means Sol can be held without allied rescue.'],
+      prime_apex: ['Prime APEX: the Alliance of this timeline fields hyper-mass accelerators and HADES rounds. The Homeworld Defence Rule means Sol can be held without allied rescue.'],
     },
   },
   {
@@ -46,7 +46,7 @@ export const CODEX: CodexEntry[] = [
     estimate: ['Reaper doctrine in the simulation: never withdraw, kill the most dangerous threats first, advance relentlessly. Their confidence derives from previous cycles; the Reaper Intelligence panel shows how that assessment changes when the data does.'],
     au: {
       cerberus_ascendant: ['Cerberus Ascendant: the Catalyst is destroyed and the Illusive Man alone controls the Reaper fleet. Harbinger remains independent and is hunted by the controlled Reapers.'],
-      prime_apex: ['Prime/Apex: with the reaper command network vulnerable, each capital ship loss degrades the coordination of the rest for a time.'],
+      prime_apex: ['Prime APEX: with the reaper command network vulnerable, each capital ship loss degrades the coordination of the rest for a time.'],
     },
   },
   {
@@ -57,11 +57,11 @@ export const CODEX: CodexEntry[] = [
       'Cerberus is a human-supremacist paramilitary organisation led by the Illusive Man. In 2186 it fights the Alliance and the Council while pursuing control of Reaper technology.',
       'Its ships use a black, white and orange identification scheme. By the end of the war the Illusive Man is indoctrinated.',
     ],
-    estimate: ['Simulation Cerberus hulls (fighter, frigate, cruiser) are original designs with better electronics than Alliance equivalents. The Black Fleet dreadnought is AU-only and does not exist in the trilogy. The Cerberus Intervention scenario is hostile under canon and cooperative under timelines where the Illusive Man is not indoctrinated.'],
+    estimate: ['Simulation Cerberus hulls (fighter, frigate, cruiser) are original designs with better electronics than Alliance equivalents. The Black Fleet dreadnought is an original APEX design. The Cerberus Intervention scenario is hostile under canon and cooperative under timelines where the Illusive Man is not indoctrinated.'],
     au: {
       cerberus_reformed: ['Cerberus Reformed: the Illusive Man is never indoctrinated and Cerberus cooperates with the Alliance against the Reapers while remaining pro-human and pragmatic.'],
       cerberus_ascendant: ['Cerberus Ascendant: with Shepard dead and the Collector Base preserved, Cerberus develops the control solution and takes the Reaper fleet.'],
-      prime_apex: ['Prime/Apex: the optional Cerberus Black Fleet cooperates with Shepard and the Alliance. Cerberus remains recognisably Cerberus.'],
+      prime_apex: ['Prime APEX: the optional Cerberus Black Fleet cooperates with Shepard and the Alliance. Cerberus remains recognisably Cerberus.'],
     },
   },
   {
@@ -70,7 +70,7 @@ export const CODEX: CodexEntry[] = [
     title: 'Turian Hierarchy',
     canon: ['The Hierarchy maintains the largest fleet in Citadel space and is permitted the most dreadnoughts under the Treaty of Farixen. Palaven and its moon Menae are under heavy Reaper assault in 2186.'],
     estimate: ['Simulation doctrine: tight formations, aggressive closure, strong dreadnought line, withdrawal only below 12 % hull. Hierarchy hulls are original designs: tall angular bodies, split pincer bows, large dorsal fins, cyan lights.'],
-    au: { prime_apex: ['Prime/Apex Homeworld Defence Rule: the Hierarchy can hold Palaven unaided, with hyper-mass accelerators on its dreadnoughts.'] },
+    au: { prime_apex: ['Prime APEX Homeworld Defence Rule: the Hierarchy can hold Palaven unaided, with hyper-mass accelerators on its dreadnoughts.'] },
   },
   {
     id: 'asari',
@@ -91,7 +91,7 @@ export const CODEX: CodexEntry[] = [
       'Simulation doctrine: engage at range on sensor data, prioritise the most dangerous target, finish wounded ships, withdraw early (40 % threshold). Hulls are original: slender amphibian bodies with a bow sensor head, drive pods on swept booms and pale green lights. Union hulls trade plating for sensors, electronic warfare and accuracy; STG frigates have the lowest signature of any organic warship in the catalogue.',
       'The Defence of Sur’Kesh scenario is a simulation estimate of a raid, not a canon event. The genophage world state decides whether the First Fleet joins the campaign and the Final Battle of Earth.',
     ],
-    au: { prime_apex: ['Prime/Apex: Union fleets receive the same hyper-mass accelerator and barrier improvements as the other Council navies.'] },
+    au: { prime_apex: ['Prime APEX: Union fleets receive the same hyper-mass accelerator and barrier improvements as the other Council navies.'] },
   },
   {
     id: 'geth',
@@ -138,7 +138,7 @@ export const CODEX: CodexEntry[] = [
       'Kilimanjaro-class dreadnoughts such as SSV Kilimanjaro and SSV Orizaba serve in the Reaper War.',
     ],
     estimate: ['Simulation hull 9,000 / armour 130 / barriers 5,200. One slug destroys a frigate outright. A Reaper capital ship can gut a dreadnought in a few sustained bursts of molten metal.'],
-    au: { prime_apex: ['Prime/Apex: dreadnought spinal guns are replaced by hyper-mass accelerators firing HADES rounds at ~3× canon yield with armour-defeating penetrators (AU weapon).'] },
+    au: { prime_apex: ['In Prime APEX, dreadnought spinal guns are replaced by hyper-mass accelerators firing HADES rounds at ~3× canon yield with armour-defeating penetrators.'] },
   },
   {
     id: 'ship_reaper_capital',
@@ -149,7 +149,7 @@ export const CODEX: CodexEntry[] = [
       'Its magnetohydrodynamic main weapon yields 132–454 kilotons per shot and can destroy a dreadnought. Sovereign’s barriers withstood the combined Citadel fleet until Saren’s death dropped them.',
     ],
     estimate: ['Simulation hull 32,000 / armour 320 / barriers 42,000. In canon rules a full dreadnought group needs sustained concentrated fire to kill one capital ship, taking severe losses while doing so.'],
-    au: { prime_apex: ['Prime/Apex: vulnerable to advanced hyper-mass accelerator strikes; HADES rounds bypass half of its armour and pierce barriers more efficiently. It remains the most dangerous unit on the field.'] },
+    au: { prime_apex: ['Prime APEX: vulnerable to advanced hyper-mass accelerator strikes; HADES rounds bypass half of its armour and pierce barriers more efficiently. It remains the most dangerous unit on the field.'] },
   },
   {
     id: 'ship_sovereign',
@@ -252,9 +252,9 @@ export const CODEX: CodexEntry[] = [
   {
     id: 'hades',
     category: 'Weapons',
-    title: 'HADES rounds and hyper-mass accelerators (AU)',
+    title: 'HADES rounds and hyper-mass accelerators',
     canon: ['These weapons do not exist in the Mass Effect trilogy.'],
-    au: { prime_apex: ['Prime/Apex AU weapons: HADES rounds are dense kinetic penetrators carrying a nuclear warhead fused to detonate after penetration, fired from advanced spinal accelerators at roughly three times canon slug energy. The penetrator bypasses half of a target’s armour and pierces barriers more efficiently; the warhead burns inside the hull. They are what make Reaper capital ships killable in this timeline.'] },
+    au: { prime_apex: ['In Prime APEX, HADES rounds are dense kinetic penetrators carrying a nuclear warhead fused to detonate after penetration, fired from advanced spinal accelerators at roughly three times canon slug energy. The penetrator bypasses half of a target’s armour and pierces barriers more efficiently; the warhead burns inside the hull. They are what make Reaper capital ships killable in this timeline.'] },
   },
   // ------------------------------------------------------------- Technology
   {
@@ -296,7 +296,7 @@ export const CODEX: CodexEntry[] = [
     category: 'Locations',
     title: 'Palaven and Menae',
     canon: ['The turian homeworld is under full Reaper assault in 2186; the Hierarchy fights from the moon Menae while its fleets bleed in orbit.'],
-    au: { prime_apex: ['Prime/Apex Homeworld Defence Rule: the Hierarchy can hold Palaven unaided.'] },
+    au: { prime_apex: ['Prime APEX Homeworld Defence Rule: the Hierarchy can hold Palaven unaided.'] },
   },
   // ------------------------------------------------------------- Reaper War
   {
@@ -316,7 +316,7 @@ export const CODEX: CodexEntry[] = [
     title: 'The Crucible and the Catalyst',
     canon: ['A Prothean-derived superweapon completed by the allied races in 2186, docking with the Citadel to activate. The Catalyst — the intelligence that controls the Reapers — offers Shepard a choice of outcomes.'],
     au: {
-      prime_apex: ['Prime/Apex Successful Refuse: Shepard rejects the Catalyst’s options. The Crucible destroys nothing automatically; victory must be won by the fleets in the simulated campaign.'],
+      prime_apex: ['Prime APEX Successful Refuse: Shepard rejects the Catalyst’s options. The Crucible destroys nothing automatically; victory must be won by the fleets in the simulated campaign.'],
       cerberus_ascendant: ['Cerberus Ascendant: the Catalyst is destroyed by Cerberus’ control solution. Indoctrination ends permanently.'],
     },
   },
@@ -342,10 +342,10 @@ export const CODEX: CodexEntry[] = [
     title: 'How the combat model works',
     canon: [],
     estimate: [
-      'The battle runs at a fixed 20 Hz with a seeded random generator; the same scenario, timeline and seed always produces the same event log, which is what makes replays and canon-vs-AU comparisons valid.',
+      'Battles run at a fixed 20 Hz. The same scenario, timeline and seed produce the same event log, so you can replay a battle or compare timelines.',
       'Mass accelerator rounds are real projectiles swept against ship bounding spheres; beams are hit-scan bursts dealing damage over their duration; torpedoes home and can be intercepted.',
       'Damage passes through barriers (type dependent), then armour (reduced by penetration, ablating slowly), then hull; large hits can disable engines, weapons or sensors.',
-      'Alternate-universe rules change the effective statistics fed into this model — they are never flavour text.',
+      'Timeline rules change the statistics used in battle.',
     ],
   },
 ];

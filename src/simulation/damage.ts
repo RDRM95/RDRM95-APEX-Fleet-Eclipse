@@ -1,5 +1,6 @@
 import type { Rng } from '@/core/rng';
 import { BARRIER_EFFICIENCY } from '@/data/weapons';
+import { isMassEffectFaction } from '@/data/types';
 import type { EffectiveWeapon } from '@/timelines/rules';
 import type { ShipState, Subsystems } from './types';
 import { apparentMotion, fleetMassSolution } from './massSolution';
@@ -132,6 +133,11 @@ export function applyProjectileDamage(target: ShipState, raw: number, weapon: Ef
   };
 }
 
+function fleetCapital(ship: ShipState): boolean {
+  return ship.maxSpeed > 0 && isMassEffectFaction(ship.faction) &&
+    (ship.role === 'dreadnought' || ship.role === 'carrier' || ship.role === 'reaper_capital');
+}
+
 /**
  * Probability that a shot from `shooter` with `weapon` hits `target` at
  * distance `dist` (km). Combines base accuracy, target profile, range falloff,
@@ -143,12 +149,26 @@ export function hitProbability(
   weapon: EffectiveWeapon,
   dist: number,
   closingSpeed: number,
+  rulesId?: string,
 ): number {
   const rangeFrac = Math.min(1, dist / weapon.range);
   const tracking = fleetMassSolution(shooter, target, weapon);
+  const motion = tracking ? apparentMotion(shooter, target, closingSpeed) : closingSpeed;
   // Ease the last fifth of the curve for conventional fleet salvos. This
   // preserves ordinary engagement ranges and their barrier pressure.
-  const falloff = tracking ? 0.45 - 0.5 * Math.max(0, rangeFrac - 0.8) : 0.45;
+  let falloff = tracking ? 0.45 - 0.5 * Math.max(0, rangeFrac - 0.8) : 0.45;
+  // In these two modes, ease up to one fifth of the long-range penalty
+  // between steady capitals. Keep the ordinary 60% range used by the AI.
+  if ((rulesId === 'prime_apex' || rulesId === 'reaper_hardcore') && rangeFrac > 0.6 &&
+      weapon.antiCapital && !weapon.antiSmall &&
+      (tracking || weapon.id === 'apex_hyper_ma' || weapon.kind === 'thanix' || weapon.kind === 'reaper_beam') &&
+      fleetCapital(shooter) && fleetCapital(target)) {
+    // Small formation corrections keep most of the bonus. It fades on a
+    // fast approach and disappears entirely for a full sideways dodge.
+    const apparent = tracking ? motion : apparentMotion(shooter, target, closingSpeed);
+    const steady = Math.max(0, 1 - (apparent / target.maxSpeed) ** 2);
+    falloff *= 1 - Math.min(0.2, rangeFrac - 0.6) * steady;
+  }
   const rangeFactor = 1 - falloff * rangeFrac * rangeFrac;
   // Target profile: big slow ships are easy to hit; fighters very hard for capital guns.
   let profile: number;
@@ -162,7 +182,6 @@ export function hitProbability(
   const crew = 0.75 + 0.3 * shooter.crewQuality;
   const sensors = 0.5 + 0.5 * shooter.subsystems.sensors;
   // Fast-moving targets are harder for slow projectiles.
-  const motion = tracking ? apparentMotion(shooter, target, closingSpeed) : closingSpeed;
   const relSpeedPenalty =
     weapon.projectileSpeed === Infinity ? 1 : Math.max(0.55, 1 - motion / weapon.projectileSpeed);
   const p = weapon.accuracy * rangeFactor * profile * ecm * crew * sensors * relSpeedPenalty;

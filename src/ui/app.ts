@@ -1170,7 +1170,7 @@ export class BattleController {
     this.studio.composite();
     if (probe) renderMs = lap();
     if (this.view.rig.mode === 'cockpit') this.syncSeat();
-    if (this.view.rig.mode === 'cockpit') this.cockpitOverlay.root.dataset.interior = this.view.interiorActive ? 'modelled' : 'flat';
+    if (this.view.rig.mode === 'cockpit') this.cockpitOverlay.root.dataset.interior = this.view.interiorActive ? 'modelled' : this.view.canopyActive ? 'canopy' : 'flat';
     if (this.view.rig.mode === 'cockpit') this.cockpitOverlay.clearOf(this.hudLevel === 'full' && !this.fighterSeat ? this.hud.root.style.getPropertyValue('--hud-notice-top') : '');
     if (this.view.rig.mode === 'cockpit') this.cockpitOverlay.update({ alpha: this.view.alpha, marked: this.overlay.visible, getShip: (id) => this.sim.getShip(id), project: (pos, w, h) => this.view.project(pos, w, h) }, this.view.followId, performance.now());
     if (this.autoGunCam) this.stepGunCam();

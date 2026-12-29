@@ -164,7 +164,7 @@ describe('the instruments', () => {
     expect(pilot.style).toBe('canopy');
     expect(pilot.left.join(' ')).toMatch(/SPD \d+\.\d\d km\/s/);
     expect(pilot.left.join(' ')).toContain('HULL 100 %');
-    expect(pilot.right.join(' ')).toMatch(/TORPEDOES \d+/);
+    expect(pilot.right).toContain('TORPEDOES ∞');
     expect(pilot.target[0]).toBe(`TARGET ${capital.name.toUpperCase()}`);
     expect(pilot.target[1]).toMatch(/^RANGE \d+(\.\d)? km$/);
     expect(cockpitReadout(fighter, undefined).target).toEqual(['NO TARGET']);

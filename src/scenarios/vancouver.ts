@@ -34,7 +34,7 @@ export const vancouver: ScenarioDef = {
     {id:'garrison',label:'Ground forces',kind:'extrapolation',default:'off',description:'Alliance support along the waterfront. Strict lore disables ground forces.',choices:[
       {id:'off',label:'No ground forces',description:'Leave the streets clear of Alliance units.'},
       {id:'guard',label:'Home Guard · 12 units',description:'Six hover armour units patrol the waterfront with four bastions and two mass field artillery posts.'},
-      {id:'apex',label:'APEX · 16 units (AU)',description:'Add two ME-field silos and two HADES launchers to the Home Guard. Canon timelines retain the regular guard.'},
+      {id:'apex',label:'APEX · 16 units',description:'Add two ME-field silos and two HADES launchers to the Home Guard. Canon timelines retain the regular guard.'},
     ]},
     {id:'district',label:'Fortify sector',kind:'extrapolation',default:'off',
       description:'Six four-person teams with field cover and 2.4 km accelerators.',choices:[

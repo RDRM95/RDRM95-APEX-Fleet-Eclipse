@@ -87,7 +87,7 @@ export function isMagazineMainGun(weapon: WeaponState): boolean {
 
 /** Whether this hull still has such rounds aboard. */
 export function carriesCapitalRounds(ship: ShipState): boolean {
-  for (const w of ship.weapons) if (isMagazineMainGun(w) && (w.ammo ?? 0) > 0) return true;
+  for (const w of ship.weapons) if (isMagazineMainGun(w) && (w.ammo === undefined || w.ammo > 0)) return true;
   return false;
 }
 

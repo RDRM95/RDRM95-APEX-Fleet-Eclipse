@@ -102,7 +102,7 @@ export class TacticalOverlay {
     const sim = view.sim;
     if (mode === 'cockpit' && view.followId) {
       const seat = sim.getShip(view.followId);
-      if (seat?.role === 'fighter' && seat.alive && !seat.escaped) {
+      if (seat?.alive && !seat.escaped) {
         this.flight.draw(ctx, view, seat, w, h);
         this.drawStats.projections = this.drawStats.shipProjections = this.flight.projections;
         this.drawCounts.labels = this.drawStats.shipLabels = this.flight.symbols;

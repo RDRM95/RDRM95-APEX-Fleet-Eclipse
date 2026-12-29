@@ -1,3 +1,4 @@
+import { modeOptions } from '../battleModes';
 import { galaxyBackground } from '../galaxyBackground';
 import type { App } from '../app';
 import { el, fmtNum, setChildren } from '../dom';
@@ -529,7 +530,7 @@ export function renderCampaignSetup(app: App): HTMLElement {
           el('label', { class: 'field' }, ['Rule set', el('select', { onchange: (e: Event) => {
             timelineId = (e.target as HTMLSelectElement).value;
             render();
-          } }, app.allTimelines().filter(t => t.campaignCompatible !== false).map((t) => el('option', { value: t.id, selected: t.id === timelineId }, `${t.name}${t.category === 'canon' ? '' : ` [${t.category.toUpperCase()}]`}`)))]),
+          } }, modeOptions(app.allTimelines().filter(t => t.campaignCompatible !== false), timelineId, true))]),
           el('p', { class: 'dim' }, rules.description),
           el('div', { class: 'kv' }, [
             el('span', {}, 'Crucible'), el('span', { class: 'v' }, rules.strategic.crucibleAvailable && rules.strategic.catalystOperational ? 'available' : 'unavailable'),
@@ -546,7 +547,7 @@ export function renderCampaignSetup(app: App): HTMLElement {
           el('label', { class: 'field' }, ['Geth–quarian conflict', el('select', { onchange: (e: Event) => (ws.rannoch = (e.target as HTMLSelectElement).value) }, [el('option', { value: 'war', selected: ws.rannoch === 'war' }, 'At war: neither fleet joins the alliance'), el('option', { value: 'peace', selected: ws.rannoch === 'peace' }, 'Peace: both fleets join the war')])]),
           el('label', { class: 'field' }, ['Genophage cure', el('select', { onchange: (e: Event) => (ws.genophage = (e.target as HTMLSelectElement).value) }, [el('option', { value: 'cured', selected: ws.genophage === 'cured' }, 'Cure deployed: the Union keeps its fleets at home'), el('option', { value: 'sabotaged', selected: ws.genophage === 'sabotaged' }, 'Cure sabotaged: the Salarian First Fleet joins the war')])]),
           rules.strategic.crucibleAvailable && rules.strategic.catalystOperational
-            ? el('label', { class: 'field' }, ['The Crucible', el('select', { 'data-field': 'crucible', onchange: (e: Event) => (ws.crucible = (e.target as HTMLSelectElement).value) }, [el('option', { value: 'use', selected: ws.crucible === 'use' }, 'Build and use it: the war ends when it docks with the Citadel'), el('option', { value: 'refuse', selected: ws.crucible === 'refuse' }, 'Refuse it: victory only by destroying every Reaper (AU “Successful Refuse”)')]), el('small', {}, rules.strategic.conventionalVictoryPossible ? 'This timeline flags conventional victory as possible.' : 'This timeline does not consider conventional victory possible; refusing is a long shot.')])
+            ? el('label', { class: 'field' }, ['The Crucible', el('select', { 'data-field': 'crucible', onchange: (e: Event) => (ws.crucible = (e.target as HTMLSelectElement).value) }, [el('option', { value: 'use', selected: ws.crucible === 'use' }, 'Build and use it: the war ends when it docks with the Citadel'), el('option', { value: 'refuse', selected: ws.crucible === 'refuse' }, 'Refuse it: victory only by destroying every Reaper (“Successful Refuse”)')]), el('small', {}, rules.strategic.conventionalVictoryPossible ? 'This timeline flags conventional victory as possible.' : 'This timeline does not consider conventional victory possible; refusing is a long shot.')])
             : el('p', { class: 'dim', style: { fontSize: '12px' } }, 'No Crucible in this timeline: the war can only be won conventionally.'),
           el('p', { class: 'dim', style: { fontSize: '12px' } }, 'The campaign begins as the Reapers enter from batarian space. One turn is one week. Engagements involving your fleets can be fought in the 3D simulator or auto-resolved. Progress autosaves every turn.'),
           el('p', { class: 'dim', style: { fontSize: '12px' } }, 'The strategic layer models movement, harvest, the ground war, production, research projects, refugee pressure, political events, Crucible construction, indoctrination pressure and fleet morale. Diplomacy is represented by cooperation and events rather than negotiation (see ROADMAP).'),

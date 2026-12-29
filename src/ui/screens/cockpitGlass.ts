@@ -12,6 +12,23 @@ export function crewLabel(ship:ShipState):string {
   return ship.name.toUpperCase() + (ship.isNormandy ? ' · SHEPARD / JOKER' : ship.classId === 'normandy_sr2' ? ' · SR-2' : '');
 }
 
+/** Both cockpit displays use the live supply, including Annihilation's
+ * replenished stores. Never turn an unlimited rack into a zero warning. */
+export function flightStores(ship:ShipState) {
+  let rounds=0, capacity=0, torpedoes=false, missiles=false, unlimited=false;
+  for(const w of ship.weapons){
+    if(w.def.kind!=='disruptor_torpedo'&&w.def.kind!=='missile')continue;
+    if(w.def.magazine===undefined)continue;
+    torpedoes ||= w.def.kind==='disruptor_torpedo';
+    missiles ||= w.def.kind==='missile';
+    if(w.ammo===undefined){unlimited=true;continue;}
+    rounds+=w.ammo;
+    capacity+=w.def.magazine;
+  }
+  if(!capacity&&!unlimited)return undefined;
+  return {label:torpedoes?(missiles?'Ordnance':'Torpedoes'):'Missiles',capacity,rounds,unlimited};
+}
+
 /** The same bow reference, velocity projection and display scale as the
  * physical bridge, without asking its plot to survey the surrounding fleet. */
 export function flightReadout(ship:ShipState, contact?:ShipState) {
@@ -38,20 +55,11 @@ export function flightReadout(ship:ShipState, contact?:ShipState) {
       integrity:barrier ? pct(target.barriers,target.maxBarriers) : pct(target.hull,target.maxHull),
     };
   }
-  let rounds=0, capacity=0, torpedoes=false, missiles=false;
-  for(const w of ship.weapons){
-    if(w.def.kind!=='disruptor_torpedo'&&w.def.kind!=='missile')continue;
-    if(w.ammo===undefined)continue;
-    torpedoes ||= w.def.kind==='disruptor_torpedo';
-    missiles ||= w.def.kind==='missile';
-    rounds+=w.ammo;
-    capacity+=w.def.magazine??0;
-  }
   const gun=displayGun(ship);
   const status=gun ? reloadLabel(gun,ship) : 'Offline';
   const charge=!gun || status==='EMPTY' || status==='VENTING' ? 0 :
     gun.def.cooldown>0 ? pct(gun.def.cooldown-gun.cooldown,gun.def.cooldown) : 100;
-  const stores=capacity>0 ? { label: torpedoes ? (missiles ? 'Ordnance' : 'Torpedoes') : 'Missiles', capacity, rounds } : undefined;
+  const stores=flightStores(ship);
   return {
     bearing, pitch, speed:rate(speed), travel:!!ship.travel && ship.alive && !ship.escaped,
     hull, field, shielded, fieldAvailable:shielded || ship.maxArmour>0,
@@ -120,15 +128,15 @@ const panel = `
 const write = (node:Element,text:string) => {
   if(node.textContent!==text)node.textContent=text;
 };
-function meter(row:HTMLElement,label:string,value:number,limit=100,warning=false,count=false) {
+function meter(row:HTMLElement,label:string,value:number,limit=100,warning=false,count?:string) {
   const [key,bar,number]=row.children;
   write(key,label);
-  write(number,count ? whole(value)+'/'+whole(limit) : limit ? value+'%' : '—');
+  write(number,count ?? (limit ? value+'%' : '—'));
   const scale='scaleX('+(limit ? Math.max(0,Math.min(1,value/limit)) : 0)+')';
   const fill=(bar.firstElementChild as HTMLElement).style;
   if(fill.transform!==scale)fill.transform=scale;
   row.classList.toggle('alert',warning);
-  row.classList.toggle('count',count);
+  row.classList.toggle('count',!!count);
   if(count)row.style.setProperty('--segments',String(Math.min(24,limit)));
   else row.style.removeProperty('--segments');
 }
@@ -187,8 +195,11 @@ export class CockpitGlass {
     f.cycle.style.strokeDashoffset=String(100-d.charge);
     f.status.classList.toggle('alert',d.status==='EMPTY'||d.status==='VENTING');
     meter(f.charge,'Charge',d.charge);
-    if(d.stores)meter(f.stores,d.stores.label,d.stores.rounds,d.stores.capacity,!d.stores.rounds,true);
-    else meter(f.stores,'Heat',d.heat,100,d.heat>=90);
+    if(d.stores){
+      const {label,rounds,capacity,unlimited}=d.stores;
+      if(!capacity)meter(f.stores,label,1,1,false,'∞');
+      else meter(f.stores,label,rounds,capacity,!rounds,whole(rounds)+'/'+whole(capacity)+(unlimited?' +∞':''));
+    }else meter(f.stores,'Heat',d.heat,100,d.heat>=90);
     f.contact.classList.toggle('idle',!d.track);
     write(f.target,d.track?.name??'No target');
     if(d.track){

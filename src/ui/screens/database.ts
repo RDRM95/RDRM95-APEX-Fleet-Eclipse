@@ -35,7 +35,7 @@ export function renderDatabase(app: App, preview?: { ship: string; pose: string 
     return el('tr', {}, [
       el('td', {}, [label, ' ', provenanceBadge(base.provenance), base.note ? el('div', { class: 'dim', style: { fontSize: '10px' } }, base.note) : null]),
       el('td', { class: 'num' }, fmtNum(base.value, 2) + unit),
-      el('td', { class: `num ${changed ? 'better' : ''}`, style: changed ? { color: 'var(--orange)' } : {} }, [fmtNum(effective, 2) + unit, changed ? el('span', { class: 'badge au', style: { marginLeft: '6px' } }, 'AU') : null]),
+      el('td', { class: `num ${changed ? 'better' : ''}`, style: changed ? { color: 'var(--orange)' } : {} }, [fmtNum(effective, 2) + unit, changed ? el('span', { class: 'badge au', style: { marginLeft: '6px' } }, 'Refit') : null]),
     ]);
   };
 
@@ -68,7 +68,7 @@ export function renderDatabase(app: App, preview?: { ship: string; pose: string 
           statRow('Sensor range', c.sensorRange, eff.sensorRange, ' km'),
         ]),
       ]),
-      el('p', { class: 'dim', style: { fontSize: '12px' } }, 'The catalogue baseline includes simulation estimates and AU designs. Provenance describes each listed value; it does not make every performance number canonical.'),
+      el('p', { class: 'dim', style: { fontSize: '12px' } }, 'The catalogue baseline includes simulation estimates and original designs. Each entry lists its sources.'),
       el('h3', { style: { marginTop: '16px' } }, 'Armament'),
       el('p', { class: 'dim', 'data-cadence-help': 'independent-mounts', style: { fontSize: '12px' } }, 'Each row is a hardpoint group; its count is independently reloading mounts. Broadside guns and point defence fire separately from the spinal cannon, so several shots can appear between main-gun reloads. All timings below are simulated seconds: 4× speed plays a four-second reload in about one real second when the machine keeps up.'),
       el('p', { class: 'dim', 'data-cadence-help': 'provenance', style: { fontSize: '12px' } }, 'Weapon badges identify the weapon concept. Mount counts, exact firing rates and beam timings are simulation estimates unless a separate Codex anchor is shown. Heat, weapon damage, alignment, ammunition and coordinated salvo timing can delay a shot.'),

@@ -94,7 +94,9 @@ export class FlightContacts {
     const u = Math.max(.78, Math.min(2, h / 880, w / 1460));
     const cx = w*.5, cy = h*.5;
     const rx = .185*w, ry = .646*h, r = 53*u;
-    const scope = w >= 780 && h >= 440;
+    // The bridge already has a three-dimensional plot and bearing tape.
+    // Use the same bounded symbols through the windows, without a second scope.
+    const scope = pilot.role === 'fighter' && w >= 780 && h >= 440;
     ctx.save();
     ctx.lineJoin = ctx.lineCap = 'round';
     ctx.textAlign = 'center';

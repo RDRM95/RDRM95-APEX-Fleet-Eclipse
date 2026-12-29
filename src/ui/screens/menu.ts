@@ -1,3 +1,4 @@
+import { chooseMode, modeName, modeBrief } from '../battleModes';
 import type { App } from '../app';
 import { el } from '../dom';
 import { missionLocation, LOCATIONS } from '@/rendering/locations';
@@ -54,7 +55,7 @@ export function renderMenu(app: App): HTMLElement {
         'aria-label': caption && caption !== label ? caption + ' · ' + label : label,
         title: label,
         'data-action': label==='Director studio' ? 'director-studio' : undefined,
-        'data-menu': label.toLowerCase().replace(/[^a-z]+/g, '-'),
+        'data-menu': label === 'Compare rules' ? 'canon-vs-au-comparison' : label === 'Worlds & Civilizations' ? 'au-worlds-civilizations' : label.toLowerCase().replace(/[^a-z]+/g, '-'),
         onclick: () => {
           app.playUi('ui_click');
           action();
@@ -129,23 +130,16 @@ export function renderMenu(app: App): HTMLElement {
       menuButton('War films',()=>app.show('war_films'),'campaign ops-films','timeline'),
     ]),
     el('div', { class: 'menu-info ops-rule' }, [
-      el('span', {}, 'Timeline'),
-      el(
-        'select',
-        {
-          'aria-label': 'Active timeline',
-          title: rules.tagline,
-          onchange: (e: Event) => {
-            app.prefs.lastScenarioId = chosen.id;
-            app.selectTimeline((e.target as HTMLSelectElement).value);
-            app.show('menu');
-          },
-        },
-        app.allTimelines().map((r) => el('option', { value: r.id, selected: r.id === rules.id }, r.name)),
-      ),
+      el('span', {}, 'Battle rules'),
+      el('button', {class:'mode-name', title:modeBrief(rules), 'aria-haspopup':'dialog',
+        onclick:()=>chooseMode(shell,app.allTimelines(),rules.id,id=>{
+          app.prefs.lastScenarioId=chosen.id;
+          app.selectTimeline(id);
+          app.show('menu');
+        })},modeName(rules)),
     ]),
   ]);
-  const timeline = sheet.querySelector('select')!;
+  const timeline = sheet.querySelector<HTMLButtonElement>('.mode-name')!;
   const tiles = features.map((f, j) =>
     el(
       'button',
@@ -196,13 +190,13 @@ export function renderMenu(app: App): HTMLElement {
             'button',
             {
               disabled,
-              title: disabled ? 'Choose a timeline that supports AU chapters' : s.subtitle,
+              title: disabled ? 'Choose rules that allow alternate histories' : s.subtitle,
               onclick: () => {
                 if (s.auOnly && s.recommendedRules.length && !s.recommendedRules.includes(rules.id)) {
                   rules = app.getTimeline(s.recommendedRules[0]);
                   app.selectTimeline(rules.id);
-                  timeline.value = rules.id;
-                  timeline.title = rules.tagline;
+                  timeline.textContent = modeName(rules);
+                  timeline.title = modeBrief(rules);
                 }
                 choose(s);
                 dialog.close();
@@ -211,7 +205,7 @@ export function renderMenu(app: App): HTMLElement {
             [
               el('span', {}, String(i + 1).padStart(2, '0')),
               s.name,
-              el('small', {}, s.auOnly ? 'AU' : s.environment.replaceAll('_', ' ')),
+              el('small', {}, s.environment.replaceAll('_', ' ')),
             ],
           ),
         );
@@ -242,10 +236,9 @@ export function renderMenu(app: App): HTMLElement {
   ]);
   const tools = el('footer', {}, [
     menuButton('APEX War', () => app.show('apex_war'), 'aw-open', 'timeline'),
-    menuButton('AU Worlds & Civilizations', () => app.show('au_hub'), '', 'globe'),
+    menuButton('Worlds & Civilizations', () => app.show('au_hub'), '', 'globe'),
     menuButton('Alternate Timelines', () => app.show('timelines'), '', 'timeline'),
-    menuButton('Canon vs AU Comparison', () => app.show('comparison'), '', 'compare'),
-    menuButton('Scenario Editor', () => app.show('custom'), '', 'edit'),
+    menuButton('Compare rules', () => app.show('comparison'), '', 'compare'),
     el(
       'small',
       { title: 'Unofficial fan project. Mass Effect belongs to Electronic Arts and BioWare.' },

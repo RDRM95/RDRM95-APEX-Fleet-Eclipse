@@ -1,3 +1,4 @@
+import { modeGroups, modeName, modeBrief } from '../battleModes';
 import type { App } from '../app';
 import { el } from '../dom';
 import { CANON_TECH, TECH_KEYS, cloneRules, techFor, type RuleSet, type TechModifiers } from '@/timelines/rules';
@@ -36,12 +37,14 @@ export function renderTimelines(app: App, params?: { editId?: string }): HTMLEle
   const status = el('div', { class: 'mono dim', style: { fontSize: '11px', flex: '1' } });
 
   const list = () =>
-    el('div', { class: 'col' }, app.allTimelines().map((t) => el('button', { class: `btn ${t.id === selectedId ? 'active' : ''}`, 'data-timeline': t.id, onclick: () => {
-      selectedId = t.id;
-      editing = undefined;
-      app.playUi('ui_click');
-      render();
-    } }, [t.name, el('span', { class: 'tag' }, t.category.toUpperCase())])));
+    el('div', { class:'col' }, modeGroups(app.allTimelines()).map(({label,rules},i)=>{
+      const items=el('div',{class:'col'},rules.map(t=>el('button',{
+        class:`btn ${t.id===selectedId?'active':''}`,'data-timeline':t.id,title:modeBrief(t),
+        onclick:()=>{selectedId=t.id; editing=undefined; app.playUi('ui_click'); render();},
+      },modeName(t))));
+      return i===0 ? items : el('details',{open:rules.some(r=>r.id===selectedId)},[
+        el('summary',{style:{cursor:'pointer',color:'var(--text-dim)',padding:'7px 0'}},label),items]);
+    }));
 
   const techTable = (group: 'organic' | 'reaper', rules: RuleSet, editable: boolean) =>
     el('table', {}, [
@@ -50,7 +53,7 @@ export function renderTimelines(app: App, params?: { editId?: string }): HTMLEle
         const v = rules[group][k];
         const changed = Math.abs(v - CANON_TECH[k]) > 1e-6;
         return el('tr', { title: TECH_LABELS[k].tip }, [
-          el('td', {}, [TECH_LABELS[k].label, changed ? el('span', { class: 'badge au', style: { marginLeft: '6px' } }, 'AU') : null, el('div', { class: 'dim', style: { fontSize: '10px' } }, TECH_LABELS[k].tip)]),
+          el('td', {}, [TECH_LABELS[k].label, changed ? el('span', { class: 'badge au', style: { marginLeft: '6px' } }, 'Modified') : null, el('div', { class: 'dim', style: { fontSize: '10px' } }, TECH_LABELS[k].tip)]),
           el('td', { class: 'num', style: { width: '140px' } }, editable
             ? el('input', { type: 'number', step: 0.05, min: TECH_RANGE[k][0], max: TECH_RANGE[k][1], value: v, style: { width: '90px' }, onchange: (e: Event) => {
               const n = Number((e.target as HTMLInputElement).value);
@@ -92,8 +95,8 @@ export function renderTimelines(app: App, params?: { editId?: string }): HTMLEle
     const s = rules.special;
     const st = rules.strategic;
     return el('div', { class: 'col' }, [
-      bool('Hyper-mass accelerators', () => s.hyperMassAccelerators, (v) => (s.hyperMassAccelerators = v), 'AU weapon: replaces dreadnought spinal guns with ~3× yield accelerators.'),
-      bool('HADES rounds', () => s.hadesRounds, (v) => (s.hadesRounds = v), 'AU ammunition: kinetic penetrators with a nuclear warhead; they bypass 50% of armour and pierce barriers more efficiently.'),
+      bool('Hyper-mass accelerators', () => s.hyperMassAccelerators, (v) => (s.hyperMassAccelerators = v), 'Replaces dreadnought spinal guns with ~3× yield accelerators.'),
+      bool('HADES rounds', () => s.hadesRounds, (v) => (s.hadesRounds = v), 'Kinetic penetrators with a nuclear warhead; they bypass 50% of armour and pierce barriers more efficiently.'),
       el('label', { class: 'field' }, ['Thanix availability', editable
         ? el('select', { onchange: (e: Event) => (s.thanixAvailability = (e.target as HTMLSelectElement).value as typeof s.thanixAvailability) }, ['canon', 'fleetwide', 'none'].map((o) => el('option', { value: o, selected: s.thanixAvailability === o }, o)))
         : el('span', {}, s.thanixAvailability), el('small', {}, 'canon: Normandy only · fleetwide: cruisers refit · none: removed')]),
@@ -119,7 +122,7 @@ export function renderTimelines(app: App, params?: { editId?: string }): HTMLEle
       bool('Illusive Man indoctrinated', () => st.illusiveManIndoctrinated, (v) => (st.illusiveManIndoctrinated = v), 'An indoctrinated Illusive Man cannot cooperate.'),
       bool('Conventional victory possible', () => st.conventionalVictoryPossible, (v) => (st.conventionalVictoryPossible = v), 'Campaign flag: the war can be won without the Crucible.'),
       bool('Homeworld independence', () => st.homeworldIndependence, (v) => (st.homeworldIndependence = v), 'Prime/Apex rule: Earth and Palaven hold without rescue.'),
-      bool('Relay-independent human FTL', () => st.relayIndependentHumanFTL === true, (v) => (st.relayIndependentHumanFTL = v), 'AU campaign drive: Alliance and Cerberus can use direct three-week routes. This does not increase tactical combat speed.'),
+      bool('Relay-independent human FTL', () => st.relayIndependentHumanFTL === true, (v) => (st.relayIndependentHumanFTL = v), 'Alliance and Cerberus can use direct three-week routes. This does not increase tactical combat speed.'),
     ]);
   };
 
@@ -179,13 +182,13 @@ export function renderTimelines(app: App, params?: { editId?: string }): HTMLEle
         ]),
         el('div', { class: 'col' }, [
           el('div', { class: `panel ${rules.category === 'canon' ? '' : 'orange'}` }, [
-            el('div', { class: 'panel-title' }, [editable ? 'EDITING' : 'TIMELINE', el('span', { class: `badge ${rules.category}` }, rules.category)]),
+            el('div', { class: 'panel-title' }, [editable ? 'EDITING' : 'TIMELINE', el('span', { class: `badge ${rules.category}` }, rules.category === 'au' ? 'Variant' : rules.category)]),
             editable
               ? el('div', { class: 'row' }, [
                   el('label', { class: 'field', style: { flex: '1' } }, ['Name', el('input', { type: 'text', value: rules.name, onchange: (e: Event) => (rules.name = (e.target as HTMLInputElement).value.slice(0, 80)) })]),
                   el('label', { class: 'field', style: { flex: '2' } }, ['Tagline', el('input', { type: 'text', value: rules.tagline, onchange: (e: Event) => (rules.tagline = (e.target as HTMLInputElement).value.slice(0, 160)) })]),
                 ])
-              : el('h2', {}, rules.name),
+              : el('h2', {}, modeName(rules)),
             el('p', { class: 'dim' }, rules.tagline),
             editable
               ? el('label', { class: 'field' }, ['Description', el('textarea', { rows: 3, onchange: (e: Event) => (rules.description = (e.target as HTMLTextAreaElement).value.slice(0, 2000)) }, rules.description)])
@@ -196,7 +199,7 @@ export function renderTimelines(app: App, params?: { editId?: string }): HTMLEle
             el('div', { class: 'row' }, [
               !editable ? el('button', { class: 'btn primary', 'data-action': 'select-timeline', onclick: () => {
                 app.selectTimeline(rules.id);
-                app.toast(`TIMELINE: ${rules.name.toUpperCase()}`);
+                app.toast(`${modeName(rules).toUpperCase()} SELECTED`);
                 render();
               } }, app.prefs.lastTimelineId === rules.id ? 'Active timeline ✓' : 'Set as active timeline') : null,
               !editable && isCustomSaved ? el('button', { class: 'btn', onclick: () => {

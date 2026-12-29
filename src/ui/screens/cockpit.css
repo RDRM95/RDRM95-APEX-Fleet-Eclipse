@@ -591,3 +591,18 @@ body:has(.theatre.bars:not([hidden])) #ui .cockpit[data-style='canopy'] {
   }
   #ui .cockpit[data-interior='modelled'] .glass-target { display: none; }
 }
+
+/* The Alliance spar and sill are in the seat scene. Keep the glass and
+ * flight data when looking past the spar, with no second painted rail. */
+#ui .cockpit[data-interior='canopy'] .cockpit-frame svg { display:none; }
+#ui .cockpit[data-interior='canopy'] .cockpit-frame {
+  background:linear-gradient(177deg,#64bde618,transparent 22%),
+    radial-gradient(ellipse at 50% 46%,transparent 59%,#1129383d 83%,#00101ad6);
+}
+#ui .cockpit[data-interior='canopy'] .glass-panel {
+  background:linear-gradient(125deg,#13324ae8,#071726f2 65%);
+  box-shadow:inset 0 -2px 0 #8bd3fc45;
+}
+#ui .cockpit[data-interior='canopy'] .glass-panel::before {
+  background:linear-gradient(90deg,#ffc071 0 7%,transparent 7% 8%,#ff973e 8% 12%,transparent 12% 14%,#87e6ff 14% 100%);
+}

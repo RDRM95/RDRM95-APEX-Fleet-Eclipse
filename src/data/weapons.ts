@@ -170,7 +170,7 @@ export const WEAPONS: Record<string, WeaponDef> = {
   // forward gap prevents stacking this damage onto the opening salvo.
   apex_thanix_casemate: {
     id: 'apex_thanix_casemate',
-    name: 'Thanix flank casemate (AU)',
+    name: 'Thanix flank casemate',
     kind: 'thanix',
     damageType: 'thanix_stream',
     damage: 440,
@@ -610,7 +610,7 @@ export const WEAPONS: Record<string, WeaponDef> = {
   // APEX-only dedicated Black Fleet weapons; never silently substituted for canon systems.
   klendagon_rift: {
     id: 'klendagon_rift',
-    name: 'Klendagon Rift projector (AU)',
+    name: 'Klendagon Rift projector',
     kind: 'mass_accelerator',
     damageType: 'kinetic',
     // Single-target impact in the game's ordinary damage model. A clean
@@ -678,7 +678,7 @@ export const WEAPONS: Record<string, WeaponDef> = {
   },
   omaha_spinal: {
     id: 'omaha_spinal',
-    name: 'Omaha long-range spinal cannon (AU)',
+    name: 'Omaha long-range spinal cannon',
     kind: 'mass_accelerator',
     damageType: 'kinetic',
     damage: 2600,
@@ -692,14 +692,14 @@ export const WEAPONS: Record<string, WeaponDef> = {
     antiCapital: true,
     arc: 8,
     provenance: {
-      value: 'Dedicated narrow-arc spinal cannon for the AU SSV Omaha super-dreadnought. Not a canonical weapon.',
+      value: 'Dedicated narrow-arc spinal cannon for the SSV Omaha super-dreadnought. Not a canonical weapon.',
       provenance: 'AU_MODIFIED',
-      note: 'Damage, cadence, range and all other numerical specifications are AU simulation estimates.',
+      note: 'Damage, cadence, range and all other numerical specifications are simulation estimates.',
     },
   },
   nuclear_battery: {
     id: 'nuclear_battery',
-    name: 'Nuclear battery (AU)',
+    name: 'Nuclear battery',
     kind: 'missile',
     damageType: 'warhead',
     damage: 1600,
@@ -723,14 +723,14 @@ export const WEAPONS: Record<string, WeaponDef> = {
     // strips barriers for the guns' penetrators, it does not go round them as a torpedo does.
     barrierOverload: 2,
     provenance: {
-      value: 'Cells of guided missiles with nuclear warheads, carried by the AU super-dreadnoughts in place of some of their broadside mounts. Not a canonical weapon.',
+      value: 'Cells of guided missiles with nuclear warheads, carried by the super-dreadnoughts in place of some of their broadside mounts. Not a canonical weapon.',
       provenance: 'AU_MODIFIED',
-      note: 'An external warhead: a barrier that is up stops it and is stripped of twice its damage; with the barrier down it strikes the hull. Point defence can shoot the missile down. Damage, cadence, range, magazine and the overload are AU simulation estimates; no yield is claimed.',
+      note: 'An external warhead: a barrier that is up stops it and is stripped of twice its damage; with the barrier down it strikes the hull. Point defence can shoot the missile down. Damage, cadence, range, magazine and the overload are simulation estimates; no yield is claimed.',
     },
   },
   aegis_nova_command: {
     id: 'aegis_nova_command',
-    name: 'Aegis-pattern NOVA lance (AU)',
+    name: 'Aegis-pattern NOVA lance',
     kind: 'mass_accelerator',
     damageType: 'kinetic',
     damage: 38000,
@@ -745,14 +745,14 @@ export const WEAPONS: Record<string, WeaponDef> = {
     arc: 10,
     magazine: 12,
     provenance: {
-      value: 'Serial-production Apex AU command dreadnought spinal accelerator inspired by the Valkyrie, but smaller and weaker than her experimental 200 GT NOVA Array.',
+      value: 'Serial-production Apex command dreadnought spinal accelerator inspired by the Valkyrie, but smaller and weaker than her experimental 200 GT NOVA Array.',
       provenance: 'AU_MODIFIED',
-      note: 'Fictional simulation weapon. Power, range and 12-round magazine are AU estimates; no canonical specification.'
+      note: 'Fictional simulation weapon. Power, range and 12-round magazine are simulation estimates; no canonical specification.'
     },
   },
   ascendant_main_beam: {
     id: 'ascendant_main_beam',
-    name: 'Ascendant axial molten-metal stream (AU)',
+    name: 'Ascendant axial molten-metal stream',
     kind: 'reaper_beam',
     damageType: 'kinetic',
     damage: 17500,
@@ -774,7 +774,7 @@ export const WEAPONS: Record<string, WeaponDef> = {
   },
   valkyrie_nova: {
     id: 'valkyrie_nova',
-    name: 'NOVA Array — 200 GT penetrator (AU)',
+    name: 'NOVA Array — 200 GT penetrator',
     kind: 'mass_accelerator',
     damageType: 'kinetic',
     // AU-only core strike: a successful hit overwhelms capital barriers and hull.
@@ -791,14 +791,14 @@ export const WEAPONS: Record<string, WeaponDef> = {
     arc: 6,
     magazine: 8,
     provenance: {
-      value: 'Alternate-universe 200-gigaton super-dreadnought accelerator; direct hits can eliminate Sovereign-class Reapers and Harbinger.',
+      value: 'Original 200-gigaton super-dreadnought accelerator; direct hits can eliminate Sovereign-class Reapers and Harbinger.',
       provenance: 'AU_MODIFIED',
       note: 'Not a canon Mass Effect weapon. Nominal 200 GT and 300 GT overcharge are fictional design targets; the game does not yet model charge-mode selection.'
     },
   },
   kronos_lance: {
     id: 'kronos_lance',
-    name: 'KRONOS Lance — teraton relativistic penetrator (AU)',
+    name: 'KRONOS Lance — teraton relativistic penetrator',
     kind: 'mass_accelerator',
     damageType: 'kinetic',
     // AU-only: the largest kinetic round in the catalogue. One hit destroys a Sovereign outright; what is left of
@@ -816,14 +816,14 @@ export const WEAPONS: Record<string, WeaponDef> = {
     magazine: 5,
     blast: { radius: 25, damage: 60000, armourShred: 0.6 },
     provenance: {
-      value: 'Alternate-universe teraton-class spinal accelerator of the Titan hyper-dreadnoughts: a five-kilometre rail that throws its round fast enough to glow violet.',
+      value: 'Teraton-class spinal accelerator of the Titan hyper-dreadnoughts: a five-kilometre rail that throws its round fast enough to glow violet.',
       provenance: 'AU_MODIFIED',
       note: 'Not a canon Mass Effect weapon. The yield is a fictional design target; gameplay points are not a conversion from teratons of TNT.'
     },
   },
   imperator_siege_rail: {
     id: 'imperator_siege_rail',
-    name: 'Imperator siege rail — paired spinal accelerator (AU)',
+    name: 'Imperator siege rail — paired spinal accelerator',
     kind: 'mass_accelerator',
     damageType: 'kinetic',
     damage: 60000,
@@ -839,14 +839,14 @@ export const WEAPONS: Record<string, WeaponDef> = {
     magazine: 18,
     blast: { radius: 10, damage: 14000, armourShred: 0.35 },
     provenance: {
-      value: 'Alternate-universe Hierarchy siege accelerator: two rails fired in turn, each round a fraction of a KRONOS strike and reloaded in less than half the time.',
+      value: 'Hierarchy siege accelerator: two rails fired in turn, each round a fraction of a KRONOS strike and reloaded in less than half the time.',
       provenance: 'AU_MODIFIED',
-      note: 'Not a canon Mass Effect weapon. Figures are AU simulation estimates.'
+      note: 'Not a canon Mass Effect weapon. Figures are simulation estimates.'
     },
   },
   artemis_rail: {
     id: 'artemis_rail',
-    name: 'ARTEMIS long rail — through-and-through penetrator (AU)',
+    name: 'ARTEMIS long rail — through-and-through penetrator',
     kind: 'mass_accelerator',
     damageType: 'kinetic',
     // AU-only, and carried by one class. The longest reach and the fastest round in the catalogue, and the only
@@ -865,14 +865,14 @@ export const WEAPONS: Record<string, WeaponDef> = {
     magazine: 30,
     pierce: { hulls: 5, keep: 0.7, spread: 3 },
     provenance: {
-      value: 'Alternate-universe Alliance long rail: a kilometre of rail throwing a slender tungsten-iridium dart at a speed no barrier or hull stops outright. Built to be fired down the length of an enemy line from beyond its reach.',
+      value: 'Alliance long rail: a kilometre of rail throwing a slender tungsten-iridium dart at a speed no barrier or hull stops outright. Built to be fired down the length of an enemy line from beyond its reach.',
       provenance: 'AU_MODIFIED',
-      note: 'Not a canon Mass Effect weapon. Figures are AU simulation estimates.'
+      note: 'Not a canon Mass Effect weapon. Figures are simulation estimates.'
     },
   },
   hyper_railgun: {
     id: 'hyper_railgun',
-    name: 'Heavy railgun turret (AU)',
+    name: 'Heavy railgun turret',
     kind: 'mass_accelerator',
     damageType: 'kinetic',
     damage: 3400,
@@ -886,9 +886,9 @@ export const WEAPONS: Record<string, WeaponDef> = {
     antiCapital: true,
     arc: 200,
     provenance: {
-      value: 'Alternate-universe turreted railgun the size of a frigate, carried in pairs on hyper-dreadnoughts so that the ship is not helpless while its spinal gun reloads.',
+      value: 'Turreted railgun the size of a frigate, carried in pairs on hyper-dreadnoughts so that the ship is not helpless while its spinal gun reloads.',
       provenance: 'AU_MODIFIED',
-      note: 'Not a canon Mass Effect weapon. Figures are AU simulation estimates.'
+      note: 'Not a canon Mass Effect weapon. Figures are simulation estimates.'
     },
   },
   apex_hyper_ma: {
@@ -908,9 +908,9 @@ export const WEAPONS: Record<string, WeaponDef> = {
     arc: 12,
     provenance: {
       value:
-        'Alternate-universe weapon. Advanced spinal accelerator firing HADES rounds: dense penetrators with a nuclear warhead that detonates after breaching Reaper plating. Not part of the Mass Effect trilogy.',
+        'Advanced spinal accelerator firing HADES rounds: dense penetrators with a nuclear warhead that detonates after breaching Reaper plating. Not part of the Mass Effect trilogy.',
       provenance: 'AU_MODIFIED',
-      note: 'Prime/Apex timeline only.',
+      note: 'Prime APEX timeline only.',
     },
   },
   ...CROSSOVER_WEAPONS,

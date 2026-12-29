@@ -1,3 +1,4 @@
+import { modeName } from '../battleModes';
 import { battleCamera } from './battleCamera';
 import { solDock } from './solDock';
 import { squadState } from './groundOrders';
@@ -294,13 +295,13 @@ export function createHud(app: App, ctrl: BattleController): Hud {
   const header = el('div', { class: 'hud-top' }, [
     cameraStrip.bar, station,
     el('div', { class: 'panel mission', title: `${ctrl.config.name} · Seed ${ctrl.config.seed}` }, [
-      el('div', { class: 'panel-title' }, [el('span', {}, ctrl.config.name), el('span', { class: `badge ${rules.category}` }, rules.category === 'canon' ? 'CANON' : 'AU')]),
+      el('div', { class: 'panel-title' }, [el('span', {}, ctrl.config.name), el('span', { class: `badge ${rules.category}` }, modeName(rules))]),
       clock, statusLine,
     ]),
     el('div', { class: 'panel sim-rate' }, [el('div', { class: 'panel-title' }, [el('span', {}, title('simulation')), pace]), speedRow]),
     el('div', { class: 'panel camera-bank' }, [el('div', { class: 'panel-title' }, [title('camera'), cameraCue, browse]), cameraRow]),
     el('div', { class: 'panel orange hud-timeline', title: `${site.name} · ${site.system} · ${site.cluster}\n${rules.name}\n${rules.tagline}` }, [
-      el('div', { class: 'panel-title' }, title('timeline')), el('div', {}, rules.name),
+      el('div', { class: 'panel-title' }, title('timeline')), el('div', {}, modeName(rules)),
       el('strong', {}, site.name), el('small', {}, `${site.system} · ${site.cluster}`),
     ]),
     el('div', { class: 'panel display-tools' }, [
@@ -337,7 +338,7 @@ export function createHud(app: App, ctrl: BattleController): Hud {
         ['Spacing', spacingSel]),
       ordersPanel,
       el('div', { class: 'spinal-fire-controls' }, [
-        el('label', { class: 'field' }, [rules.special.hadesRounds ? 'HADES battery scope (AU)' : 'Spinal fire scope', fireScope]),
+        el('label', { class: 'field' }, [rules.special.hadesRounds ? 'HADES battery scope' : 'Spinal fire scope', fireScope]),
         el('div', { class: 'orders', style: { marginTop: '6px' } }, [holdPrimaryBtn, releasePrimaryBtn]),
         batteryReadiness,
         el('details', { class: 'fire-notes' }, [
@@ -761,9 +762,10 @@ export function createHud(app: App, ctrl: BattleController): Hud {
       fixed && groundUnit(s)!=='rover' && groundUnit(s)!=='infantry' ? stat('Mount', 'Fixed') : stat('Speed', `${(Math.hypot(s.vel.x, s.vel.y, s.vel.z) * 1000 / displayScale(s)).toFixed(0)} m/s`),
       feedbackStat('Main battery', batteryText, 'ship-battery-status'),
       el('div', { class: 'target-extra' }, [
-        ...(s.weapons.some((w) => w.ammo !== undefined)
-          ? [stat(kind?'Ammunition':'Torpedoes', `${s.weapons.reduce((a, w) => a + (w.ammo ?? 0), 0)} / ${s.weapons.reduce((a, w) => a + (w.def.magazine ?? 0), 0)}${s.rearming ? ' · REARMING' : ''}`)]
-          : []),
+        ...(s.weapons.some(w => w.ammo !== undefined)
+          ? [stat('Ammunition', `${s.weapons.reduce((a,w)=>a+(w.ammo ?? 0),0)} / ${s.weapons.reduce((a,w)=>a+(w.ammo === undefined ? 0 : w.def.magazine ?? 0),0)}${s.rearming ? ' · REARMING' : ''}`)] : []),
+        ...(s.weapons.some(w => w.def.magazine !== undefined && w.ammo === undefined)
+          ? [stat('Regular stores','∞ Unlimited')] : []),
         ...(s.weapons.some((w) => w.def.burst)
           ? [stat('Point defence', s.weapons.filter((w) => w.def.burst).every((w) => (w.burstLeft ?? 1) <= 0) ? 'RECOVERING' : `${s.weapons.filter((w) => w.def.burst && (w.burstLeft ?? 1) > 0).length} / ${s.weapons.filter((w) => w.def.burst).length} mounts ready`)]
           : []),

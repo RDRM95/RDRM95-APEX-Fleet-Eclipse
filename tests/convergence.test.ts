@@ -46,7 +46,7 @@ describe('Every Earth Answers', () => {
   });
 
   it.each(['strict_lore', 'canon_me3'])('rejects the %s timeline before launching', rules => {
-    expect(() => buildScenario(CONVERGENCE, rules, 42)).toThrow(/alternate universe/i);
+    expect(() => buildScenario(CONVERGENCE, rules, 42)).toThrow(/Convergence requires an alternate timeline/i);
   });
 
   it.each([['vanguard', 1], ['armada', 4], ['galaxy', 14]] as const)(

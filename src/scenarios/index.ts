@@ -254,7 +254,7 @@ export const SCENARIOS: ScenarioDef[] = [
     briefing: [
       'Palaven burns. Primarch Fedorian is dead; the fleets answer to Menae command.',
       'Hierarchy dreadnoughts will form line and close. Cruisers screen, frigates hunt destroyers.',
-      'Under Prime/Apex rules the Homeworld Defence Rule applies: the Hierarchy can hold Palaven unaided.',
+      'Under Prime APEX rules the Homeworld Defence Rule applies: the Hierarchy can hold Palaven unaided.',
     ],
     build: (rules, seed, ws) => {
       const fleets = [
@@ -345,12 +345,12 @@ export const SCENARIOS: ScenarioDef[] = [
     description:
       'In canon Cerberus is a hostile faction: a Cerberus strike fleet ambushes an Alliance task force near a Cerberus facility. In timelines where the Illusive Man is not indoctrinated and Cerberus cooperates, the same two fleets instead fight together against a Reaper group.',
     recommendedRules: ['canon_me3', 'cerberus_reformed', 'prime_apex'],
-    objective: 'Canon: defeat the Cerberus fleet. Cooperative AU: defeat the Reaper group together.',
+    objective: 'Defeat the Cerberus fleet under canon rules. If Cerberus is an ally, defeat the Reaper group together.',
     maxDuration: 360,
     worldState: [SHEPARD_WORLD_STATE],
     briefing: [
       'Cerberus activity confirmed. Fleet composition: cruisers, frigates, fighters; black, white and orange identification.',
-      'The timeline’s Cerberus stance decides the engagement: hostile in canon; cooperative in Cerberus Reformed and Prime/Apex.',
+      'The timeline’s Cerberus stance decides the engagement: hostile in canon; cooperative in Cerberus Reformed and Prime APEX.',
     ],
     build: (rules, seed, ws) => {
       const cooperative = rules.strategic.cerberusStance === 'cooperative' || rules.strategic.cerberusStance === 'controls_reapers';
@@ -532,21 +532,21 @@ export const SCENARIOS: ScenarioDef[] = [
   },
   {
     id: 'prime_apex_sol_defence',
-    name: 'Prime/Apex — Sol Defence',
-    subtitle: 'Alternate universe — a prepared Systems Alliance meets the invasion',
+    name: 'Prime APEX — Sol Defence',
+    subtitle: 'A prepared Systems Alliance meets the invasion',
     environment: 'earth_orbit',
-    description: 'The Homeworld Defence Rule in action: under Prime/Apex rules the Systems Alliance faces the Reaper invasion of Earth without allied rescue. Selecting the preset wins nothing; the fleet still has to win.',
+    description: 'The Homeworld Defence Rule in action: under Prime APEX rules the Systems Alliance faces the Reaper invasion of Earth without allied rescue. Selecting the preset wins nothing; the fleet still has to win.',
     recommendedRules: ['prime_apex'],
     auOnly: true,
     objective: 'Defeat the Reaper invasion force in Sol without allied assistance.',
     maxDuration: 480,
     briefing: [
-      'ALTERNATE UNIVERSE. Prime/Apex rules apply: HADES rounds, hyper-mass accelerators, hardened barriers.',
+      'Prime APEX fleets use HADES rounds, hyper-mass accelerators and hardened barriers.',
       'The Alliance Home Fleet is at full war strength. No allied fleets are available.',
       'Expect the Reapers to adapt. Their numbers and weapons are unchanged.',
     ],
     build: (rules, seed, ws) =>
-      base('prime_apex_sol_defence', 'Prime/Apex — Sol Defence', 'prime_apex_sol_defence', seed, rules, 'earth_orbit', 480, 'Defeat the Reaper invasion force in Sol without allied assistance.', ws, [
+      base('prime_apex_sol_defence', 'Prime APEX — Sol Defence', 'prime_apex_sol_defence', seed, rules, 'earth_orbit', 480, 'Defeat the Reaper invasion force in Sol without allied assistance.', ws, [
         fleet('alliance-home', 'alliance', rules, { counts: { alliance_dreadnought: 8, alliance_carrier: 2, alliance_cruiser: 18, alliance_frigate: 30, normandy_sr2: 1 }, name: 'Alliance Home Fleet', formation: 'line_abreast', position: v3(0, 0, -36), mult: 1 }),
         reaperFleet('reaper-sol', rules, { capitals: 4, destroyers: 8, position: v3(0, 0, 44), mult: 1 }),
         reaperFleet('reaper-sol-2', rules, { capitals: 2, destroyers: 4, position: v3(-45, 0, 70), heading: v3(0.4, 0, -1), arrivalTime: 70, name: 'Reaper second wave', mult: 1 }),
@@ -554,17 +554,17 @@ export const SCENARIOS: ScenarioDef[] = [
   },
   {
     id: 'prime_apex_palaven_defence',
-    name: 'Prime/Apex — Palaven Defence',
-    subtitle: 'Alternate universe — the enhanced Hierarchy stands alone',
+    name: 'Prime APEX — Palaven Defence',
+    subtitle: 'The enhanced Hierarchy stands alone',
     environment: 'palaven_orbit',
-    description: 'Under Prime/Apex rules the Turian Hierarchy independently confronts the Reaper assault on Palaven. No allied rescue.',
+    description: 'Under Prime APEX rules the Turian Hierarchy independently confronts the Reaper assault on Palaven. No allied rescue.',
     recommendedRules: ['prime_apex'],
     auOnly: true,
     objective: 'Defeat the Reaper assault on Palaven without allied assistance.',
     maxDuration: 480,
-    briefing: ['ALTERNATE UNIVERSE. Hierarchy dreadnoughts carry hyper-mass accelerators and HADES rounds.', 'Hold formation. Hold the line.'],
+    briefing: ['Hierarchy dreadnoughts carry hyper-mass accelerators and HADES rounds.', 'Hold formation. Hold the line.'],
     build: (rules, seed, ws) =>
-      base('prime_apex_palaven_defence', 'Prime/Apex — Palaven Defence', 'prime_apex_palaven_defence', seed, rules, 'palaven_orbit', 480, 'Defeat the Reaper assault on Palaven without allied assistance.', ws, [
+      base('prime_apex_palaven_defence', 'Prime APEX — Palaven Defence', 'prime_apex_palaven_defence', seed, rules, 'palaven_orbit', 480, 'Defeat the Reaper assault on Palaven without allied assistance.', ws, [
         fleet('hierarchy-home', 'turian', rules, { counts: { turian_dreadnought: 9, turian_cruiser: 18, turian_frigate: 28 }, name: 'Hierarchy Home Fleet', formation: 'line_abreast', position: v3(0, 0, -36), mult: 1 }),
         reaperFleet('reaper-trebia', rules, { capitals: 4, destroyers: 8, position: v3(0, 0, 44), mult: 1 }),
         reaperFleet('reaper-trebia-2', rules, { capitals: 2, destroyers: 4, position: v3(45, 0, 70), heading: v3(-0.4, 0, -1), arrivalTime: 70, name: 'Reaper second wave', mult: 1 }),
@@ -757,13 +757,13 @@ export function buildCustomBattle(input: CustomBattleInput, rules?: RuleSet): Ba
   const hasCrossover = requested.some(f => isCrossoverFaction(f.faction)) ||
     ((input.reinforcementTime ?? 0) > 0 && isCrossoverFaction(input.reinforcementFaction ?? input.sideB.faction));
   if (hasCrossover && (r.strictLore || r.category === 'canon')) {
-    throw new Error('Crossover fleets require an AU timeline. Choose Multiverse Crossover — Sandbox.');
+    throw new Error('Crossover fleets require an alternate timeline. Choose Multiverse Crossover — Sandbox.');
   }
   if (r.strictLore) {
     const rosters = [...requested.map(f => f.counts), input.reinforcementCounts ?? {}];
     for (const counts of rosters) for (const [id, n] of Object.entries(counts)) {
       if (n > 0 && SHIP_CLASSES[id] && !isShipAllowedInRules(SHIP_CLASSES[id], r)) {
-        throw new Error(`Strict Lore excludes ${SHIP_CLASSES[id].name}. Choose an AU timeline to field this hull.`);
+        throw new Error(`Strict Lore excludes ${SHIP_CLASSES[id].name}. Choose an alternate timeline to field this hull.`);
       }
     }
   }

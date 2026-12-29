@@ -97,7 +97,7 @@ describe('the Alliance expansion: what is in the catalogue', () => {
     for (const id of INVENTED) {
       const c = SHIP_CLASSES[id];
       expect(c.designProvenance.provenance, id).toBe('AU_MODIFIED');
-      expect(c.name, id).toMatch(/\(AU\)/);
+      expect(c.name, id).not.toMatch(/\bAU\b/);
       // An invented class has no canon figure in it anywhere.
       for (const key of ['lengthM', 'hull', 'armour', 'barriers', 'barrierRegen', 'maxSpeed', 'acceleration', 'turnRate', 'sensorRange'] as const) expect(c[key].provenance, `${id} ${key}`).toBe('AU_MODIFIED');
     }

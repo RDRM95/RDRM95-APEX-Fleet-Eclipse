@@ -181,15 +181,15 @@ function bar(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: 
 
 /** A display's ground and header: dark glass washed with its own colour, a filled header with a cut corner, brackets at the corners. */
 function frame(ctx: CanvasRenderingContext2D, [x, y, w, h]: readonly [number, number, number, number], title: string, colour: string): void {
-  ctx.fillStyle = '#050c15';
+  ctx.fillStyle = '#061323';
   ctx.fillRect(x, y, w, h);
   const wash = ctx.createLinearGradient(0, y, 0, y + h);
   wash.addColorStop(0, colour); wash.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.globalAlpha = 0.16;
+  ctx.globalAlpha = 0.11;
   ctx.fillStyle = wash;
   ctx.fillRect(x + 4, y + 4, w - 8, h - 8);
   // The header, its far corner cut.
-  ctx.globalAlpha = 0.22;
+  ctx.globalAlpha = 0.29;
   ctx.fillStyle = colour;
   ctx.beginPath(); ctx.moveTo(x + 6, y + 6); ctx.lineTo(x + w - 22, y + 6); ctx.lineTo(x + w - 6, y + 22); ctx.lineTo(x + w - 6, y + 36); ctx.lineTo(x + 6, y + 36); ctx.closePath(); ctx.fill();
   ctx.globalAlpha = 0.7;
@@ -344,7 +344,21 @@ export function paintInstruments(ctx: CanvasRenderingContext2D, d: InstrumentDat
     const s = SCREENS.target, [x, y, w] = s;
     frame(ctx, s, 'TARGET', ink.haptic);
     ctx.textAlign = 'left';
-    if (!d.target) { ctx.fillStyle = ink.haptic; ctx.globalAlpha = 0.6; ctx.font = `18px ${FONT}`; ctx.fillText('NO TARGET', x + 16, y + 120); ctx.globalAlpha = 1; }
+    if (!d.target) {
+      // Keep the starboard display useful while a new contact is acquired.
+      ctx.font = `bold 18px ${FONT}`;
+      ctx.fillStyle = ink.light; ctx.fillText('NO TARGET', x + 16, y + 68);
+      ctx.fillStyle = ink.plot; ctx.font = `16px ${FONT}`;
+      ctx.fillText('ALLIED',x+16,y+112);
+      ctx.fillStyle = ink.alert; ctx.fillText('HOSTILE',x+134,y+112);
+      ctx.font = `bold 30px ${FONT}`;
+      ctx.fillText(String(d.hostiles),x+134,y+151,102);
+      ctx.fillStyle = ink.plot; ctx.fillText(String(d.friends),x+16,y+151,102);
+      ctx.fillStyle = ink.light; ctx.font = `15px ${FONT}`;
+      ctx.fillText('WITHIN ' + d.plotRange + ' KM',x+16,y+190);
+      ctx.fillText('SENSORS',x+16,y+222);
+      bar(ctx,x+105,y+211,w-123,11,d.sensors,ink.plot,9);
+    }
     else {
       ctx.fillStyle = '#ffe08a';
       ctx.font = `bold 16px ${FONT}`;
@@ -684,10 +698,21 @@ export function paintDisplay(ctx: CanvasRenderingContext2D, d: InstrumentData, i
     const ready = gun.ready >= 1, colour = gun.firing ? '#ffffff' : ready ? ink.plot : ink.haptic;
     ctx.strokeStyle = colour; ctx.lineWidth = 5; ctx.globalAlpha = gun.firing ? 1 : ready ? 0.7 + 0.25 * Math.sin(seconds * 4) : 0.9;
     ctx.beginPath(); ctx.arc(cx, eye, 52, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.02, gun.ready)); ctx.stroke();
-    ctx.globalAlpha = 0.9; ctx.fillStyle = colour; ctx.textAlign = 'center'; ctx.font = `bold 16px ${FONT}`;
-    ctx.fillText(clip(gun.name.toUpperCase().replace(/ *\(.*/, ''), 26), cx, eye + 84);
-    ctx.font = `bold 15px ${FONT}`;
-    ctx.fillText(gun.state.endsWith(' s') ? 'CHARGE '+pct(gun.ready) : gun.state.toUpperCase(), cx, eye + 102);
+    // Clear the ship silhouette and the central contact brackets. A split
+    // baseline keeps the readouts legible against sunlit plating below.
+    const compact = halfWidth < 370;
+    const line = eye + (compact ? 87 : 61);
+    ctx.globalAlpha = .92; ctx.fillStyle = colour; ctx.strokeStyle = colour; ctx.lineWidth=2;
+    ctx.font = `bold 16px ${FONT}`; ctx.textAlign = compact ? 'center' : 'right';
+    const label = clip(gun.name.toUpperCase().replace(/ *\(.*/, ''), 26);
+    ctx.fillText(label, compact ? cx : cx - 100, line, compact ? 255 : 225);
+    ctx.font = `bold 16px ${FONT}`; ctx.textAlign = compact ? 'center' : 'left';
+    ctx.fillText(gun.state.endsWith(' s') ? 'CHARGE '+pct(gun.ready) : gun.state.toUpperCase(),
+      compact ? cx : cx + 100, line+(compact ? 21 : 0),175);
+    if (!compact) for (const sign of [-1,1]) {
+      ctx.beginPath(); ctx.moveTo(cx + sign*52,eye + 27);
+      ctx.lineTo(cx + sign*78,line + 9); ctx.lineTo(cx + sign*122,line + 9); ctx.stroke();
+    }
   }
 
   // --- The range to the target, on a ladder at the port edge: each step is as far again, more or less.

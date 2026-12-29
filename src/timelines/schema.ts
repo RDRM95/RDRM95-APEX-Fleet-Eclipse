@@ -120,6 +120,7 @@ export function validateRuleSet(input: unknown): ValidationResult {
     indoctrinationDisabled: bool(sp.indoctrinationDisabled, false, 'special.indoctrinationDisabled', warnings),
     // Kept only where a timeline chose it, so that a set which never named it comes back as it went out.
     ...(sp.codexDestroyers === true ? { codexDestroyers: true } : {}),
+    ...(sp.reaperHardcore === true ? { reaperHardcore: true } : {}),
   };
 
   const fs = isObj(input.fleetStrength) ? input.fleetStrength : {};
@@ -170,7 +171,7 @@ export function validateRuleSet(input: unknown): ValidationResult {
   const families = ['human_au', 'historical_au', 'hfy', 'crossover'] as const;
   const family = typeof input.family === 'string' && (families as readonly string[]).includes(input.family)
     ? input.family as RuleSet['family'] : undefined;
-  if (input.family !== undefined && !family) warnings.push('family: unknown AU grouping ignored');
+  if (input.family !== undefined && !family) warnings.push('family: unknown timeline grouping ignored');
   const knownFactions = [...FACTION_IDS, ...CROSSOVER_FACTION_IDS, ...SANDBOX_FACTION_IDS] as const;
   const preferredFaction = typeof input.preferredFaction === 'string' && (knownFactions as readonly string[]).includes(input.preferredFaction)
     ? input.preferredFaction as RuleSet['preferredFaction'] : undefined;

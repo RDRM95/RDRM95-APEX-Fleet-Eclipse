@@ -1109,3 +1109,39 @@ textarea,
 /* Keep the two Sol entries beside the mission shortcuts. */
 .ops-shell .ops-actions {gap:.65em;flex-wrap:wrap; width:90cqw}
 .ops-shell .ops-actions button {padding-inline:1.03em;font-size:1.02em}
+
+/* Battle rules share the existing operations palette. */
+.ops-rule button.mode-name {
+  display:flex; align-items:center; gap:1.4em; color:var(--text); padding:.28em 0 .32em;
+  font:600 1em var(--sans); border-bottom:1px solid var(--line); max-width:75%;
+}
+.ops-rule button.mode-name::after { content:"⌄"; color:var(--orange); }
+.mode-picker {
+  width:min(840px,94vw); max-height:90vh; overflow:auto; padding:clamp(16px,3vw,34px);
+  color:#e9f4ff; background:linear-gradient(140deg,#102640,#091625 56%);
+  border:1px solid #385876; border-top:2px solid var(--orange); box-shadow:0 24px 80px #000a;
+}
+.mode-picker::backdrop { background:#020914c9; }
+.mode-picker header { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px }
+.mode-picker header h2 { font:600 2em var(--head); letter-spacing:.04em; margin:0; text-transform:uppercase; }
+.mode-picker header button { color:#aec7d9; font-size:26px; padding:1px 10px; }
+.mode-picker .mode-prime,.mode-picker details[open]>div { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:21px; }
+.mode-picker details[open]>div { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.mode-picker details { border-top:1px solid #31465c; }
+.mode-picker summary { color:#b7d6ed; cursor:pointer; padding:14px 0; font:500 13px var(--mono); text-transform:uppercase; letter-spacing:.08em; }
+.mode-picker summary small { float:right; font:inherit; opacity:.72; }
+.ops-shell .mode-picker button[data-mode] {
+  position:relative; background:#102238; border:1px solid #334f68; padding:16px; text-align:left;
+  display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-start; white-space:normal; height:auto;
+  color:#ebf7ff; text-transform:none; letter-spacing:normal; min-width:0; overflow-wrap:anywhere;
+}
+.mode-picker button[data-mode] b { font:600 20px/1.14 var(--head); }
+.mode-picker button[data-mode] small { font:400 14px/1.38 var(--sans); margin-top:9px; color:#b5ccde; }
+.ops-shell .mode-picker button[data-mode]:is(:hover,:focus-visible) { background:#183a54; border-color:#8addff; }
+.ops-shell .mode-picker button[data-mode][aria-pressed=true] { border-color:#e5b260; background:#2d2a28; box-shadow:inset 0 2px #e5b260; }
+.mode-picker button[aria-pressed=true] b { color:#ffd08a; }
+.mode-picker summary:hover { color:white; }
+@media(max-width:680px) {
+  .mode-picker .mode-prime,.mode-picker details[open]>div { grid-template-columns:1fr }
+  .ops-shell .mode-picker button[data-mode] { padding:11px 14px }
+}

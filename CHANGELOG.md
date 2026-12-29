@@ -2,6 +2,10 @@
 
 ## Eclipse 12 · Carapace · 1.11.0 preview
 
+- Put Prime APEX, Reaper Annihilation and Mass Effect 3 at the top of Battle rules. Grouped every other preset by use and preserved saved IDs. Removed the duplicate Fleet builder shortcut. Replaced repeated AU badges with names and design notes.
+- Replenished ordinary stores in standalone Annihilation with heat and reload timing intact. Persistent theatres, campaigns, single uses and Rift imprints stay finite. Duplicated rules preserve Annihilation on reload.
+- Reduced the range penalty against steady capital ships in the two leading modes. Fast evasive movement and fighter odds remain unchanged.
+- Added an Alliance fighter canopy with two batches of 3D geometry. Reworked bridge instruments, standby contacts and the compact cockpit overlay.
 - Reaper capital and destroyer main attacks skip fighters during autonomous play. Direct ship and fleet orders still work, as do independent defences and Oculus.
 - Kept stream contacts on moving armour between damage samples, including pause, glancing contact and converging emitters. A field-only rupture stays cool.
 - Moved mass-round wakes, cockpit sparks and flashes to the same impact. Visible panel normals direct the fragments. A brief white flash replaces the broad thermal flare for solid rounds.

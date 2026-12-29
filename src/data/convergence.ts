@@ -4,7 +4,7 @@ import type { ConvergenceFactionId, HardpointDef, ShipClassDef, WeaponDef } from
 
 // These twelve classes are original ships for the Convergence sandbox. Numbers
 // are game tuning in APEX units, including dimensions, rather than source lore.
-const note = 'Convergence AU simulation estimate. Original APEX design on a shared game scale, not a canonical cross-universe comparison.';
+const note = 'Convergence simulation estimate. Original APEX design on a shared game scale, not a canonical cross-universe comparison.';
 const au = <T>(value: T): Sourced<T> => ({ value, provenance: 'AU_MODIFIED', note });
 
 interface FleetProfile {
@@ -37,7 +37,7 @@ function fleet({ opening, engage, withdraw, victory, ...data }: FleetProfile): F
 
 export const CONVERGENCE_FACTIONS: Record<ConvergenceFactionId, FactionDef> = {
   galactic_empire: fleet({
-    id: 'galactic_empire', name: 'Galactic Empire — Star Wars AU', shortName: 'Empire', universe: 'star_wars',
+    id: 'galactic_empire', name: 'Galactic Empire — Star Wars', shortName: 'Empire', universe: 'star_wars',
     colour: '#dbe9db', engineColourHex: 0x7ef6af,
     description: 'An Imperial task force accepts a temporary truce while the evacuation corridor is open. Slow, heavily plated ships hold a disciplined line and concentrate their fire at long range.',
     doctrine: { preferredRangeFactor: .91, withdrawThreshold: .12, focusFire: .93, protectCapitals: .80,
@@ -47,7 +47,7 @@ export const CONVERGENCE_FACTIONS: Record<ConvergenceFactionId, FactionDef> = {
     withdraw: 'Damaged divisions fall behind the line.', victory: 'Corridor clear. Our agreement ends at the boundary.',
   }),
   super_earth: fleet({
-    id: 'super_earth', name: 'Super Earth — Helldivers AU', shortName: 'Super Earth', universe: 'helldivers',
+    id: 'super_earth', name: 'Super Earth — Helldivers', shortName: 'Super Earth', universe: 'helldivers',
     colour: '#ffcc49', engineColourHex: 0xffbb58,
     description: 'The emergency levy supplied one charter fleet from a dozen orbital yards. Its unshielded ships favour short engagements, quick decisions and numbers over individual endurance.',
     doctrine: { preferredRangeFactor: .59, withdrawThreshold: .10, focusFire: .56, protectCapitals: .40,
@@ -57,7 +57,7 @@ export const CONVERGENCE_FACTIONS: Record<ConvergenceFactionId, FactionDef> = {
     withdraw: 'Bring the crews home. The yards can build another ship.', victory: 'The vote is in. We keep this sky.',
   }),
   starfleet: fleet({
-    id: 'starfleet', name: 'Starfleet — Star Trek AU', shortName: 'Starfleet', universe: 'star_trek',
+    id: 'starfleet', name: 'Starfleet — Star Trek', shortName: 'Starfleet', universe: 'star_trek',
     colour: '#81ceff', engineColourHex: 0xcceeff,
     description: 'A survey expedition has taken responsibility for the refugee lanes. Fast shield recovery and broad phaser coverage help its captains screen the formation and disengage damaged ships early.',
     doctrine: { preferredRangeFactor: .83, withdrawThreshold: .39, focusFire: .78, protectCapitals: .95,
@@ -67,7 +67,7 @@ export const CONVERGENCE_FACTIONS: Record<ConvergenceFactionId, FactionDef> = {
     withdraw: 'Fall back to the survey line and let your shields recover.', victory: 'Passage secure. Resume the search for life signs.',
   }),
   sangheili: fleet({
-    id: 'sangheili', name: 'Swords of Sanghelios — Halo AU', shortName: 'Swords', universe: 'halo',
+    id: 'sangheili', name: 'Swords of Sanghelios — Halo', shortName: 'Swords', universe: 'halo',
     colour: '#56dfce', engineColourHex: 0xb590ff,
     description: 'Independent keep fleets have pledged ships to the Swords of Sanghelios. Shielded plasma ships favour a swift, loosely spaced approach and commit together against dangerous opponents.',
     doctrine: { preferredRangeFactor: .70, withdrawThreshold: .20, focusFire: .84, protectCapitals: .57,
@@ -87,32 +87,32 @@ function effect(id: string, name: string, tuning: Partial<WeaponDef>): WeaponDef
   };
 }
 export const CONVERGENCE_WEAPONS: Record<string, WeaponDef> = {
-  empire_sunline: effect('empire_sunline', 'Sunline heavy turbolaser (AU)', {
+  empire_sunline: effect('empire_sunline', 'Sunline heavy turbolaser', {
     signature: 'plasma_cannon', damage: 1180, cooldown: 5, range: 79, projectileSpeed: 38,
     penetration: 1.08, heat: 13, arc: 150, antiCapital: true,
   }),
-  empire_arc: effect('empire_arc', 'Imperial arc pulse (AU)', {
+  empire_arc: effect('empire_arc', 'Imperial arc pulse', {
     signature: 'plasma_cannon', damage: 350, cooldown: 2.8, range: 62, arc: 220, heat: 6,
   }),
-  se_charter: effect('se_charter', 'Charter orbital battery (AU)', {
+  se_charter: effect('se_charter', 'Charter orbital battery', {
     damage: 1120, cooldown: 5.2, range: 58, arc: 35, accuracy: .73, heat: 16, antiCapital: true,
   }),
-  se_vote: effect('se_vote', 'Roll Call burst battery (AU)', {
+  se_vote: effect('se_vote', 'Roll Call burst battery', {
     damage: 195, cooldown: .6, range: 44, arc: 210, heat: 4, burst: { shots: 3, recovery: 3.4 },
   }),
-  sf_prism: effect('sf_prism', 'Prism phaser array (AU)', {
+  sf_prism: effect('sf_prism', 'Prism phaser array', {
     kind: 'thanix', damageType: 'thanix_stream', damage: 490, cooldown: 5.6, range: 64, arc: 260,
     projectileSpeed: Infinity, beamDuration: 1.5, accuracy: .9, penetration: 1.05, heat: 13,
   }),
-  sf_glint: effect('sf_glint', 'Glint photon torpedo (AU)', {
+  sf_glint: effect('sf_glint', 'Glint photon torpedo', {
     kind: 'missile', damageType: 'warhead', damage: 850, cooldown: 9, range: 68, arc: 180, heat: 6,
     projectileSpeed: 6.5, magazine: 16, missileHp: 95, antiCapital: true,
   }),
-  sos_mantle: effect('sos_mantle', 'Mantle plasma arc (AU)', {
+  sos_mantle: effect('sos_mantle', 'Mantle plasma arc', {
     signature: 'energy_projector', kind: 'thanix', damageType: 'thanix_stream', damage: 1340, cooldown: 8.4,
     range: 69, projectileSpeed: Infinity, beamDuration: 2, penetration: 1.08, heat: 24, arc: 42, antiCapital: true,
   }),
-  sos_tide: effect('sos_tide', 'Tide plasma bolt (AU)', {
+  sos_tide: effect('sos_tide', 'Tide plasma bolt', {
     signature: 'plasma_cannon', damage: 525, cooldown: 3.7, range: 53, projectileSpeed: 26,
     arc: 185, penetration: .97, heat: 8,
   }),
@@ -126,7 +126,7 @@ type Design = Pick<ShipClassDef, 'id' | 'name' | 'shortName' | 'description' | '
 };
 function ship(s: Design): ShipClassDef {
   return {
-    ...s, designProvenance: au(s.name + ' is an original Convergence AU class.'),
+    ...s, designProvenance: au(s.name + ' is an original Convergence class.'),
     lengthM: au(s.lengthM), hull: au(s.hull), armour: au(s.armour), barriers: au(s.barriers),
     barrierRegen: au(s.barrierRegen), maxSpeed: au(s.maxSpeed), acceleration: au(s.acceleration),
     turnRate: au(s.turnRate), sensorRange: au(s.sensorRange),

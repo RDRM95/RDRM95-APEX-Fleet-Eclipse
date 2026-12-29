@@ -110,7 +110,7 @@ export function explainDifferences(a: RuleSet, b: RuleSet, ra: BattleResult, rb:
       if (Math.abs(va - vb) > 1e-6) changed.push({ label: `${f}.${k}`, impact: Math.abs(vb - va) * 1.5, text: `${f} ${TECH_LABEL[k] ?? k}: ×${va.toFixed(2)} → ×${vb.toFixed(2)}` });
     }
   }
-  if (a.special.hyperMassAccelerators !== b.special.hyperMassAccelerators) changed.push({ label: 'hyperMA', impact: 4, text: `Hyper-mass accelerators ${b.special.hyperMassAccelerators ? 'enabled: dreadnought spinal guns replaced with ~3× yield AU weapons' : 'disabled'}` });
+  if (a.special.hyperMassAccelerators !== b.special.hyperMassAccelerators) changed.push({ label: 'hyperMA', impact: 4, text: `Hyper-mass accelerators ${b.special.hyperMassAccelerators ? 'enabled. Dreadnought spinal guns gain roughly triple their usual yield' : 'disabled'}` });
   if (a.special.hadesRounds !== b.special.hadesRounds) changed.push({ label: 'hades', impact: 3.5, text: `HADES rounds ${b.special.hadesRounds ? 'enabled: kinetic rounds bypass 50% of armour and pierce barriers more efficiently' : 'disabled'}` });
   if (a.special.thanixAvailability !== b.special.thanixAvailability) changed.push({ label: 'thanix', impact: 1.5, text: `Thanix availability: ${a.special.thanixAvailability} → ${b.special.thanixAvailability}` });
   if (a.special.reaperCommandVulnerability !== b.special.reaperCommandVulnerability) changed.push({ label: 'cmd', impact: 1, text: `Reaper command vulnerability ${b.special.reaperCommandVulnerability ? 'enabled: capital losses degrade Reaper coordination' : 'disabled'}` });
@@ -137,7 +137,7 @@ export function explainDifferences(a: RuleSet, b: RuleSet, ra: BattleResult, rb:
     if (changed.length > 8) out.push(`• …and ${changed.length - 8} further changes with smaller effect.`);
   }
   if (a.id === CANON_ME3.id && b.special.hyperMassAccelerators) {
-    out.push('Under canon rules Alliance mass accelerators mostly feed Reaper barriers; the AU hyper-mass accelerator and HADES rounds let dreadnought salvoes reach Reaper hulls, which is what converts attrition into kills.');
+    out.push('Under canon rules Alliance mass accelerators mostly feed Reaper barriers; the hyper-mass accelerator and HADES rounds let dreadnought salvoes reach Reaper hulls, which is what converts attrition into kills.');
   }
   return out;
 }

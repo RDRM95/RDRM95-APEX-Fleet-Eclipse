@@ -43,3 +43,9 @@ export const CHASE_VIEWS: readonly ChaseView[] = [
   { name: 'Port quarter', back: 1.3, up: 0.3, side: -0.95 },
   { name: 'Close tail', back: 0.75, up: 0.2, side: 0 },
 ];
+
+/** Keep the hull view and the independent seat camera on the same
+ * downward glance as the pilot looks over the nose. */
+export function canopyPitch(yaw:number, pitch:number):number {
+  return pitch < 0 ? pitch * (1 - .42 * Math.cos(yaw) ** 2) : pitch;
+}

@@ -92,15 +92,15 @@ describe('Strict Lore and declared crossover isolation', () => {
     const mixed = { ...input('multiverse_crossover'), sideA: { faction: 'unsc' as const, name: 'UNSC', formation: 'line_abreast' as const, counts: { unsc_marathon: 1 } } };
     const cfg = buildCustomBattle(mixed);
     expect(() => new BattleSimulation(cfg)).not.toThrow();
-    expect(() => buildCustomBattle({ ...mixed, rulesId: 'canon_me3' })).toThrow(/Crossover fleets require an AU/);
+    expect(() => buildCustomBattle({ ...mixed, rulesId: 'canon_me3' })).toThrow(/Crossover fleets require an alternate timeline/);
     cfg.rules = getPreset('canon_me3');
-    expect(() => new BattleSimulation(cfg)).toThrow(/Crossover fleets require an AU/);
+    expect(() => new BattleSimulation(cfg)).toThrow(/Crossover fleets require an alternate timeline/);
   });
 
   it.each(['prothean', 'past_cycle', 'player_civ'] as const)('keeps %s historical/generated forces outside canonical raw configurations', faction => {
     const cfg = buildCustomBattle({ ...input('past_cycles'), sideA: { faction, name: 'Alternate civilization', formation: 'line_abreast', counts: { [`${faction}_cruiser`]: 1 } } });
     expect(() => new BattleSimulation(cfg)).not.toThrow();
     cfg.rules = getPreset('canon_me3');
-    expect(() => new BattleSimulation(cfg)).toThrow(/require an AU timeline/);
+    expect(() => new BattleSimulation(cfg)).toThrow(/require an alternate timeline/);
   });
 });

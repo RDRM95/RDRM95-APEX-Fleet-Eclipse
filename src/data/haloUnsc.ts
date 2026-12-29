@@ -124,7 +124,7 @@ export const UNSC_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
     maxSpeed: 3.2, acceleration: 1.3, turnRate: 80, sensorRange: 34, signature: 0.1, ecm: 0.1, crewQuality: 1,
     hardpoints: [hp('unsc_longsword_cannon', [0, -2, 23], 0, 2), hp('unsc_longsword_missile', [0, -2, -4])],
     pointValue: 9,
-    description: 'Halo crossover. The UNSC\'s space fighter: a flat manta of a craft, three times the length of a Mass Effect fighter and built to carry weight. Unshielded; slower and less nimble than the small fighters it will meet, tougher, and it brings four anti-ship missiles a sortie. All figures are AU estimates.',
+    description: 'Halo crossover. The UNSC\'s space fighter: a flat manta of a craft, three times the length of a Mass Effect fighter and built to carry weight. Unshielded; slower and less nimble than the small fighters it will meet, tougher, and it brings four anti-ship missiles a sortie. All figures are simulation estimates.',
   }),
 
   // ------------------------------------------------------------------ frigates and the destroyer
@@ -136,7 +136,7 @@ export const UNSC_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
     maxSpeed: 1.1, acceleration: 0.25, turnRate: 14, sensorRange: 110, signature: 0.82, ecm: 0.15, crewQuality: 1,
     hardpoints: [hp('unsc_mac_frigate', [0, -8, 215]), hp('unsc_archer_pod', [35, 33, -32], 90), hp('unsc_archer_pod', [-35, 33, -32], -90), hp('crossover_point_defence', [0, 48, -175], 0, 4)],
     pointValue: 230,
-    description: 'Halo crossover. The lightest UNSC frigate here and the quickest: an escort, with one MAC, a missile pod on each beam and more point defence than its sisters. Unshielded and thinly armoured. All figures are AU estimates.',
+    description: 'Halo crossover. The lightest UNSC frigate here and the quickest: an escort, with one MAC, a missile pod on each beam and more point defence than its sisters. Unshielded and thinly armoured. All figures are simulation estimates.',
   }),
   unsc_charon: hull({
     id: 'unsc_charon', name: 'Charon-class light frigate', shortName: 'Charon', role: 'frigate',
@@ -146,7 +146,7 @@ export const UNSC_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
     maxSpeed: 1.05, acceleration: 0.24, turnRate: 13, sensorRange: 110, signature: 0.85, ecm: 0.15, crewQuality: 1,
     hardpoints: [hp('unsc_mac_frigate', [0, 0, 228]), hp('unsc_archer_pod', [36, 37, -39], 90), hp('unsc_archer_pod', [-36, 37, -39], -90), hp('crossover_point_defence', [0, 73, -93], 0, 2)],
     pointValue: 210,
-    description: 'Halo crossover. The UNSC\'s workhorse light frigate: a MAC between the two prongs of its bow, a missile pod on each beam, and a hangar slung under its middle that takes up as much of the ship as its armour does. Unshielded. All figures are AU estimates.',
+    description: 'Halo crossover. The UNSC\'s workhorse light frigate: a MAC between the two prongs of its bow, a missile pod on each beam, and a hangar slung under its middle that takes up as much of the ship as its armour does. Unshielded. All figures are simulation estimates.',
   }),
   unsc_paris: hull({
     id: 'unsc_paris', name: 'Paris-class heavy frigate', shortName: 'Paris', role: 'frigate',
@@ -156,7 +156,7 @@ export const UNSC_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
     maxSpeed: 1.0, acceleration: 0.22, turnRate: 12, sensorRange: 110, signature: 0.9, ecm: 0.15, crewQuality: 1,
     hardpoints: [hp('unsc_mac_frigate', [0, -4, 241]), hp('unsc_archer_pod', [29, 24, -38], 90, 2), hp('unsc_archer_pod', [-29, 24, -38], -90, 2), hp('unsc_shiva', [0, 49, -158]), hp('crossover_point_defence', [0, 43, -211], 0, 3)],
     pointValue: 310,
-    description: 'Halo crossover. The frigate built to fight: the Charon\'s gun, twice its missiles, a Shiva launcher, and slabs of armour standing off its stern where the Charon has a hangar. Unshielded. All figures are AU estimates.',
+    description: 'Halo crossover. The frigate built to fight: the Charon\'s gun, twice its missiles, a Shiva launcher, and slabs of armour standing off its stern where the Charon has a hangar. Unshielded. All figures are simulation estimates.',
   }),
   unsc_halberd: hull({
     id: 'unsc_halberd', name: 'Halberd-class light destroyer', shortName: 'Halberd', role: 'frigate',
@@ -166,7 +166,7 @@ export const UNSC_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
     maxSpeed: 0.98, acceleration: 0.21, turnRate: 11, sensorRange: 115, signature: 0.85, ecm: 0.15, crewQuality: 1.05,
     hardpoints: [hp('unsc_mac_destroyer', [0, -6, 240], 0, 2), hp('unsc_archer_pod', [32, 13, -108], 90, 2), hp('unsc_archer_pod', [-32, 13, -108], -90, 2), hp('unsc_shiva', [0, 29, -99]), hp('crossover_point_defence', [0, -60, -94], 0, 2)],
     pointValue: 400,
-    description: 'Halo crossover. A frigate\'s length with nearly twice its armour and two MACs: a ship built to kill ships, with little room for anything else. It fights in the screen (the simulator has no destroyer role). Unshielded. All figures are AU estimates.',
+    description: 'Halo crossover. A frigate\'s length with nearly twice its armour and two MACs: a ship built to kill ships, with little room for anything else. It fights in the screen (the simulator has no destroyer role). Unshielded. All figures are simulation estimates.',
   }),
   unsc_sahara: hull({
     id: 'unsc_sahara', name: 'Sahara-class heavy prowler', shortName: 'Sahara', role: 'frigate',
@@ -176,7 +176,7 @@ export const UNSC_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
     maxSpeed: 1.45, acceleration: 0.34, turnRate: 20, sensorRange: 150, signature: 0.13, ecm: 0.6, crewQuality: 1.2,
     hardpoints: [hp('unsc_hornet_mine', [0, -5, -57], 0, 2), hp('crossover_point_defence', [0, 36, 56], 0, 1)],
     pointValue: 230,
-    description: 'Halo crossover. A stealth ship of naval intelligence: very hard to see or to hit, with no gun and almost no armour. It lays nuclear mines in the enemy\'s path, a dozen in all, and has nothing else to fight with. All figures are AU estimates.',
+    description: 'Halo crossover. A stealth ship of naval intelligence: very hard to see or to hit, with no gun and almost no armour. It lays nuclear mines in the enemy\'s path, a dozen in all, and has nothing else to fight with. All figures are simulation estimates.',
   }),
 
   // ------------------------------------------------------------------ cruisers and the battleship
@@ -188,7 +188,7 @@ export const UNSC_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
     maxSpeed: 0.6, acceleration: 0.11, turnRate: 4.2, sensorRange: 150, signature: 1.9, ecm: 0.15, crewQuality: 1,
     hardpoints: [hp('unsc_mac_light_cruiser', [0, 23, 577]), hp('unsc_archer', [179, 72, 39], 90, 2), hp('unsc_archer', [-179, 72, 39], -90, 2), hp('unsc_shiva', [0, 205, -391]), hp('crossover_point_defence', [0, 149, 236], 0, 4)],
     pointValue: 720,
-    description: 'Halo crossover. The Pillar of Autumn\'s class: an old cruiser, slow, under-gunned for its size, and very hard to kill, because its frame is braced through like a honeycomb. One MAC, missile batteries, two Shiva warheads. Unshielded. All figures are AU estimates.',
+    description: 'Halo crossover. The Pillar of Autumn\'s class: an old cruiser, slow, under-gunned for its size, and very hard to kill, because its frame is braced through like a honeycomb. One MAC, missile batteries, two Shiva warheads. Unshielded. All figures are simulation estimates.',
   }),
   unsc_autumn: hull({
     id: 'unsc_autumn', name: 'Autumn-class heavy cruiser', shortName: 'Autumn', role: 'cruiser',
@@ -198,7 +198,7 @@ export const UNSC_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
     maxSpeed: 0.7, acceleration: 0.14, turnRate: 4.8, sensorRange: 170, signature: 2.1, ecm: 0.2, crewQuality: 1.05,
     hardpoints: [hp('unsc_mac_heavy_coil', [0, -91, 699]), hp('unsc_archer', [174, 43, 55], 90, 3), hp('unsc_archer', [-174, 43, 55], -90, 3), hp('crossover_point_defence', [0, 147, -590], 0, 6)],
     pointValue: 1150,
-    description: 'Halo crossover. The Halcyon\'s shape built again after the war with everything the war taught: one heavy-coil MAC, more missiles, and a modest energy shield over thick armour (under a third of a Covenant cruiser\'s). All figures are AU estimates.',
+    description: 'Halo crossover. The Halcyon\'s shape built again after the war with everything the war taught: one heavy-coil MAC, more missiles, and a modest energy shield over thick armour (under a third of a Covenant cruiser\'s). All figures are simulation estimates.',
   }),
   unsc_vindication: hull({
     id: 'unsc_vindication', name: 'Vindication-class light battleship', shortName: 'Vindication', role: 'dreadnought',
@@ -208,7 +208,7 @@ export const UNSC_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
     maxSpeed: 0.55, acceleration: 0.08, turnRate: 3.4, sensorRange: 175, signature: 2.4, ecm: 0.18, crewQuality: 1.05,
     hardpoints: [hp('unsc_mac_heavy_coil', [0, 28, 780], 0, 2), hp('unsc_archer', [125, 35, -168], 90, 5), hp('unsc_archer', [-125, 35, -168], -90, 5), hp('unsc_shiva', [0, 103, -512], 0, 2), hp('crossover_point_defence', [0, 119, -309], 0, 8)],
     pointValue: 1500,
-    description: 'Halo crossover. A ship of the line and nothing else: two heavy-coil MACs, the largest missile battery of any UNSC ship below a carrier, and the thickest armour of the wartime fleet. Slow to turn. Unshielded. All figures are AU estimates.',
+    description: 'Halo crossover. A ship of the line and nothing else: two heavy-coil MACs, the largest missile battery of any UNSC ship below a carrier, and the thickest armour of the wartime fleet. Slow to turn. Unshielded. All figures are simulation estimates.',
   }),
 
   // ------------------------------------------------------------------ carriers
@@ -221,7 +221,7 @@ export const UNSC_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
     hardpoints: [hp('unsc_archer', [208, -60, 602], 90, 5), hp('unsc_archer', [-208, -60, 602], -90, 5), hp('crossover_point_defence', [0, 147, -922], 0, 12)],
     fighterComplement: { classId: 'unsc_longsword', count: 20 },
     pointValue: 1200,
-    description: 'Halo crossover. An old assault carrier under a flat armoured roof: no MAC at all. It fights with twenty Longswords, ten missile batteries and the heaviest point defence in the fleet, and should not be left to face a ship of the line alone. Unshielded. All figures are AU estimates.',
+    description: 'Halo crossover. An old assault carrier under a flat armoured roof: no MAC at all. It fights with twenty Longswords, ten missile batteries and the heaviest point defence in the fleet, and should not be left to face a ship of the line alone. Unshielded. All figures are simulation estimates.',
   }),
   unsc_epoch: hull({
     id: 'unsc_epoch', name: 'Epoch-class heavy carrier', shortName: 'Epoch', role: 'carrier',
@@ -232,7 +232,7 @@ export const UNSC_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
     hardpoints: [hp('unsc_mac', [0, -72, 1263], 0, 2), hp('unsc_archer', [144, 90, -1004], 90, 4), hp('unsc_archer', [-144, 90, -1004], -90, 4), hp('crossover_point_defence', [0, 225, -1004], 0, 10)],
     fighterComplement: { classId: 'unsc_longsword', count: 24 },
     pointValue: 2000,
-    description: 'Halo crossover. A carrier that can stand in the line: two cruiser MACs under a hooded bow, eight missile batteries, and twenty-four Longswords launched from bays under the overhang of its flight deck. Unshielded. All figures are AU estimates.',
+    description: 'Halo crossover. A carrier that can stand in the line: two cruiser MACs under a hooded bow, eight missile batteries, and twenty-four Longswords launched from bays under the overhang of its flight deck. Unshielded. All figures are simulation estimates.',
   }),
 
   // ------------------------------------------------------------------ the orbital gun
@@ -244,6 +244,6 @@ export const UNSC_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
     maxSpeed: 0, acceleration: 0, turnRate: 4, sensorRange: 240, signature: 1.6, ecm: 0.1, crewQuality: 1.1,
     hardpoints: [hp('unsc_orbital_mac', [0, 0, 262]), hp('crossover_point_defence', [0, 38, -120], 0, 8)],
     pointValue: 1500,
-    description: 'Halo crossover. An orbital gun: one super MAC with a station built round it. It cannot move. It stays where the fleet\'s formation puts it, turns to bear, and out-reaches and out-hits any ship the UNSC has. It has only its armour and point defence to keep it alive. It stands in the line as a capital ship (the simulator has no role for a station). All figures are AU estimates.',
+    description: 'Halo crossover. An orbital gun: one super MAC with a station built round it. It cannot move. It stays where the fleet\'s formation puts it, turns to bear, and out-reaches and out-hits any ship the UNSC has. It has only its armour and point defence to keep it alive. It stands in the line as a capital ship (the simulator has no role for a station). All figures are simulation estimates.',
   }),
 };

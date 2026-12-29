@@ -1,3 +1,4 @@
+import { modeOptions, modeBrief } from '../battleModes';
 import { TEMPERAMENTS, type Temperament } from '@/simulation/command';
 import { warRoom, assetNumber } from './warRoom';
 import { strength } from './warAssets';
@@ -329,7 +330,7 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
     },
   }, [
     el('option', { value: 'strict_lore' }, 'Strict Lore'),
-    el('option', { value: 'canon_me3' }, 'Canon ME3 · Balanced'),
+    el('option', { value: 'canon_me3' }, 'Mass Effect 3 · Balanced'),
   ]);
   const presets = el('section', { class: 'fleet-scale', 'aria-label': 'Fleet size presets' }, [
     el('div', { class: 'deployment-title' }, [
@@ -442,7 +443,7 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
       key, classes, read,
       write: next => { assign(next); syncCounts(); },
       description: c => assetNumber(strength(c.pointValue)) + ' TMS · ' + (c.role === 'fighter' ? 'Deployed with fleet'
-        : `${power(c.pointValue)} each · ${c.designProvenance.provenance === 'AU_MODIFIED' || isCrossoverFaction(c.faction) ? 'AU' : 'simulation'} estimate`),
+        : `${power(c.pointValue)} each · simulation estimate`),
     });
     refreshCounts.push(editor.refresh);
     return editor.node;
@@ -568,7 +569,7 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
           el('div', { class: 'panel orange' }, [
             el('div', { class: 'panel-title' }, 'CONDITIONS'),
             el('section', { class: 'duel-note', hidden: !(input.sideA.counts.cerberus_klendagon && input.sideB.counts.sovereign) }, [
-              el('strong', {}, patrol ? 'RIFT PATROL · PRIME APEX' : 'PROJECT KLENDAGON · AU'),
+              el('strong', {}, patrol ? 'RIFT PATROL · PRIME APEX' : 'PROJECT KLENDAGON'),
               el('p', {}, patrol ? 'The Centurion launches sixteen fighters behind Klendagon. Ride with a pilot as the prototype turns to face Sovereign.' : KLENDAGON_BRIEFING),
               el('small', {}, patrol ? `Open Director Studio to film this fight. With seed ${WITNESS_SEED}, look for Golden Kestrel at 3 seconds.`
                 : 'After launch, select the prototype and press 3 to follow it.'),
@@ -593,14 +594,15 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
               input.rosterMode = (e.target as HTMLSelectElement).value as 'mass_effect' | 'multiverse';
               if (input.rosterMode === 'multiverse' && (currentRules().category === 'canon' || currentRules().strictLore)) input.rulesId = 'multiverse_crossover';
               rosterNotice = ''; render();
-            } }, [el('option', { value: 'mass_effect', selected: input.rosterMode !== 'multiverse' }, 'Mass Effect factions'), el('option', { value: 'multiverse', selected: input.rosterMode === 'multiverse' }, 'Multiverse crossover (AU)')])]),
-            el('label', { class: 'field' }, ['Technology / timeline', el('select', { 'data-action': 'custom-timeline', onchange: (e: Event) => {
+            } }, [el('option', { value: 'mass_effect', selected: input.rosterMode !== 'multiverse' }, 'Mass Effect factions'), el('option', { value: 'multiverse', selected: input.rosterMode === 'multiverse' }, 'Multiverse crossover')])]),
+            el('label', { class: 'field' }, ['Battle rules', el('select', { 'data-action': 'custom-timeline', onchange: (e: Event) => {
               input.rulesId = (e.target as HTMLSelectElement).value;
               if (currentRules().category === 'canon' || currentRules().strictLore) input.rosterMode = 'mass_effect';
               rosterNotice = ''; render();
-            } }, app.allTimelines().map((t) => el('option', { value: t.id, selected: input.rulesId === t.id }, t.name)))]),
-            input.rosterMode === 'multiverse' ? el('p', { class: 'dim', 'data-action': 'crossover-estimate-note', style: { fontSize: '11px' } }, 'Crossover ships and relative power are AU simulation estimates. Settings retain different power tiers; equal hull counts are not equal forces.') : null,
-            currentRules().strictLore ? el('p', { class: 'dim', 'data-action': 'strict-roster-note', style: { fontSize: '11px' } }, 'Strict lore allows Mass Effect hulls only and excludes AU-only designs. Unknown numerical specifications remain labelled simulation estimates.') : null,
+            } }, modeOptions(app.allTimelines(), input.rulesId))]),
+            el('p', {class:'dim', 'data-action':'mode-brief', style:{fontSize:'12px',margin:'0 0 8px'}}, modeBrief(currentRules())),
+            input.rosterMode === 'multiverse' ? el('p', { class: 'dim', 'data-action': 'crossover-estimate-note', style: { fontSize: '11px' } }, 'Crossover ships and relative power use estimated strengths. Compare points as well as fleet size.') : null,
+            currentRules().strictLore ? el('p', { class: 'dim', 'data-action': 'strict-roster-note', style: { fontSize: '11px' } }, 'Strict lore allows Mass Effect hulls only and excludes original designs. Unknown numerical specifications remain labelled simulation estimates.') : null,
             el('div', { class: 'field' }, [
               el('label', { class: 'field' }, ['Battlefield', el('select', {
                 'data-action': 'battlefield',
@@ -626,9 +628,9 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
                 title: 'Replace both fleets and reinforcements with a custom encounter for this location',
               }, place === 'collector_base' ? 'Load Omega 4 fleets' : 'Load Rim expedition fleets') : null,
             ]),
-            el('div', { class: 'entry-block', role: 'group', 'aria-label': 'Convergence AU against the Reapers',
+            el('div', { class: 'entry-block', role: 'group', 'aria-label': 'Convergence against the Reapers',
               style: { margin: '1em 0', display: 'grid', gap: '.45em', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } }, [
-              el('div', { class: 'panel-title', style: { gridColumn: '1 / -1', marginBottom: '0' } }, 'Convergence AU · vs Reapers'),
+              el('div', { class: 'panel-title', style: { gridColumn: '1 / -1', marginBottom: '0' } }, 'Convergence · vs Reapers'),
               ...CONVERGENCE_FACTION_IDS.map(convergenceButton),
               convergenceButton(),
               el('small', { class: 'dim', style: { gridColumn: '1 / -1' } }, 'Replaces fleets and waves · 54 km · Keeps battlefield'),
@@ -655,7 +657,7 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
               },[
                 el('option',{value:'off'},'No ground forces'),
                 el('option',{value:'guard',selected:allowedGarrison(input.garrison,currentRules())==='guard'},'Home Guard · 12 units'),
-                currentRules().category!=='canon' ? el('option',{value:'apex',selected:input.garrison==='apex'},'APEX · 16 units (AU)') : null,
+                currentRules().category!=='canon' ? el('option',{value:'apex',selected:input.garrison==='apex'},'APEX · 16 units') : null,
               ]),el('small',{class:'dim'},'Adds armour, bastions and artillery on side A. APEX also brings ME-field silos and HADES launchers. Fleet power excludes this garrison.')]) : null,
               el('label',{class:'field'},['Luna · surface formation',el('select',{ 'data-action':'luna-layout',
                 onchange:(e:Event)=>{ input.lunaLayout=(e.target as HTMLSelectElement).value as Setup['lunaLayout']; syncCounts(); }
@@ -663,7 +665,7 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
                 el('option',{value:'corridor',selected:input.lunaLayout!=='compact'},'Earth corridor · day and night wings'),
                 el('option',{value:'compact',selected:input.lunaLayout==='compact'},'Compact arc · daylight')
               ]),el('small',{class:'dim'},'Teraton batteries cover the entire map. The Moon still blocks low angles.')]),
-              el('label',{class:'field'},['Surface payload · AU',el('select',{ 'data-action':'luna-payload',
+              el('label',{class:'field'},['Surface payload',el('select',{ 'data-action':'luna-payload',
                 onchange:(e:Event)=>{ input.lunarNuclear=(e.target as HTMLSelectElement).value==='nuclear'; }
               },[
                 el('option',{value:'kinetic',selected:!input.lunarNuclear},'Teraton · kinetic'),
@@ -697,7 +699,7 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
           el('div', { class: 'panel' }, [
             el('div', { class: 'panel-title' }, 'PRESETS'),
             el('div', { class: 'col' }, [
-              ...([['unsc', 'covenant', 'UNSC vs Covenant (Halo crossover, AU)'], ['imperium', 'chaos', 'Imperium vs Chaos (Warhammer 40,000 crossover, AU)']] as const).map(([a, b, label]) => el('button', { class: 'btn small', 'data-action': `preset-${a}-${b}`, onclick: () => {
+              ...([['unsc', 'covenant', 'UNSC vs Covenant (Halo crossover)'], ['imperium', 'chaos', 'Imperium vs Chaos (Warhammer 40,000 crossover)']] as const).map(([a, b, label]) => el('button', { class: 'btn small', 'data-action': `preset-${a}-${b}`, onclick: () => {
                 input.rosterMode = 'multiverse'; input.rulesId = 'multiverse_crossover';
                 input.sideA = newFleet(a); input.sideB = newFleet(b); input.extraA = []; input.extraB = [];
                 input.reinforcementFaction = b; input.reinforcementCounts = {}; input.reinforcementTime = 0;
@@ -792,7 +794,7 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
           class: 'btn small launch-duel', 'data-action': 'preset-klendagon',
           title: 'Load a Prime APEX duel at 94 km. Keeps your seed and replaces both fleets.',
           onclick: () => loadDeployment(klendagonDuel(input.seed)),
-        }, 'Klendagon vs Sovereign · AU'),
+        }, 'Klendagon vs Sovereign'),
       ]),
     ]),
     presets, assets.strip, assets.dialog,

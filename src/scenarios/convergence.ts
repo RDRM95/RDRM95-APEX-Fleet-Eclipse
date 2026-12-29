@@ -97,7 +97,7 @@ export const convergence: ScenarioDef = {
   subtitle: 'A distress call from Sol reaches Earths in other universes.',
   environment: 'earth_orbit',
   description: 'A damaged relay is repeating the Alliance distress call across parallel histories. Hold the orbital line as the replies turn into fleets. You command every allied formation as it arrives.',
-  briefing: ['APEX crossover AU · Sol system', 'The quarians and geth stand together. Cerberus is unindoctrinated. The Galactic Empire has accepted a temporary truce.', 'Reinforcements may arrive early if their line collapses. The outcome follows normal fleet combat.'],
+  briefing: ['APEX crossover · Sol system', 'The quarians and geth stand together. Cerberus is unindoctrinated. The Galactic Empire has accepted a temporary truce.', 'Reinforcements may arrive early if their line collapses. The outcome follows normal fleet combat.'],
   worldState: [
     { id: 'operation_size', kind: 'au', label: 'Battle size', description: 'Formation strength', default: 'vanguard',
       choices: [
@@ -117,7 +117,7 @@ export const convergence: ScenarioDef = {
       ] },
   ],
   build(rules, seed, worldState) {
-    if (rules.strictLore || rules.category === 'canon') throw new Error('Convergence requires an alternate universe timeline.');
+    if (rules.strictLore || rules.category === 'canon') throw new Error('Convergence requires an alternate timeline.');
     const size = worldState.operation_size;
     const lastStand = worldState.operation_threat === 'last_stand';
     const fleets = operationFleets(size === 'galaxy' || size === 'armada' ? size : 'vanguard', lastStand);

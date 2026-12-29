@@ -191,8 +191,8 @@ describe('the classes and their figures', () => {
       expect(isShipAllowedInRules(SHIP_CLASSES[id], MULTIVERSE_CROSSOVER), id).toBe(true);
       const input = { seed: 1, environment: 'deep_space', startingDistanceKm: 60, sideA: { faction: 'covenant', name: 'A', formation: 'line_abreast', counts: { [id]: 1 } },
         sideB: { faction: 'alliance', name: 'B', formation: 'line_abreast', counts: { alliance_cruiser: 1 } } };
-      expect(() => buildCustomBattle({ ...input, rulesId: 'strict_lore' } as never), id).toThrow(/Crossover fleets require an AU timeline/);
-      expect(() => buildCustomBattle({ ...input, rulesId: 'canon_me3' } as never), id).toThrow(/Crossover fleets require an AU timeline/);
+      expect(() => buildCustomBattle({ ...input, rulesId: 'strict_lore' } as never), id).toThrow(/Crossover fleets require an alternate timeline/);
+      expect(() => buildCustomBattle({ ...input, rulesId: 'canon_me3' } as never), id).toThrow(/Crossover fleets require an alternate timeline/);
       expect(() => buildCustomBattle({ ...input, rulesId: 'multiverse_crossover' } as never), id).not.toThrow();
     }
   });

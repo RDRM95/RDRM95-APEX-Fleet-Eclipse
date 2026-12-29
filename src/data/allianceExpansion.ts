@@ -31,13 +31,13 @@ import type { ShipClassDef, WeaponDef } from './types';
  */
 
 /** A figure of a class or weapon that the simulator invented. */
-const au = <T>(value: T, note = 'Simulator’s own design (AU); not a canonical specification.'): Sourced<T> => ({ value, provenance: 'AU_MODIFIED', note });
+const au = <T>(value: T, note = 'Original APEX design.'): Sourced<T> => ({ value, provenance: 'AU_MODIFIED', note });
 
 export const ALLIANCE_EXPANSION_WEAPONS: Record<string, WeaponDef> = {
   /** Two thirds of a KRONOS strike, from a gun that never runs out: the rounds come up from a mine, not a magazine. */
   alliance_teraton_driver: {
     id: 'alliance_teraton_driver',
-    name: 'Teraton driver — lunar surface accelerator (AU)',
+    name: 'Teraton driver — lunar surface accelerator',
     kind: 'mass_accelerator',
     damageType: 'kinetic',
     damage: 480000,
@@ -94,7 +94,7 @@ export const ALLIANCE_EXPANSION_WEAPONS: Record<string, WeaponDef> = {
    */
   alliance_dorsal_turret: {
     id: 'alliance_dorsal_turret',
-    name: 'Twin mass accelerator turret (AU)',
+    name: 'Twin mass accelerator turret',
     kind: 'mass_accelerator',
     damageType: 'kinetic',
     damage: 190,
@@ -109,7 +109,7 @@ export const ALLIANCE_EXPANSION_WEAPONS: Record<string, WeaponDef> = {
     arc: 300,
     provenance: au(
       'A pair of medium mass accelerators in a trainable armoured house on a ship’s back or keel. Each barrel is one mount.',
-      'Simulator’s own (AU). Canon describes spinal guns and broadside batteries; a trainable turret of this size is not established (from recollection; not checked against a source). Figures are simulation estimates between the broadside gun and the cruiser’s spinal gun.',
+      'Original APEX design. Canon describes spinal guns and broadside batteries; a trainable turret of this size is not established (from recollection; not checked against a source). Figures are simulation estimates between the broadside gun and the cruiser’s spinal gun.',
     ),
   },
   /** Guns for killing small craft and nothing else: armour stops all but a sixth of each round (see ARMOUR_FLOOR). */
@@ -141,7 +141,7 @@ export const ALLIANCE_EXPANSION_WEAPONS: Record<string, WeaponDef> = {
    */
   alliance_platform_cannon: {
     id: 'alliance_platform_cannon',
-    name: 'Orbital defence mass accelerator (AU)',
+    name: 'Orbital defence mass accelerator',
     kind: 'mass_accelerator',
     damageType: 'kinetic',
     damage: 1000,
@@ -156,7 +156,7 @@ export const ALLIANCE_EXPANSION_WEAPONS: Record<string, WeaponDef> = {
     arc: 20,
     provenance: au(
       'A dreadnought-class spinal mass accelerator built as an orbital emplacement: the gun, its capacitors and its armour, and no ship.',
-      'Simulator’s own emplacement (AU). The round and the rate of fire are the catalogue’s Alliance dreadnought gun’s (codex: Dreadnought); accuracy and arc are simulation estimates.',
+      'Original APEX emplacement. The round and the rate of fire are the catalogue’s Alliance dreadnought gun’s (codex: Dreadnought); accuracy and arc are simulation estimates.',
     ),
   },
   /**
@@ -227,13 +227,13 @@ export const ALLIANCE_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
    */
   alliance_teraton_gun: {
     id: 'alliance_teraton_gun',
-    name: 'Teraton surface gun (AU)',
+    name: 'Teraton surface gun',
     shortName: 'Teraton gun',
     faction: 'alliance',
     role: 'dreadnought',
     designProvenance: au(
       'A lunar surface battery: an 8.4 km mass accelerator on a turning carriage in an armoured crater, its reactors and capacitors underground. The simulator’s own design, not a canon installation.',
-      'Simulator’s own (AU). Excluded from strict-lore battles.',
+      'Original APEX design. Excluded from Strict Lore battles.',
     ),
     lengthM: au(8400),
     hull: au(64000),
@@ -338,13 +338,13 @@ export const ALLIANCE_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
    */
   alliance_strike_cruiser: {
     id: 'alliance_strike_cruiser',
-    name: 'Alliance strike cruiser (AU)',
+    name: 'Alliance strike cruiser',
     shortName: 'Strike cruiser',
     faction: 'alliance',
     role: 'cruiser',
     designProvenance: au(
       'A cruiser with trainable twin turrets on its back and keel in place of broadside batteries, and Javelin racks on its flanks. The simulator’s own design in the Alliance’s manner; not a canon class.',
-      'Simulator’s own (AU). Excluded from strict-lore battles.',
+      'Original APEX design. Excluded from Strict Lore battles.',
     ),
     lengthM: au(560),
     hull: au(2900),
@@ -380,13 +380,13 @@ export const ALLIANCE_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
    */
   alliance_escort_carrier: {
     id: 'alliance_escort_carrier',
-    name: 'Alliance escort carrier (AU)',
+    name: 'Alliance escort carrier',
     shortName: 'Escort carrier',
     faction: 'alliance',
     role: 'carrier',
     designProvenance: au(
       'A light carrier on a cruiser-sized hull, carrying interceptors to screen a fleet. Humanity’s carriers are canon; this small one is the simulator’s own design, not a canon class.',
-      'Simulator’s own (AU). Excluded from strict-lore battles.',
+      'Original APEX design. Excluded from Strict Lore battles.',
     ),
     lengthM: au(540),
     hull: au(2500),
@@ -421,13 +421,13 @@ export const ALLIANCE_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
    */
   alliance_defence_platform: {
     id: 'alliance_defence_platform',
-    name: 'Orbital defence platform (AU)',
+    name: 'Orbital defence platform',
     shortName: 'Defence platform',
     faction: 'alliance',
     role: 'dreadnought',
     designProvenance: au(
       'An orbital gun emplacement: a dreadnought-class mass accelerator with armour, capacitors and station-keeping thrusters, and no drive. The simulator’s own design; canon speaks of orbital defences without describing an Alliance gun platform (from recollection; not checked against a source).',
-      'Simulator’s own (AU). Excluded from strict-lore battles.',
+      'Original APEX design. Excluded from Strict Lore battles.',
     ),
     lengthM: au(420),
     hull: au(5200),
@@ -461,13 +461,13 @@ export const ALLIANCE_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
    */
   alliance_torpedo_platform: {
     id: 'alliance_torpedo_platform',
-    name: 'Orbital torpedo platform (AU)',
+    name: 'Orbital torpedo platform',
     shortName: 'Torpedo platform',
     faction: 'alliance',
     role: 'cruiser',
     designProvenance: au(
       'An orbital torpedo emplacement: an open frame carrying Javelin racks and long torpedo tubes, with a control module and station-keeping thrusters. The simulator’s own design, not a canon installation.',
-      'Simulator’s own (AU). Excluded from strict-lore battles.',
+      'Original APEX design. Excluded from Strict Lore battles.',
     ),
     lengthM: au(300),
     hull: au(2600),
@@ -508,13 +508,13 @@ export const ALLIANCE_EXPANSION_SHIPS: Record<string, ShipClassDef> = {
    */
   alliance_orbital_station: {
     id: 'alliance_orbital_station',
-    name: 'Orbital defence station (AU)',
+    name: 'Orbital defence station',
     shortName: 'Defence station',
     faction: 'alliance',
     role: 'carrier',
     designProvenance: au(
       'An orbital defence station and fighter base: an armoured core with a command tower and reactor keel, four arms carrying a defence ring, gun bastions fore and aft, and hangars in the core. The simulator’s own design; Alliance stations are canon (Arcturus) but none is described as this is.',
-      'Simulator’s own (AU). Excluded from strict-lore battles.',
+      'Original APEX design. Excluded from Strict Lore battles.',
     ),
     lengthM: au(1100),
     hull: au(22000),

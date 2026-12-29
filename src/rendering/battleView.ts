@@ -43,8 +43,9 @@ import { DETAIL_MESH_NAMES, lodLevelSquared, type LodLevel } from './lod';
 import { detailReach } from '@/core/hardwareProfile';
 import { CHARGE_LEAD, chargeShare, MAC_HEAVY, projectorWeight, engineGlowSize, explosionSize, farPointBrightness, muzzleFlashSize, tracerColour } from './visualWeight';
 import { pointOnLevel, rectContains, type ScreenRect } from '@/ui/areaOrders';
-import { cockpitStyle, seatFor, type Seat } from './cockpit';
+import { canopyPitch, cockpitStyle, seatFor, type Seat } from './cockpit';
 import { fitBridgeSeat, fitCanopySeat, readHull } from './seatFit';
+import { AllianceCanopy } from './interior/canopy';
 import { InteriorView } from './interior/interiorView';
 import { weaponBeamOrigin, weaponFlashPose, weaponMuzzleInto } from './weaponFlash';
 import { weaponWorldOffset } from '@/simulation/fireControl';
@@ -477,6 +478,8 @@ export class BattleView {
   lodCounts = { full: 0, reduced: 0, point: 0 };
   /** The bridge the cockpit camera stands on: made the first time it is wanted. */
   private interior?: InteriorView;
+  private canopy?: AllianceCanopy;
+  get canopyActive(): boolean { return !!this.canopy?.active; }
   private interiorIdle = Infinity;
   /** Bridge and canopy seats, measured once on each class's model. */
   private readonly cockpitSeats = new Map<string, Seat>();
@@ -2413,11 +2416,26 @@ export class BattleView {
   /** The bridge round the cockpit camera: shown on a warship, lit and its instruments read each frame; gone otherwise. */
   private syncInterior(dt: number, subject: CameraSubject | undefined): void {
     const ship = this.rig.mode === 'cockpit' && subject?.id ? this.sim.getShip(subject.id) : undefined;
+    if (this.settings.interiors !== false && subject && ship?.alive && !ship.escaped &&
+        ship.faction === 'alliance' && ship.role === 'fighter') {
+      if (this.interior?.active) this.interior.hide();
+      const canopy = this.canopy ??= new AllianceCanopy(this.scene.environment);
+      const up = this.rig.seatUp, right = this.tmpA.crossVectors(subject.heading, up).normalize(), sun = this.env.sunDirection;
+      canopy.update(this.rig.camera, this.rig.glanceYaw, canopyPitch(this.rig.glanceYaw, this.rig.glancePitch),
+        this.tmpB.set(sun.dot(right), sun.dot(up), -sun.dot(subject.heading)));
+      this.bloom?.setOverlay(canopy);
+      return;
+    }
+    if (this.canopy?.active) {
+      this.canopy.active = false;
+      this.bloom?.setOverlay(null);
+      this.interiorIdle = 0;
+    }
     if (this.settings.interiors === false || !subject || !ship?.alive || ship.escaped || cockpitStyle(ship.role, ship.faction) !== 'bridge') {
       if (this.interior?.active) { this.interior.hide(); this.bloom?.setOverlay(null); this.interiorIdle = 0; }
       // The bridge's own picture is as large as the battle's: kept through a cut to the gun camera and back, let
       // go once the camera has been elsewhere for half a minute.
-      else if (this.interior && this.interiorIdle < INTERIOR_KEEP_SECONDS && (this.interiorIdle += dt) >= INTERIOR_KEEP_SECONDS) this.bloom?.releaseOverlay();
+      else if ((this.interior || this.canopy) && this.interiorIdle < INTERIOR_KEEP_SECONDS && (this.interiorIdle += dt) >= INTERIOR_KEEP_SECONDS) this.bloom?.releaseOverlay();
       return;
     }
     if (!this.interior) { this.interior = new InteriorView(); this.interior.setEnvironment(this.scene.environment); }
@@ -2716,12 +2734,13 @@ export class BattleView {
     this.renderer.render(this.scene, this.rig.camera);
     this.drawCalls = this.renderer.info.render.calls;
     this.triangles = this.renderer.info.render.triangles;
-    if (this.interior?.active) {
+    const foreground = this.canopy?.active ? this.canopy : this.interior;
+    if (foreground?.active) {
       // The bridge, over the battle: a fresh depth buffer, so the ship's own hull cannot come through its deck.
       const auto = this.renderer.autoClear;
       this.renderer.autoClear = false;
       this.renderer.clearDepth();
-      this.renderer.render(this.interior.scene, this.interior.camera);
+      this.renderer.render(foreground.scene, foreground.camera);
       this.renderer.autoClear = auto;
     }
     this.finish.overlay(this.renderer);
@@ -2731,6 +2750,7 @@ export class BattleView {
     this.finish.dispose();
     this.bloom?.dispose();
     this.interior?.dispose();
+    this.canopy?.dispose();
     this.arrivals?.dispose();
     this.transit?.dispose();
     this.klendagon?.dispose();

@@ -9,7 +9,7 @@ import { UNSC_EXPANSION_SHIPS } from './haloUnsc';
 import { COVENANT_EXPANSION_SHIPS } from './haloCovenant';
 
 /** Invented tuning for an explicitly alternate-universe hull, not a lore measurement. */
-const auEstimate = (value: number) => ({ value, provenance: 'AU_MODIFIED' as const, note: 'AU simulation estimate; not a canonical specification.' });
+const auEstimate = (value: number) => ({ value, provenance: 'AU_MODIFIED' as const, note: 'APEX simulation estimate.' });
 
 // Matching apertures on the two outer keels. The close camera takes
 // its aperture positions from these same local offsets, in metres.
@@ -235,12 +235,12 @@ export const SHIP_CLASSES: Record<string, ShipClassDef> = {
   },
   alliance_omaha: {
     id: 'alliance_omaha',
-    name: 'SSV Omaha — super-dreadnought (AU)',
+    name: 'SSV Omaha — super-dreadnought',
     shortName: 'SSV Omaha',
     faction: 'alliance',
     role: 'dreadnought',
     designProvenance: {
-      value: 'Alternate-universe Alliance super-dreadnought built around a long-range spinal cannon. Original fan hull; not part of the trilogy.',
+      value: 'Original Alliance super-dreadnought built around a long-range spinal cannon.',
       provenance: 'AU_MODIFIED',
       note: 'Dimensions and combat statistics are simulation estimates.',
     },
@@ -269,12 +269,12 @@ export const SHIP_CLASSES: Record<string, ShipClassDef> = {
   },
   alliance_aegis_command: {
     id: 'alliance_aegis_command',
-    name: 'Aegis-pattern command dreadnought (Apex AU)',
+    name: 'Aegis-pattern command dreadnought',
     shortName: 'Aegis Command',
     faction: 'alliance',
     role: 'dreadnought',
     designProvenance: {
-      value: 'Serial-production successor to the Valkyrie super-dreadnought programme; an original alternate-universe Alliance command ship, not a named or canonical vessel.',
+      value: 'An original Alliance command ship that takes the Valkyrie super-dreadnought programme into serial production.',
       provenance: 'AU_MODIFIED',
       note: 'Designed to be deployed in multiple independent battle groups. All specifications are fictional.'
     },
@@ -304,12 +304,12 @@ export const SHIP_CLASSES: Record<string, ShipClassDef> = {
   },
   alliance_valkyrie: {
     id: 'alliance_valkyrie',
-    name: 'SSV Normandy Valkyrie — NOVA dreadnought (AU)',
+    name: 'SSV Normandy Valkyrie — NOVA dreadnought',
     shortName: 'Normandy Valkyrie',
     faction: 'alliance',
     role: 'dreadnought',
     designProvenance: {
-      value: 'Experimental AU Systems Alliance command dreadnought, 2,020 m, purpose-built around the NOVA Array.',
+      value: 'Experimental Systems Alliance command dreadnought, 2,020 m, purpose-built around the NOVA Array.',
       provenance: 'AU_MODIFIED',
       note: 'Fictional Apex timeline design, not a canonical vessel.'
     },
@@ -338,12 +338,12 @@ export const SHIP_CLASSES: Record<string, ShipClassDef> = {
   },
   alliance_titan: {
     id: 'alliance_titan',
-    name: 'Titan-class hyper-dreadnought (AU)',
+    name: 'Titan-class hyper-dreadnought',
     shortName: 'Titan hyper-dreadnought',
     faction: 'alliance',
     role: 'dreadnought',
     designProvenance: {
-      value: 'AU Systems Alliance hyper-dreadnought, 5,200 m: a hull built round the KRONOS Lance, more than twice the length of a Sovereign.',
+      value: 'Systems Alliance hyper-dreadnought, 5,200 m: a hull built round the KRONOS Lance, more than twice the length of a Sovereign.',
       provenance: 'AU_MODIFIED',
       note: 'Fictional Apex timeline design, not a canonical vessel.'
     },
@@ -376,12 +376,12 @@ export const SHIP_CLASSES: Record<string, ShipClassDef> = {
   },
   alliance_agincourt: {
     id: 'alliance_agincourt',
-    name: 'Agincourt-class rail ship — ARTEMIS long rail (AU)',
+    name: 'Agincourt-class rail ship — ARTEMIS long rail',
     shortName: 'Agincourt rail ship',
     faction: 'alliance',
     role: 'dreadnought',
     designProvenance: {
-      value: 'AU Systems Alliance rail ship, 1,450 m: a lean hull that is little more than the mounting, the capacitors and the drives of one ARTEMIS long rail.',
+      value: 'Systems Alliance rail ship, 1,450 m: a lean hull that is little more than the mounting, the capacitors and the drives of one ARTEMIS long rail.',
       provenance: 'AU_MODIFIED',
       note: 'Fictional Apex timeline design, not a canonical vessel.'
     },
@@ -551,12 +551,12 @@ export const SHIP_CLASSES: Record<string, ShipClassDef> = {
 
   turian_imperator: {
     id: 'turian_imperator',
-    name: 'Imperator-class siege hyper-dreadnought (AU)',
+    name: 'Imperator-class siege hyper-dreadnought',
     shortName: 'Imperator hyper-dreadnought',
     faction: 'turian',
     role: 'dreadnought',
     designProvenance: {
-      value: 'AU Turian Hierarchy siege hyper-dreadnought, 4,400 m: twin spinal rails in a split bow, built to break a Reaper line by weight of repeated fire.',
+      value: 'Turian Hierarchy siege hyper-dreadnought, 4,400 m: twin spinal rails in a split bow, built to break a Reaper line by weight of repeated fire.',
       provenance: 'AU_MODIFIED',
       note: 'Fictional Apex timeline design, not a canonical vessel.'
     },
@@ -589,12 +589,12 @@ export const SHIP_CLASSES: Record<string, ShipClassDef> = {
   // =============================================================== SALARIAN
   turian_praetor: {
     id: 'turian_praetor',
-    name: 'Praetor-class assault carrier (AU)',
+    name: 'Praetor-class assault carrier',
     shortName: 'Praetor assault carrier',
     faction: 'turian',
     role: 'carrier',
     designProvenance: {
-      value: 'AU Hierarchy assault carrier, 1,300 m: the Hierarchy\'s answer to the Alliance carrier, armoured to stand in the line and armed with cruiser guns.',
+      value: 'Turian Hierarchy assault carrier, 1,300 m: the Hierarchy\'s answer to the Alliance carrier, armoured to stand in the line and armed with cruiser guns.',
       provenance: 'AU_MODIFIED',
       note: 'Fictional Apex timeline design, not a canonical vessel. In canon only humanity fields carriers.'
     },
@@ -927,12 +927,12 @@ export const SHIP_CLASSES: Record<string, ShipClassDef> = {
   },
   cerberus_phantom: {
     id: 'cerberus_phantom',
-    name: 'Phantom-class stealth raider (AU)',
+    name: 'Phantom-class stealth raider',
     shortName: 'Phantom raider',
     faction: 'cerberus',
     role: 'frigate',
     designProvenance: {
-      value: 'AU Cerberus stealth raider, 310 m: the Normandy SR-2\'s stealth systems in a hull built to launch torpedoes and be gone.',
+      value: 'Cerberus stealth raider, 310 m: the Normandy SR-2\'s stealth systems in a hull built to launch torpedoes and be gone.',
       provenance: 'AU_MODIFIED',
       note: 'Fictional Apex timeline design, not a canonical vessel.'
     },
@@ -994,7 +994,7 @@ export const SHIP_CLASSES: Record<string, ShipClassDef> = {
     designProvenance: {
       value: 'APEX-only Black Fleet configuration of the Omaha heavy dreadnought. Separate from Alliance SSV Omaha.',
       provenance: 'AU_MODIFIED',
-      note: 'Original fan design informed by Cerberus cruiser and dreadnought references; all statistics are AU estimates.',
+      note: 'Original fan design informed by Cerberus cruiser and dreadnought references; all statistics are simulation estimates.',
     },
     lengthM: auEstimate(1800),
     hull: auEstimate(18600),
@@ -1028,7 +1028,7 @@ export const SHIP_CLASSES: Record<string, ShipClassDef> = {
     shortName: 'Black Fleet dreadnought',
     faction: 'cerberus',
     role: 'dreadnought',
-    designProvenance: { value: 'Cerberus is not known to field dreadnoughts in the trilogy. This class exists for the AU Cerberus Black Fleet and custom battles.', provenance: 'AU_MODIFIED' },
+    designProvenance: { value: 'Cerberus is not known to field dreadnoughts in the trilogy. This class exists for the Cerberus Black Fleet and custom battles.', provenance: 'AU_MODIFIED' },
     lengthM: estimate(900),
     hull: estimate(8800),
     armour: estimate(125),
@@ -1048,7 +1048,7 @@ export const SHIP_CLASSES: Record<string, ShipClassDef> = {
       { weaponId: 'gardian', offset: [0, 24, 150], facing: 0, count: 8 },
     ],
     pointValue: 320,
-    description: 'AU-only capital ship of the Cerberus Black Fleet. Not part of the trilogy.',
+    description: 'Original capital ship of the Cerberus Black Fleet. Not part of the trilogy.',
   },
 
   // =================================================================== GETH
@@ -1440,12 +1440,12 @@ export const SHIP_CLASSES: Record<string, ShipClassDef> = {
   },
   reaper_ascendant: {
     id: 'reaper_ascendant',
-    name: 'Ascendant-class extragalactic Reaper (2885 CE AU)',
+    name: 'Ascendant-class extragalactic Reaper (2885 CE)',
     shortName: 'Ascendant Reaper',
     faction: 'reaper',
     role: 'reaper_capital',
     designProvenance: {
-      value: 'A 30-km extragalactic Reaper classification encountered in the post-Destroy 2885 CE AU.',
+      value: 'A 30-km extragalactic Reaper classification encountered in 2885 CE after the Destroy ending.',
       provenance: 'AU_MODIFIED',
       note: 'Original Mass Effect alternate history. This is a speculative evolution of Sovereign anatomy, not official game canon.'
     },
@@ -1467,7 +1467,7 @@ export const SHIP_CLASSES: Record<string, ShipClassDef> = {
       {weaponId:'reaper_point_defence',offset:[0,0,0],facing:0,count:28}
     ],
     pointValue: 29000,
-    description: 'An extremely rare extragalactic command Reaper: oversized cuttlefish-shaped carapace, independently actuated limbs and sophisticated field systems. All specifications are fictional AU estimates.'
+    description: 'An extremely rare extragalactic command Reaper: oversized cuttlefish-shaped carapace, independently actuated limbs and sophisticated field systems. All specifications are simulation estimates.'
   },
   harbinger: {
     id: 'harbinger',

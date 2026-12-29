@@ -115,7 +115,7 @@ export function createCivilization(input: CivilizationInput = {}): CivilizationS
     technologyLevel: origin === 'early_beacon' ? 2 : 1,
     fleetCounts: { [cruiser]: cruisers, [capital]: capitals }, events: [], battleSerial: 0,
   };
-  record(state, `${name} ratifies its founding charter. Fleet frames use ${civilizationFleetPoints(state)} of ${budget} starting points; every origin and political conversion is an AU simulation estimate.`);
+  record(state, `${name} ratifies its founding charter. Fleet frames use ${civilizationFleetPoints(state)} of ${budget} starting points. Origin and political effects are simulation estimates.`);
   if (origin === 'relay_free') record(state, 'Relay-independent drive research diverts 40 industry each month and adds 6 research. It does not grant a combat-speed bonus or a galaxy map in this compact civilization mode.');
   if (origin === 'hfy') record(state, 'HFY deliberately grants a power-fantasy technology tier; it is not a balanced or canonical Reaper challenge.');
   return state;

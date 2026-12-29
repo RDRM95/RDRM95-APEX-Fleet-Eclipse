@@ -86,7 +86,7 @@ export function renderConvergence(app: App): HTMLElement {
   return el('section', { class: 'screen cv-brief yard-database' }, [
     el('header', {}, [
       el('button', { onclick: () => app.show('menu'), 'data-action': 'exit-convergence' }, '‹  Operations'),
-      el('span', {}, 'Convergence  /  Multiverse AU'),
+      el('span', {}, 'Convergence  /  Coalition'),
       el('span', {}, 'Sol  ·  Earth orbit'),
     ]),
     el('div', { class: 'cv-body' }, [

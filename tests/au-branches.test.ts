@@ -133,7 +133,7 @@ describe('relay-independent FTL is strategic travel, not combat speed', () => {
     expect(fleet.location).toBe('tikkun'); expect(fleet.destination).toBeUndefined();
     expect(fleet.transitWeeksRemaining).toBeUndefined(); expect(fleet.travelMode).toBeUndefined();
     expect(fleetsAt(state, 'tikkun')).toContain(fleet);
-    expect(state.events.some(e => e.text.includes('AU transit estimate'))).toBe(true);
+    expect(state.events.some(e => e.text.includes('(transit estimate)'))).toBe(true);
   });
 
   it('retains explicit relay routing and refuses a mid-crossing teleport or course change', () => {

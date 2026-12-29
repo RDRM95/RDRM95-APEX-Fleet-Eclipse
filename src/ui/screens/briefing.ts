@@ -1,3 +1,4 @@
+import { modeOptions, modeBrief } from '../battleModes';
 import { allowedGarrison, GUARD_LABEL, groundUnit, type Garrison } from '@/simulation/homeGuard';
 import { CONVERGENCE, CONVERGENCE_RULES } from '@/scenarios/convergence';
 import { freshSeed } from '@/core/rng';
@@ -39,7 +40,7 @@ export function renderBriefing(app: App, params?: { scenarioId?: string; garriso
   const calculate = () => {
     const rules=app.getTimeline(timelineId);
     if(scenario.id === CONVERGENCE && rules.category === 'canon')return app.toast('Choose a crossover timeline.');
-    if(rules.strictLore&&scenario.auOnly)return app.toast('CHOOSE AN AU TIMELINE FOR THIS BATTLE');
+    if(rules.strictLore&&scenario.auOnly)return app.toast('CHOOSE AN ALTERNATE TIMELINE FOR THIS BATTLE');
     try {
       const config=scenario.build(rules,seed,{...worldState,...campaignWorldState()});
       const result=resolveQuickBattle(config);
@@ -125,14 +126,14 @@ export function renderBriefing(app: App, params?: { scenarioId?: string; garriso
         );
 
     const scenarioList = el('div', { class: 'col scenario-list' }, SCENARIOS.filter((s) => s.id !== 'custom').map((s) =>
-      el('button', { class: `btn ${s.id === scenario.id ? 'active' : ''}`, disabled: !!rules.strictLore && !!s.auOnly, title: rules.strictLore && s.auOnly ? 'Alternate-history scenario: choose an AU timeline to play.' : s.subtitle, onclick: () => {
+      el('button', { class: `btn ${s.id === scenario.id ? 'active' : ''}`, disabled: !!rules.strictLore && !!s.auOnly, title: rules.strictLore && s.auOnly ? 'Alternate-history scenario: choose an alternate timeline to play.' : s.subtitle, onclick: () => {
         app.playUi('ui_click');
         scenario = s;
         worldState = defaultWorldState(s);
         setGuard();
         if (s.auOnly && s.recommendedRules.length > 0 && !s.recommendedRules.includes(timelineId)) timelineId = s.recommendedRules[0];
         render();
-      } }, [s.name, s.auOnly ? el('span', { class: 'tag' }, 'AU') : null]),
+      } }, [s.name, s.auOnly ? el('span', { class: 'tag' }, 'Variant') : null]),
     ));
 
     const noMatch = el('p', { class:'dim' }, 'No matching scenarios.');
@@ -154,14 +155,14 @@ export function renderBriefing(app: App, params?: { scenarioId?: string; garriso
     const timelineSelect = el('select', { 'data-action': 'briefing-timeline', onchange: (e: Event) => {
       timelineId = (e.target as HTMLSelectElement).value;
       render();
-    } }, app.allTimelines().map((t) => el('option', { value: t.id, selected: t.id === timelineId }, `${t.name}${t.category === 'canon' ? '' : ` [${t.category.toUpperCase()}]`}`)));
+    } }, modeOptions(app.allTimelines(), timelineId));
 
     const worldStateControls = (scenario.worldState ?? [])
       .filter(o => scenario.id !== 'vancouver' || (o.id !== 'flagship' || (rules.category !== 'canon' && !rules.strictLore)) &&
         (!['batteries','garrison','district'].includes(o.id) || !rules.strictLore))
       .map((o) =>
       el('label', { class: 'field' }, [
-        el('span', {}, [o.label, ' ', el('span', { class: `badge ${o.kind === 'player_dependent' ? 'inferred' : o.kind === 'au' ? 'au' : 'estimate'}` }, o.kind.replace('_', ' '))]),
+        el('span', {}, [o.label, ' ', el('span', { class: `badge ${o.kind === 'player_dependent' ? 'inferred' : o.kind === 'au' ? 'au' : 'estimate'}` }, o.kind === 'au' ? 'Variant' : o.kind.replace('_', ' '))]),
         el('select', { 'data-option': o.id, onchange: (e: Event) => {
           worldState = { ...worldState, [o.id]: (e.target as HTMLSelectElement).value };
           render();
@@ -170,8 +171,7 @@ export function renderBriefing(app: App, params?: { scenarioId?: string; garriso
       ]),
     );
 
-    const warn = needsCrossover ? el('p', { style: { color: 'var(--orange)' } }, 'Choose Multiverse Crossover to deploy these fleets.') : scenario.auOnly && rules.category === 'canon' ? el('p', { style: { color: 'var(--orange)' } }, 'This scenario is written for an alternate-universe timeline. It will run under canon rules, but the briefing assumes AU technology.') : null;
-    const canonNote = !scenario.auOnly && rules.category !== 'canon' ? el('p', { style: { color: 'var(--orange)' } }, `ALTERNATE UNIVERSE: ${rules.name}. Results do not represent canon Mass Effect 3.`) : null;
+    const warn = needsCrossover ? el('p', { style: { color: 'var(--orange)' } }, 'Choose Multiverse Crossover to deploy these fleets.') : scenario.auOnly && rules.category === 'canon' ? el('p', { style: { color: 'var(--orange)' } }, 'The briefing assumes refits which are unavailable under these rules.') : null;
 
     body.append(
       el('div', { class: 'grid3' }, [
@@ -190,15 +190,15 @@ export function renderBriefing(app: App, params?: { scenarioId?: string; garriso
           ...scenario.briefing.map((b) => el('p', { style: { borderLeft: '2px solid var(--line)', paddingLeft: '10px' } }, b)),
           el('p', { class: 'mono dim', style: { fontSize: '11px' } }, `OBJECTIVE: ${scenario.objective}`),
           warn,
-          canonNote,
-          rules.strictLore ? el('p', { class: 'dim', 'data-action': 'strict-lore-note' }, 'Strict Lore excludes AU-only hulls and refits. The Alliance main gun uses the sourced two-second base cycle; heat, damage and firing solutions can delay shots. Other rates and compressed-space physics remain simulation estimates.') : null,
-          rules.strictLore && scenario.auOnly ? el('p', { style: { color: 'var(--orange)' } }, 'Choose a canon scenario or an AU timeline to launch this alternate-history battle.') : null,
+
+          rules.strictLore ? el('p', { class: 'dim', 'data-action': 'strict-lore-note' }, 'Strict Lore excludes original hulls and refits. The Alliance main gun uses the sourced two-second base cycle; heat, damage and firing solutions can delay shots. Other rates and compressed-space physics remain simulation estimates.') : null,
+          rules.strictLore && scenario.auOnly ? el('p', { style: { color: 'var(--orange)' } }, 'Choose a canon scenario or an alternate timeline to launch this alternate-history battle.') : null,
         ]),
         el('div', { class: 'col scenario-details' }, [
           el('div', { class: 'panel orange' }, [
             el('div', { class: 'panel-title' }, 'TIMELINE & WORLD STATE'),
-            el('label', { class: 'field' }, ['Timeline', timelineSelect]),
-            el('p', { class: 'dim', style: { fontSize: '12px' } }, rules.tagline),
+            el('label', { class: 'field' }, ['Battle rules', timelineSelect]),
+            el('p', { class: 'dim', style: { fontSize: '12px' } }, modeBrief(rules)),
             el('p', { class: 'dim', style: { fontSize: '11px' } }, 'Weapon cycles use simulated seconds. Multiple guns fire independently; 4× playback makes a four-second cycle appear to take one real second. Fleet Database lists individual mount cycles.'),
             scenario.id==='vancouver' ? null : el('label', { class: 'field' }, ['Battlespace layout', el('select', { 'data-action': 'briefing-theatre', onchange: (e: Event) => {
               theatreLayout = (e.target as HTMLSelectElement).value as typeof theatreLayout;

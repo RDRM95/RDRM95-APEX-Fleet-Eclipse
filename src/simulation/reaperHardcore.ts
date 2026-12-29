@@ -1,5 +1,17 @@
 import type { RuleSet, EffectiveWeapon } from '@/timelines/rules';
-import type { ShipState } from './types';
+import type { BattleConfig, ShipState } from './types';
+
+/** Standalone Annihilation (including timelines derived from it) replenishes
+ * ordinary magazines. Campaigns, persistent theatres, single-use items and
+ * the three irreplaceable Rift imprints keep their finite stocks. Retain the
+ * catalogue capacity on the mount for its firing behaviour and instruments.
+ * As elsewhere in WeaponState, undefined means unlimited. */
+export function deploymentAmmo(config: BattleConfig, def: Pick<EffectiveWeapon, 'id' | 'magazine'>): number | undefined {
+  if (def.magazine === undefined || !config.rules.special.reaperHardcore) return def.magazine;
+  if (config.openEnded || config.scenarioId === 'campaign' || config.scenarioId.startsWith('apex-') ||
+      def.magazine <= 1 || def.id === 'klendagon_rift') return def.magazine;
+  return undefined;
+}
 
 /** Only purpose-built alternate-universe command/hardening vessels can
  * withstand a main-gun strike in the explicitly enabled Hardcore preset.

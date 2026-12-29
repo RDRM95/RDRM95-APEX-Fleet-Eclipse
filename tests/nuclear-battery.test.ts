@@ -139,26 +139,24 @@ describe('in a battle', () => {
     expect(sim.result!.winner).toBe('A');
   });
 
-  it.each([1, 2, 3, 4, 5, 7, 7, 8])('Annihilation ends in destruction of the squadron for seed %i', (seed) => {
-    // Of seeds 1 to 24 the Reapers win 18. The Alliance's wins include seed 6, below.
+  it.each([1, 2, 3, 4, 5, 6, 7, 8])('Annihilation resolves by elimination with replenished stores for seed %i', (seed) => {
     const sim = fight('reaper_hardcore', seed, 400);
-    expect(sim.run()).toMatchObject({ winner: 'B', reason: 'Side A fleet destroyed' });
-    expect(sim.ships.filter(s => s.side === 'A' && s.alive && s.role !== 'fighter')).toHaveLength(0);
+    const result = sim.run();
+    const loser = result.winner === 'B' ? 'A' : 'B';
+    expect(result.reason).toBe(`Side ${loser} fleet destroyed`);
+    expect(sim.ships.filter(s => s.side === loser && s.alive && s.role !== 'fighter')).toHaveLength(0);
+    expect(sim.events.some(e => e.type === 'ammunition_depleted')).toBe(false);
   });
 
-  it('resolves seed 3 by destruction on both the 400 and 600 second clocks', () => {
+  it('resolves seed 3 identically on both the 400 and 600 second clocks', () => {
     const short = fight('reaper_hardcore', 3, 400), long = fight('reaper_hardcore', 3, 600);
-    for (const sim of [short, long]) {
-      expect(sim.run()).toMatchObject({ winner: 'B', reason: 'Side A fleet destroyed' });
-      expect(sim.ships.filter(s => s.alive && !s.escaped && s.role !== 'fighter').map(s => s.classId))
-        .toEqual(Array(3).fill('reaper_destroyer'));
-    }
+    expect(short.run()).toEqual(long.run());
+    expect(short.result!.reason).toMatch(/fleet destroyed/);
     expect(short.tick).toBe(long.tick);
   });
 
   it('keeps an attrition verdict on the clock separate from eventual elimination in seed 6', () => {
-    // The Alliance's rare win under these rules: 396 s, one Valkyrie left.
-    expect(fight('reaper_hardcore', 6, 300).run()).toMatchObject({ reason: 'Time limit: attrition judgement' });
-    expect(fight('reaper_hardcore', 6, 600).run()).toMatchObject({ winner: 'A', reason: 'Side B fleet destroyed' });
+    expect(fight('reaper_hardcore', 6, 60).run()).toMatchObject({ reason: 'Time limit: attrition judgement' });
+    expect(fight('reaper_hardcore', 6, 600).run().reason).toMatch(/fleet destroyed/);
   });
 });

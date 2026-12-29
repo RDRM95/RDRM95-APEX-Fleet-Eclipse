@@ -1,5 +1,6 @@
 import { assertShipCounts } from './types';
 import { isUniqueHull } from './uniqueHulls';
+import { deploymentAmmo } from './reaperHardcore';
 import { groundLabel, vehicleStats, GUARD_LABEL, groundUnit, guardStats, guardMount, fitGuardMount } from './homeGuard';
 import { assertLoreCompatible } from '@/timelines/lore';
 import { SHIP_CLASSES } from '@/data/ships';
@@ -125,7 +126,8 @@ export function resolveQuickBattle(config: BattleConfig): QuickBattleReport {
         const beams=w.beamDuration??1;
         const hit=clamp(w.accuracy * stats.crewQuality * (1-stats.ecm*0.1),0.12,.95);
         const effectiveHit=w.antiSmall ? .22 : hit;
-        const capacity=w.magazine===undefined?1:clamp(w.magazine/Math.max(1,config.maxDuration/w.cooldown),.25,1);
+        const ammo=deploymentAmmo(config,w);
+        const capacity=ammo===undefined?1:clamp(ammo/Math.max(1,config.maxDuration/w.cooldown),.25,1);
         const pdDiscount=w.antiSmall ? .2 : 1;
         const firingRate=hp.count/Math.max(0.1,w.cooldown);
         damagePerSecond+=safe(w.damage)*beams*firingRate*arc*effectiveHit*pdDiscount*capacity*

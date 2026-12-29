@@ -91,7 +91,7 @@ const lin = (hex: number): readonly [number, number, number] => {
 type Builder = Exclude<MassEffectFactionId, 'reaper'>;
 const NAVIES: Record<Builder, { navy: string; arched: boolean; seated: boolean; palette: BridgePalette }> = {
   alliance: { navy: 'SYSTEMS ALLIANCE NAVY', arched: false, seated: true,
-    palette: { wall: lin(0x4c5d75), deck: lin(0x202c3b), fitting: lin(0x172234), stripe: lin(0x469ed2), light: 0xc4eaff, haptic: 0xffbe66, plot: 0x69d8ff, alert: 0xff3a2a } },
+    palette: { wall: lin(0x344962), deck: lin(0x172232), fitting: lin(0x0c1828), stripe: lin(0x1975b6), light: 0xb1dafa, haptic: 0xffac4d, plot: 0x79e2ff, alert: 0xff3a2a } },
   turian: { navy: 'TURIAN HIERARCHY', arched: false, seated: true,
     palette: { wall: lin(0x5a6369), deck: lin(0x282e33), fitting: lin(0x191d21), stripe: lin(0x9a2a2a), light: 0xd4f2ff, haptic: 0x7fe0ff, plot: 0x9fe8ff, alert: 0xff4030 } },
   asari: { navy: 'ASARI REPUBLICS', arched: true, seated: true,

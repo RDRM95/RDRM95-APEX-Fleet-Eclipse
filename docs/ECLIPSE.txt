@@ -10,6 +10,19 @@ Both use the same browser storage at http://127.0.0.1:5196/
 Export your saves in Settings before switching. Press F11 for full screen.
 
 BUILD 12   /   CARAPACE
+Open Battle rules on the Operations screen for Prime APEX, Reaper
+Annihilation and Mass Effect 3. Expand a section to find other histories
+and custom rules. The two leading modes reduce long-range misses between
+steady capital ships. Fighters keep their agility.
+
+Standalone Annihilation replenishes regular ammunition. Weapons still need
+time to cycle and cool. Campaigns, persistent theatres, single-use stores
+and the three Rift imprints retain their limits.
+
+Press 9 for the cockpit and use the arrow keys to look around. The Alliance
+fighter has a 3D canopy with interiors enabled. Main bridge windows use
+compact symbols instead of tactical labels. Press O to toggle contacts.
+
 Living Reapers keep their graphite armour. The eye and newly hit plates
 can glow. Watch a second hit after the first cools to see the old scar.
 A spreading burn is reserved for a core failure during destruction.

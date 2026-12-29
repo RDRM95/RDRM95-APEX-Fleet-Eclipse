@@ -36,7 +36,7 @@ import { WEAPONS, getWeapon, isReaperStream } from '@/data/weapons';
 import { applyRulesToShip, applyRulesToWeapon, cloneRules, codexDestroyers, CODEX_DESTROYER, type EffectiveWeapon, type RuleSet } from '@/timelines/rules';
 import { assertLoreCompatible } from '@/timelines/lore';
 import { ALTITUDE_LANE_STEP, altitudeLane, CLOSING_SPRINT, fighterController, fireOn, secondsToDestroy, fleetDecision, formationLineZ, holdsFormation, movementGoal, shipEngagementRange, openingSlot, shipDecision, type AiContext, type MovementGoal } from './ai';
-import { hardcoreReaperBeamDamage } from './reaperHardcore';
+import { deploymentAmmo, hardcoreReaperBeamDamage } from './reaperHardcore';
 import { applyDamage, applyProjectileDamage, hitProbability } from './damage';
 import { assignSlots, fleetSlotSeed, slotToWorld } from './formations';
 import { hullRadius, SlotClearance } from './slotClearance';
@@ -508,7 +508,7 @@ export class BattleSimulation implements AiContext, CommandHost {
       if (this.surface && def.id === 'alliance_teraton_driver') {
         def.range = LUNAR_REACH;
         if (this.config.worldState?.lunar_payload === 'nuclear') {
-          def.name = 'Teraton · nuclear burst (AU)';
+          def.name = 'Teraton · nuclear burst';
           def.warhead = 'nuclear';
           def.damage = Math.round(def.damage * .8);
           def.blast = { radius: 23 * S, damage: 78000, armourShred: .5 };
@@ -530,7 +530,7 @@ export class BattleSimulation implements AiContext, CommandHost {
           beamHit: false,
           beamTargetId: undefined, beamLocalHit: undefined, beamGlance: undefined,
           beamEnd: undefined, beamStart: undefined,
-          ammo: def.magazine,
+          ammo: deploymentAmmo(this.config, def),
           burstLeft: def.burst?.shots,
           burstRecover: 0,
         });
@@ -1297,7 +1297,7 @@ export class BattleSimulation implements AiContext, CommandHost {
       if (distance(f.pos, ship.pos) > ship.lengthKm * 1.5) continue;
       f.rearmTimer = (f.rearmTimer ?? REARM_SECONDS) - dt;
       if (f.rearmTimer > 0) continue;
-      for (const w of f.weapons) if (w.def.magazine !== undefined) w.ammo = w.def.magazine;
+      for (const w of f.weapons) if (w.def.magazine !== undefined) w.ammo = deploymentAmmo(this.config, w.def);
       f.rearming = false;
       f.rearmTimer = undefined;
       this.emit({ t: this.time, type: 'fighter_rearmed', shipId: f.id, carrierId: ship.id });
@@ -1605,7 +1605,7 @@ export class BattleSimulation implements AiContext, CommandHost {
 
     const dist = distance(origin, target.pos);
     const closing = length(sub(target.vel, ship.vel));
-    const baseChance = hitProbability(ship, target, def, dist, closing);
+    const baseChance = hitProbability(ship, target, def, dist, closing, this.rules.id);
     const calibrated = ship.classId === 'utah_sr4' && def.kind === 'mass_accelerator' && def.arc <= 20;
     const p = (calibrated ? Math.min(.98, baseChance * this.watch.accuracy(ship, target.id, this.time)) : baseChance) * coordination;
     if (!def.antiSmall && target.role !== 'fighter')

@@ -111,7 +111,7 @@ export function renderSol(app:App) {
   };
   update();
   root.append(hero,
-    el('header',{},[el('button',{onclick:()=>app.show('menu')},'‹  Operations'),el('b',{},'Sol defence'),el('span',{},'Prime APEX  /  AU')]),
+    el('header',{},[el('button',{onclick:()=>app.show('menu')},'‹  Operations'),el('b',{},'Sol defence'),el('span',{},'Prime APEX')]),
     el('main',{},[
       el('section',{class:'sol-mission'},[area,title,goal,summary,fort]),
       el('aside',{},[

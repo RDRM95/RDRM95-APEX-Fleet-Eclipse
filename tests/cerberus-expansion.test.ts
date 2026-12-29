@@ -65,7 +65,7 @@ describe('the catalogue', () => {
       const c = SHIP_CLASSES[id];
       expect(c.designProvenance.provenance, id).toBe('AU_MODIFIED');
       expect(c.designProvenance.note, id).toMatch(/not modelled from any picture/);
-      expect(c.name, id).toMatch(/\(AU\)$/);
+      expect(c.name, id).not.toMatch(/\bAU\b/);
       for (const key of ['lengthM', 'hull', 'armour', 'barriers', 'barrierRegen', 'maxSpeed', 'acceleration', 'turnRate', 'sensorRange'] as const) {
         expect(c[key].provenance, `${id} ${key}`).toBe('AU_MODIFIED');
         expect(c[key].note?.length ?? 0, `${id} ${key}`).toBeGreaterThan(10);
@@ -76,7 +76,7 @@ describe('the catalogue', () => {
     }
     for (const id of GUNS) {
       expect(WEAPONS[id].provenance.provenance, id).toBe('AU_MODIFIED');
-      expect(WEAPONS[id].name, id).toMatch(/\(AU\)$/);
+      expect(WEAPONS[id].name, id).not.toMatch(/\bAU\b/);
     }
     // What rests on memory of the setting, not on the owner's atlas, says so.
     for (const id of EMPLACEMENTS) expect(SHIP_CLASSES[id].designProvenance.note).toMatch(/from recollection; not checked against a source/);

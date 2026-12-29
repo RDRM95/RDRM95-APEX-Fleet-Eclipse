@@ -181,7 +181,7 @@
       "geometry_status": "apex_original",
       "build_priority": "APEX",
       "length_m": null,
-      "source_visibility": "Apex AU original",
+      "source_visibility": "APEX original",
       "primary_source_ids": [
         "art1",
         "cerberus_page"
@@ -194,7 +194,7 @@
       "geometry_status": "apex_original",
       "build_priority": "APEX",
       "length_m": null,
-      "source_visibility": "Apex AU original",
+      "source_visibility": "APEX original",
       "primary_source_ids": [
         "codex_carriers",
         "cerberus_page"
