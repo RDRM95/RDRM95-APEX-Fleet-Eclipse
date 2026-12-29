@@ -1,0 +1,40 @@
+capital wide [ 'prior', 'current' ] 38722 clean reference shifted 0
+low { changed: 1.503, red: 0, redder: 0.274 } -> { changed: 1.539, red: 0, redder: 0.227 }
+hot { changed: 6.002, red: 2.373, redder: 2.993 } -> { changed: 4.499, red: 1.436, redder: 2.079 }
+flash { changed: 6.092, red: 2.345, redder: 3.047 } -> { changed: 4.53, red: 1.436, redder: 2.079 }
+pulse { changed: 36.37, red: 2.107, redder: 9.238 } -> { changed: 4.951, red: 1.389, redder: 2.058 }
+cool { changed: 5.873, red: 1.338, redder: 2.611 } -> { changed: 4.091, red: 0, redder: 0.341 }
+many { changed: 16.551, red: 6.593, redder: 9.07 } -> { changed: 10.986, red: 2.874, redder: 4.31 }
+dying { changed: 45.636, red: 6.888, redder: 8.928 } -> { changed: 42.446, red: 2.913, redder: 4.902 }
+destroyer wide [ 'destroyer-old', 'destroyer-new' ] 46294 clean reference shifted 0
+low { changed: 1.007, red: 0, redder: 0.117 } -> { changed: 1.195, red: 0, redder: 0.095 }
+hot { changed: 3.668, red: 1.203, redder: 1.499 } -> { changed: 3.026, red: 0.616, redder: 0.909 }
+flash { changed: 3.845, red: 1.175, redder: 1.54 } -> { changed: 3.195, red: 0.616, redder: 0.909 }
+pulse { changed: 99.911, red: 0, redder: 20.018 } -> { changed: 3.238, red: 0.648, redder: 0.912 }
+cool { changed: 3.901, red: 0.698, redder: 1.279 } -> { changed: 3.057, red: 0, redder: 0.117 }
+many { changed: 8.91, red: 3.085, redder: 4.111 } -> { changed: 6.087, red: 1.171, redder: 1.694 }
+dying { changed: 27.656, red: 3.735, redder: 4.078 } -> { changed: 25.221, red: 1.672, redder: 1.944 }
+capital front [ 'lights-old', 'lights-new' ] 28876 clean reference shifted 0
+charge { changed: 19.327, red: 5.167, redder: 9.776 } -> { changed: 8.346, red: 3.127, redder: 5.413 }
+weak { changed: 20.186, red: 5.17, redder: 9.877 } -> { changed: 9.278, red: 3.131, redder: 5.496 }
+capital belly [ 'lights-old', 'lights-new' ] 30106 clean reference shifted 0
+charge { changed: 38.786, red: 20.136, redder: 29.287 } -> { changed: 20.365, red: 12.044, redder: 15.774 }
+weak { changed: 39.975, red: 20.162, redder: 29.589 } -> { changed: 21.69, red: 12.051, redder: 15.967 }
+destroyer front [ 'lights-old', 'lights-new' ] 91024 clean reference shifted 0
+charge { changed: 9.239, red: 3.195, redder: 5.122 } -> { changed: 5.191, red: 2.424, redder: 3.558 }
+weak { changed: 9.953, red: 3.199, redder: 5.355 } -> { changed: 6.108, red: 2.427, redder: 3.706 }
+destroyer belly [ 'lights-old', 'lights-new' ] 63129 clean reference shifted 0
+charge { changed: 24.68, red: 10.998, redder: 15.353 } -> { changed: 9.658, red: 6.377, redder: 7.42 }
+weak { changed: 25.755, red: 11.014, redder: 15.684 } -> { changed: 10.86, red: 6.385, redder: 7.681 }
+capital front [ 'eclipse-old', 'eclipse-new' ] 19967 clean reference shifted 0
+charge { changed: 40.442, red: 8.389, redder: 17.354 } -> { changed: 15.976, red: 4.167, redder: 7.598 }
+weak { changed: 44.313, red: 8.93, redder: 18.811 } -> { changed: 21.03, red: 4.447, redder: 8.244 }
+capital belly [ 'eclipse-old', 'eclipse-new' ] 25335 clean reference shifted 0
+charge { changed: 44.875, red: 18.101, redder: 27.547 } -> { changed: 20.612, red: 9.994, redder: 12.994 }
+weak { changed: 49.24, red: 18.366, redder: 29.185 } -> { changed: 25.877, red: 10.164, redder: 13.862 }
+destroyer front [ 'eclipse-old', 'eclipse-new' ] 63000 clean reference shifted 0
+charge { changed: 17.216, red: 4.927, redder: 6.73 } -> { changed: 9.476, red: 3.333, redder: 4.119 }
+weak { changed: 26.741, red: 6.105, redder: 9.844 } -> { changed: 18.197, red: 4.551, redder: 6.419 }
+destroyer belly [ 'eclipse-old', 'eclipse-new' ] 48948 clean reference shifted 0
+charge { changed: 23.838, red: 8.16, redder: 12.009 } -> { changed: 11.247, red: 4.903, redder: 6.096 }
+weak { changed: 28.759, red: 8.542, redder: 13.747 } -> { changed: 16.503, red: 5.148, redder: 7.396 }

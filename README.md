@@ -1,14 +1,15 @@
 # APEX Fleet · Eclipse
 
-**Build 11 preview · 1.10.0**   [Halo field guide](docs/halo-surface.md) ·   [Ground Builder guide](docs/ground-builder.md) ·   [War films guide and stills](docs/films/README.md) ·  [Play guide](docs/ECLIPSE.txt) · [War assets](docs/war-assets.md) · [Fleet command](docs/command.md) · [Gallery and timings](docs/showcase/README.md)
+**Build 12 preview · 1.11.0**   [Before and after](docs/carapace.md) · [Engine plan](docs/engine-route.md) · [Godot viewer](native/vancouver/README.md) ·   [Halo field guide](docs/halo-surface.md) ·   [Ground Builder guide](docs/ground-builder.md) ·   [War films guide and stills](docs/films/README.md) ·  [Play guide](docs/ECLIPSE.txt) · [War assets](docs/war-assets.md) · [Fleet command](docs/command.md) · [Gallery and timings](docs/showcase/README.md)
 
-![Longsword on approach over Burrard Inlet](docs/halo/longsword.jpg)
+![The Alliance fighter canopy in Build 12](docs/carapace/alliance_fighter.jpg)
 
 ## Play on Windows
 
 | Edition | Download | Updates |
 | --- | --- | --- |
-| **Eclipse 11 · Halo Relief** | [Download Build 11](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-11.zip) | Extract all, open PLAY_ECLIPSE.cmd and choose Sol defence → Vancouver → Ground builder → Halo. |
+| **Eclipse 12 · Carapace** | [Download Build 12](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-12.zip) | Extract all and open PLAY_ECLIPSE.cmd. New Reaper targeting, hull contacts, damage and Vancouver squad routes. |
+| Eclipse 11 · Halo Relief | [Download Build 11](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-11.zip) | Extract all, open PLAY_ECLIPSE.cmd and choose Sol defence → Vancouver → Ground builder → Halo. |
 | Eclipse 10 · Ground Builder | [Download Build 10](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-10.zip) | Extract all, open PLAY_ECLIPSE.cmd and choose Sol defence → Vancouver → Ground builder. |
 | Eclipse 09 · Vancouver | [Download Vancouver 09](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-09.zip) | Extract all, open PLAY_ECLIPSE.cmd and choose Sol defence → Vancouver. |
 | Eclipse 08 · Battle cam | [Download Battle cam](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-08.zip) | Extract all, open PLAY_ECLIPSE.cmd and press Y in battle. |
@@ -23,7 +24,23 @@
 
 Install Node.js 24, extract each ZIP into its own folder and double-click **PLAY_ECLIPSE.cmd**. Keep the console open. No npm installation is needed to play. Close the other launcher before switching builds. Both use **127.0.0.1:5196** and the same browser storage in the same profile. Export saves in Settings before switching. Opening the HTML directly uses separate browser storage and bypasses updates.
 
+## Carapace · Build 12
+
+Reaper capitals and destroyers leave fighters to their smaller escorts and point defence unless given a direct order. Watch a close-up in slow motion as a cool barrier strike gives way to hot plating. Pause the camera and rotate around the entry scar. A surviving machine keeps its dark armour.
+
+Choose **Battle rules** to switch between Prime APEX, Reaper Annihilation and Mass Effect 3. Open a group to select a variant. Standalone Annihilation replenishes regular ammunition while preserving reload times, limited special items and campaign stock. In a battle press **9** to visit the bridge or fly with a fighter. Use the arrow keys to [look through the new Alliance canopy](docs/carapace/glance.jpg).
+
+[Compare the same impacts](docs/carapace.md) · [Engine upgrade plan](docs/engine-route.md) · [Alliance and Earth design study](docs/alliance-designs.md)
+
+The [Godot study](native/vancouver/README.md) is a separate 20-second replay. The browser game runs without Godot.
+
+| The bridge in flight | Battle rules |
+| --- | --- |
+| ![Bridge readouts on an Alliance dreadnought](docs/carapace/alliance_dreadnought.jpg) | ![Three leading modes and grouped variants](docs/carapace/modes.jpg) |
+
 ## Vancouver · Halo Relief
+
+![Longsword on approach over Burrard Inlet](docs/halo/longsword.jpg)
 
 Open **Sol defence → Vancouver → Ground builder → Halo → Load joint relief → Launch**. Use **Squad orders** to move five UNSC teams to cover. Watch the Kestrels on the west bank and Veils in the east from the defence panel. Press **Y** and select **Flyby** to follow the relief wings.
 
