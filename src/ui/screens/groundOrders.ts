@@ -2,6 +2,7 @@ import { editGroundBattle } from '@/scenarios/groundBattle';
 import { BATTLESPACE_SCALE } from '@/simulation/constants';
 import { groundLand, type MapPoint } from '@/simulation/groundPlan';
 import { groundUnit } from '@/simulation/homeGuard';
+import { SquadRoutePreview, type CoverRoute } from '@/simulation/squadMovement';
 import type { ShipState } from '@/simulation/types';
 import { cityGun, grounded } from '@/simulation/vancouver';
 import type { BattleController } from '../app';
@@ -38,11 +39,15 @@ function ordersPanel(ctrl:BattleController,dispose:()=>void){
   const roster=el('div',{class:'go-roster','aria-label':'Marine squads'});
   const heading=el('strong');
   const feedback=el('div',{class:'go-feedback',role:'status'});
+  const estimate=el('div',{class:'go-route',hidden:true,role:'status'});
+  const preview=new SquadRoutePreview(plan);
+  const routes=new Map<ShipState,CoverRoute>();
+  const remaining=()=>Math.max(0,ctrl.config.maxDuration-ctrl.sim.time);
   let message='', lastTime=-1;
   const stamp=el('span',{class:'go-time'});
   const map=new GroundMap(draw);
   map.host.classList.add('go-map');
-  map.canvas.setAttribute('aria-label','Squad positions and movement destinations');
+  map.canvas.setAttribute('aria-label','Squad positions, estimated street routes and assigned cover');
   let box:Box|undefined;
   let pointer:{id:number;start:MapPoint;shift:boolean;right:boolean}|undefined;
   let hover:ShipState|undefined;
@@ -95,13 +100,13 @@ function ordersPanel(ctrl:BattleController,dispose:()=>void){
       stamp,action('close',resume?'Resume battle':'Back to battle',()=>close()),
     ]),
     el('div',{class:'go-body'},[
-      el('section',{class:'go-chart'},[map.host,feedback]),
+      el('section',{class:'go-chart'},[map.host,el('div',{},[estimate,feedback])]),
       el('section',{class:'go-sidebar'},[
         heading,el('div',{class:'go-tools'},[all,group,clear]),roster,
         el('div',{class:'go-actions'},[hold,cover]),
         el('p',{},'Cover cuts direct hull damage by 40%. Warheads and trampling bypass it.'),
         el('div',{class:'go-legend'},[
-          el('span',{},'▲ Walker'),el('span',{},'△ Airborne'),el('b',{},'◇ Goal'),
+          el('span',{},'▲ Walker'),el('span',{},'△ Airborne'),el('b',{},'◇ Cover'),
         ]),
       ]),
     ]),
@@ -154,9 +159,28 @@ function ordersPanel(ctrl:BattleController,dispose:()=>void){
     // kerbs near it and returns the actual endpoints on the ship commands.
     ctrl.orderShips(movers,{kind:'move',position:{x:p.x/BATTLESPACE_SCALE,y:0,z:p.z/BATTLESPACE_SCALE}},{...p,y:0});
     const skipped=selected.size-movers.length;
-    const far=movers.some(s=>Math.hypot(s.pos.x-p.x,s.pos.z-p.z)>s.maxSpeed*(ctrl.config.maxDuration-ctrl.sim.time));
-    reply('Move order sent to '+movers.length+(movers.length===1?' squad':' squads')+(skipped?' · '+skipped+' on the other bank':'')+
-      (far?' · Some destinations exceed the time left.':''));
+    reply('Move order sent to '+movers.length+(movers.length===1?' squad':' squads')+(skipped?' · '+skipped+' on the other bank':''));
+  }
+  function refreshRoutes(){
+    routes.clear();
+    const left=remaining();
+    let longest=0,slowest=0,late=0;
+    if(left>0)for(const s of selected){
+      const route=preview.get(s);
+      if(!route)continue;
+      routes.set(s,route);
+      longest=Math.max(longest,route.metres);
+      slowest=Math.max(slowest,route.seconds);
+      if(route.seconds>left+1e-8)late++;
+    }
+    estimate.hidden=!routes.size;
+    if(!routes.size)return;
+    const distance=longest>=1000?(longest/1000).toFixed(2)+' km':Math.round(longest)+' m';
+    const eta=fmtTime(Math.ceil(slowest-1e-8));
+    estimate.classList.toggle('go-late',late>0);
+    estimate.textContent=(routes.size>1?routes.size+' routes · up to ':'Street route · ')+distance+
+      '  /  Est. time to cover '+(routes.size>1?'≤ ':'')+eta+'  /  '+fmtTime(Math.floor(left+1e-8))+' left'+
+      (late?'  ·  '+late+(late===1?' squad may arrive late':' squads may arrive late'):'');
   }
   function refresh(){
     if(!dialog.open)return;
@@ -196,7 +220,7 @@ function ordersPanel(ctrl:BattleController,dispose:()=>void){
       message||(selected.size?'Choose a destination. Squads follow streets to the nearest open cover.':'Select a squad on the map or in the roster.');
     if(feedback.textContent!==note)feedback.textContent=note;
     map.canvas.classList.toggle('go-ready',writable&&!!selected.size);
-    if(dirty)map.draw();
+    if(dirty){refreshRoutes();map.draw();}
   }
 
   map.canvas.onpointerdown=e=>{
@@ -254,13 +278,26 @@ function ordersPanel(ctrl:BattleController,dispose:()=>void){
         }
       }
     }
-    for(const s of squads)if(live(s)&&s.command?.kind==='move'){
-      const from=map.point(s.pos),to=map.point(s.command.position);
+    // Keep unselected destinations quiet. Only the selected street
+    // routes need a search, and zooming or hovering just reprojects them.
+    for(const s of squads)if(live(s)&&s.command?.kind==='move'&&
+        (s.squadStatus==='moving'||s.squadStatus==='seeking')){
+      const to=map.point(s.command.position),route=routes.get(s);
+      const tone=route&&route.seconds>remaining()+1e-8?'#ffb86b':'#91eaff';
       g.save();
-      g.lineWidth=selected.has(s)?2:1;
-      g.strokeStyle='#a1edff';g.fillStyle='#103344';
-      g.setLineDash([5,4]);g.beginPath();g.moveTo(from.x,from.y);g.lineTo(to.x,to.y);g.stroke();
-      g.setLineDash([]);g.translate(to.x,to.y);g.rotate(Math.PI/4);
+      if(route){
+        g.lineJoin='round';g.lineCap='round';g.beginPath();
+        for(let i=0;i<route.path.length;i++){
+          const p=map.point(route.path[i]);
+          if(i)g.lineTo(p.x,p.y);else g.moveTo(p.x,p.y);
+        }
+        g.lineWidth=4;g.strokeStyle='#04131e';g.stroke();
+        g.lineWidth=2;g.strokeStyle=tone;g.setLineDash([6,4]);g.stroke();
+        g.setLineDash([]);
+      }
+      g.lineWidth=route?2:1;
+      g.strokeStyle=tone;g.fillStyle='#103344';g.globalAlpha=route?1:.55;
+      g.translate(to.x,to.y);g.rotate(Math.PI/4);
       g.fillRect(-4,-4,8,8);g.strokeRect(-4,-4,8,8);g.restore();
     }
     for(const {s,number} of rows)if(live(s)){

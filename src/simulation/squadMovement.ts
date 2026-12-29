@@ -13,6 +13,8 @@ const RADIUS = groundRadius('infantry');
 const VERGE = .012 - RADIUS;
 const PARCEL = CELL * BLOCK;
 const REACH = .115;
+const DEPLOY_SECONDS = .5;
+const walkingSpeed = (s:ShipState) => s.maxSpeed * (.4 + .6 * s.subsystems.engines);
 const street = (i:number) => (i - 5) % BLOCK === 0;
 const centre = (i:number) => (i + .5) * CELL;
 const cell = (x:number,z:number) => x + X + (z + Z) * WIDTH;
@@ -170,14 +172,14 @@ export class SquadMovement {
     // their screens and step into the road for a round trip to the same kerb.
     if (s.squadStatus === 'cover' && goal.x === s.pos.x && goal.z === s.pos.z) return;
     s.squadStatus = 'moving';
-    this.orders.set(s,{path,next:0,deploy:.5});
+    this.orders.set(s,{path,next:0,deploy:DEPLOY_SECONDS});
   }
 
   move(s:ShipState, dt:number) {
     const route = this.orders.get(s);
     if (!route) return;
     const { path } = route;
-    const speed = s.maxSpeed * (.4 + .6 * s.subsystems.engines);
+    const speed = walkingSpeed(s);
     let left = dt * speed;
     let { x, z } = s.pos;
     while (route.next < path.length) {
@@ -202,5 +204,65 @@ export class SquadMovement {
       this.orders.delete(s);
       s.squadStatus = 'cover';
     }
+  }
+}
+
+
+export interface CoverRoute {
+  path: MapPoint[];
+  metres: number;
+  seconds: number;
+}
+
+/** Paused orders only. Reconstruct from public snapshot fields so a worker
+ * and a local simulation show the same estimate. Command positions are
+ * reserved kerbs, not the click that originally requested a group move. */
+export class SquadRoutePreview {
+  private streets?: Streets;
+  private readonly saved = new Map<string,{
+    from:MapPoint; goal:MapPoint; speed:number; seeking:boolean; route:CoverRoute;
+  }>();
+
+  constructor(private readonly plan:GroundPlan) {}
+
+  get(s:ShipState):CoverRoute|undefined {
+    const seeking = s.squadStatus==='seeking';
+    if (!s.alive || s.escaped || s.command?.kind!=='move' || !(seeking || s.squadStatus==='moving')) return;
+    const from = s.pos, goal = s.command.position, speed = walkingSpeed(s);
+    if (!(speed>0)) return;
+    const cached = this.saved.get(s.id);
+    if (cached && cached.from.x===from.x && cached.from.z===from.z &&
+        cached.goal.x===goal.x && cached.goal.z===goal.z &&
+        cached.speed===speed && cached.seeking===seeking) return cached.route;
+
+    // On the final three metres the squad has left the road. Re-entering
+    // from here would double back and overestimate the time to take cover.
+    let corners: MapPoint[];
+    if (seeking) corners=[];
+    else {
+      this.streets ??= new Streets(this.plan);
+      // The simulation has already reserved the goal. Require that exact
+      // destination, never suggest a neighbouring post or a line over water.
+      const path = this.streets.route(from,goal,[],1e-6);
+      if (!path) return;
+      path.pop();
+      corners=path;
+      // A moving squad between grid nodes may be just past the nearest
+      // node. Omit that first step when already on its outgoing segment.
+      if (corners.length>1) {
+        const [a,b]=corners;
+        if ((a.x===b.x && Math.abs(from.x-a.x)<1e-7 && (from.z-a.z)*(from.z-b.z)<=0) ||
+            (a.z===b.z && Math.abs(from.z-a.z)<1e-7 && (from.x-a.x)*(from.x-b.x)<=0)) corners.shift();
+      }
+    }
+    const start={x:from.x,z:from.z}, end={x:goal.x,z:goal.z};
+    const path = [start,...corners,end];
+    let distance=0;
+    for (let i=1;i<path.length;i++) distance+=Math.hypot(path[i].x-path[i-1].x,path[i].z-path[i-1].z);
+    // Deployment progress is private to the sim. Allow the full half-second
+    // even when the squad has just arrived and is setting up its screen.
+    const route={path,metres:distance*1000,seconds:distance/speed+DEPLOY_SECONDS};
+    this.saved.set(s.id,{from:start,goal:end,speed,seeking,route});
+    return route;
   }
 }

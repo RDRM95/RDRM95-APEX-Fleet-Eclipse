@@ -1,5 +1,5 @@
 APEX FLEET   /   ECLIPSE
-1.10.0   •   Build 11   •   Preview   •   {revision}
+1.11.0   •   Build 12   •   Preview   •   {revision}
 
 PLAY
 Extract into a separate folder. Close any running Eclipse launcher.
@@ -8,6 +8,15 @@ This preview runs the verified bundled player only. For automatic updates
 double-click PLAY_ECLIPSE.cmd in the Eclipse live folder instead.
 Both use the same browser storage at http://127.0.0.1:5196/
 Export your saves in Settings before switching. Press F11 for full screen.
+
+BUILD 12   /   CARAPACE
+Living Reapers keep their graphite armour. The eye and newly hit plates
+can glow. Watch a second hit after the first cools to see the old scar.
+A spreading burn is reserved for a core failure during destruction.
+
+Open Squad orders in a Vancouver ground battle. Select a moving team or
+group to see its estimated street route and time to cover. Amber means
+at least one team may arrive after the objective clock runs out.
 
 VANCOUVER   /   HALO RELIEF
 Choose Sol defence, Vancouver, Ground builder, Halo, Load joint relief.

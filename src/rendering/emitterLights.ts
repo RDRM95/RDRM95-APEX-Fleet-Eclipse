@@ -41,6 +41,8 @@ export function approachHeat(source: Motion, target: Motion, range: number): num
 export interface EmitterCandidate {
   /** A charging eye, separate from a confirmed stream. */
   aperture?: number;
+  /** The eye and stream stay bright, only the hood immediately around them reflects red. */
+  hood?: boolean;
   id: string;
   /** Eased charge, 0 to 1. */
   charge: number;
@@ -79,7 +81,10 @@ export function pickEmitters(candidates: readonly EmitterCandidate[], count = EM
 
 /** Light intensity and cutoff for a hull of `size` at `charge`: inverse-square, sized so the limbs a fifth of a hull
  *  length away receive roughly sunlight-level light at full charge. */
-export function emitterLight(size: number, charge: number): { intensity: number; distance: number } {
+export function emitterLight(size: number, charge: number, hood = false): { intensity: number; distance: number } {
+  // Inverse-square falloff keeps this local at every scale. Never shrink
+  // the aperture quad or the actual stream when restricting reflected light.
+  if (hood) return { intensity: .009 * size * size * charge, distance: .135 * size };
   return { intensity: 0.1 * size * size * charge, distance: size * 0.6 };
 }
 
@@ -107,7 +112,7 @@ export class EmitterLightPool {
       const light = this.lights[i];
       const c = picked[i];
       if (!c) { light.intensity = 0; continue; }
-      const { intensity, distance } = emitterLight(c.size, c.charge);
+      const { intensity, distance } = emitterLight(c.size, c.charge, c.hood);
       light.position.copy(c.position);
       light.color.setHex(c.color);
       light.intensity = intensity;

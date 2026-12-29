@@ -121,11 +121,14 @@ export interface ShipVisual {
   blow?: FatalBlow & { t: number };
   /** Light inside the hull from a warhead that has just gone off in it; it dies away. */
   innerFlash?: number;
+  /** Combat time of the last close view. Batched or hidden armour cools on return. */
+  lastScarTime?: number;
   nextVent?: number;
   /** Wounds given to a hull that came into view already hurt (each tried once, wherever it fell). */
   scars?: number;
   /** Reaper damage response: its own seam materials (cloned with the tint). */
   seamMats?: THREE.MeshStandardMaterial[];
+  seamPower?: number[];
   /** Current level of detail. */
   lod: LodLevel;
   refit?: THREE.Group;
@@ -1202,7 +1205,7 @@ export class BattleView {
         if (charge > .02) {
           const sight = this.rig.mode === 'gunnery' && ship.id === (this.gunneryLockedShipId ?? this.followId);
           this.emitterLights.offer({ id: ship.id, charge, distanceSq: distanceSquared, size: lengthUnits,
-            color: stream ? 0xff2436 : v.built.glowColor,
+            hood: !!v.reaperRig, color: stream ? 0xff745e : v.built.glowColor,
             aperture: stream && !firing && !sight && onScreen ? charge : 0,
             position: v.built.group.localToWorld(v.built.muzzle.clone()) });
         }
@@ -1230,10 +1233,12 @@ export class BattleView {
       const hullFrac = ship.hull / ship.maxHull;
       if (!v.damage && hullFrac < DAMAGE_LEVELS[0] && ship.role !== 'fighter') this.ensureDamage(v);
       if (v.damage) this.showDamage(v, hullFrac, dt, level === 'full');
-      if (v.seamMats && v.reaperRig && hullFrac < DAMAGE_ONSET) {
-        // Reapers: the seams dim and drop out as power fails. Heat stays at the wounds.
-        const glow = reaperDamageGlow(hullFrac, sim.time, v.reaperRig.phase, this.damageGlow);
-        for (const mat of v.seamMats) { mat.color.copy(glow.seam); mat.emissive.copy(glow.seam); mat.emissiveIntensity = glow.seamIntensity; }
+      if (v.seamMats && v.seamPower && v.reaperRig) {
+        // Keep each model's own optics. Dim continuously from its authored
+        // intensity, including the first frame below the damage threshold.
+        const power = hullFrac >= DAMAGE_ONSET ? 1 :
+          reaperDamageGlow(hullFrac, sim.time, v.reaperRig.phase, this.damageGlow).seamIntensity / .9;
+        for (let i=0; i<v.seamMats.length; i++) v.seamMats[i].emissiveIntensity = v.seamPower[i] * power;
       }
     }
     this.instances.end();
@@ -1403,7 +1408,10 @@ export class BattleView {
       if (mesh.name === 'windows' || mesh.name === 'lights') lightMats.push({ mat, base: mat.emissiveIntensity });
       else if (mesh.name === 'engine') driveMats.push({ mat, base: mat.emissiveIntensity });
     });
-    if (v.reaperRig) v.seamMats = seamMats;
+    if (v.reaperRig) {
+      v.seamMats = seamMats;
+      v.seamPower = seamMats.map(mat => mat.emissiveIntensity);
+    }
     v.lightMats = lightMats; v.driveMats = driveMats;
     v.damage = damage;
     v.tinted = true;
@@ -1679,10 +1687,22 @@ export class BattleView {
     this.followDamage(v);
     const phase = Rng.hashString(ship.id) % 628 / 100;
     const look = damageLook(hullFrac, this.sim.time, phase);
-    u.uChar.value = Math.max(u.uChar.value, look.char);
-    v.innerFlash = (v.innerFlash ?? 0) * Math.exp(-dt * 2.2);
-    u.uInner.value = look.inner + v.innerFlash;
-    coolWounds(damage, dt, look.level >= 2 ? 0.16 : 0.03);
+    const reaper = ship.faction === 'reaper';
+    if (reaper) {
+      // No ship-wide heat, residual glow floor or old holes reigniting
+      // on a new hit. Only updateDying can start a spreading burn.
+      const now = this.plumeClock.seconds;
+      const elapsed = Math.max(dt, now - (v.lastScarTime ?? now));
+      v.lastScarTime = now;
+      u.uChar.value = u.uInner.value = 0;
+      v.innerFlash = 0;
+      coolWounds(damage, elapsed, 0, 3.6);
+    } else {
+      u.uChar.value = Math.max(u.uChar.value, look.char);
+      v.innerFlash = (v.innerFlash ?? 0) * Math.exp(-dt * 2.2);
+      u.uInner.value = look.inner + v.innerFlash;
+      coolWounds(damage, dt, look.level >= 2 ? 0.16 : 0.03);
+    }
     for (const { mat, base } of v.lightMats ?? []) mat.emissiveIntensity = base * look.lights;
     for (const { mat, base } of v.driveMats ?? []) mat.emissiveIntensity = base * look.drive;
     if (look.drive < 1) for (const gl of v.glows) (gl.material as THREE.SpriteMaterial).opacity *= look.drive;
@@ -1705,7 +1725,7 @@ export class BattleView {
       const width = length * rng.range(0.028, 0.05);
       const way = new THREE.Vector3(-Math.cos(round) * rng.range(0.2, 1), -Math.sin(round) * rng.range(0.2, 1), rng.range(-1.4, 1.4));
       if (at) {
-        const slot=addWound(damage, at, width, 0.25, way, width * rng.range(0.6, 3),
+        const slot=addWound(damage, at, width, reaper ? 0 : 0.25, way, width * rng.range(0.6, 3),
           new THREE.Vector3(Math.cos(round), Math.sin(round), 0));
         attachScar(damage,slot,v.built.group);
       }
@@ -1713,16 +1733,25 @@ export class BattleView {
     if (close && look.venting > 0 && wounds > 0 && this.sim.time >= (v.nextVent ?? 0)) {
       v.nextVent = this.sim.time + (0.5 + this.fxRng.next()) / look.venting;
       // What burns inside is blown out through one of the holes.
-      const w = u.uWounds.value[this.fxRng.int(0, MAX_WOUNDS)];
+      let index = this.fxRng.int(0, MAX_WOUNDS);
+      if (reaper) {
+        // Vents follow new heat. A distant view or a paused camera cut
+        // should never restart fire in a cold scar.
+        if (dt <= 0) return;
+        const heat = u.uWoundHeat.value;
+        for (let i=0; i<MAX_WOUNDS; i++) if (heat[i] > heat[index]) index = i;
+        if (heat[index] < .14) return;
+      }
+      const w = u.uWounds.value[index];
       if (w.w > 0) {
         const g = v.built.group;
-        const face=u.uWoundFace.value[u.uWounds.value.indexOf(w)];
+        const face=u.uWoundFace.value[index];
         const out = this.tmpC.set(face.x,face.y,face.z);
         if (out.lengthSq() < 1e-8) out.set(w.x,w.y,0);
         if (out.lengthSq() < 1e-8) out.set(0, 1, 0);
         out.normalize().applyQuaternion(g.quaternion);
         const at = new THREE.Vector3(w.x, w.y, w.z).applyQuaternion(g.quaternion).add(g.position);
-        this.effects.vent(at, out, Math.max(w.w * 1.6, length * 0.04), this.tmpD.set(ship.vel.x, ship.vel.y, ship.vel.z).multiplyScalar(KM));
+        this.effects.vent(at, out, reaper ? w.w * .84 : Math.max(w.w * 1.6, length * 0.04), this.tmpD.set(ship.vel.x, ship.vel.y, ship.vel.z).multiplyScalar(KM));
         u.uWoundHeat.value[u.uWounds.value.indexOf(w)] = 1;
       }
     }
@@ -2106,7 +2135,7 @@ export class BattleView {
             if (v && !v.removed && e.hullDamage > 0) {
               this.woundAt(v, surface, e.hullDamage);
               this.noteBlow(v, 'nuclear', surface, this.tmpD.copy(outward).negate());
-              if (v.damage) v.innerFlash = Math.max(v.innerFlash ?? 0, 1.5);
+              if (v.damage && t.faction !== 'reaper') v.innerFlash = Math.max(v.innerFlash ?? 0, 1.5);
             }
             this.effects.externalDetonation(surface, outward, e.damage, e.hullDamage, length, new THREE.Vector3(t.vel.x, t.vel.y, t.vel.z).multiplyScalar(KM),
               this.hullAnchor(t.id), this.detonationDetail(surface, e.damage));
@@ -2174,11 +2203,11 @@ export class BattleView {
           if (visual && visual.built.group.visible) {
             if (!projected) this.woundAt(visual, entry, Math.max(e.internalDamage, ship.maxHull * 0.02));
             this.noteBlow(visual, 'nuclear', entry, this.tmpD.copy(centre).sub(entry));
-            if (visual.damage) visual.innerFlash = Math.max(visual.innerFlash ?? 0, 2.5);
+            if (visual.damage && ship.faction !== 'reaper') visual.innerFlash = Math.max(visual.innerFlash ?? 0, 2.5);
             if (visual.blow && !ship.alive && e.internalDamage>0) visual.blow.internalKill=true;
           }
           this.effects.internalDetonation(entry, centre, e.payloadDamage, e.internalDamage, length, new THREE.Vector3(ship.vel.x, ship.vel.y, ship.vel.z).multiplyScalar(KM),
-            this.hullAnchor(ship.id), this.detonationDetail(centre, e.payloadDamage));
+            this.hullAnchor(ship.id), this.detonationDetail(centre, e.payloadDamage), ship.faction === 'reaper' && ship.alive);
           this.breaches.internal(e, entry, centre, ship, visual?.built.group);
           break;
         }

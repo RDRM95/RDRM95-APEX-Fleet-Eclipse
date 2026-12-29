@@ -105,3 +105,12 @@
   .go-sidebar {grid-template-columns:1fr; grid-template-rows:auto minmax(0,1fr) auto}
   .go-prompt {flex-wrap:wrap}
 }
+.go-route {
+  border-top:1px solid var(--go-line); border-left:3px solid currentColor;
+  background:#113449; color:#98edff; padding:.61em 1.14em;
+  font:500 .95em/1.38 var(--mono); font-variant-numeric:tabular-nums;
+}
+.go-route.go-late {background:#362a25; color:#ffc283}
+@media (max-height:570px),(max-width:635px) {
+  .go-route {padding:.42em .8em; font-size:.83em}
+}

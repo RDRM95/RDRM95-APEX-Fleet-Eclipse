@@ -16,7 +16,7 @@ import { KM } from './geometry';
 import { HullBarriers } from './barriers';
 import { breakupVelocity } from './breakup';
 import { FragmentBatch, SparkBatch } from './effectBatches';
-import { NuclearDetonations, planDetonation, type DetonationMoment } from './nuclear';
+import { NuclearDetonations, contactFlash, planDetonation, type DetonationMoment } from './nuclear';
 import { Wrecks } from './wrecks';
 import { eclipseEnabled } from './eclipse';
 import type { BattleEvent } from '@/simulation/types';
@@ -585,10 +585,14 @@ export class EffectsSystem {
    * drawn; nothing is drawn outside the hull but the light that gets out of it.
    */
   internalDetonation(entry: THREE.Vector3, centre: THREE.Vector3, payloadDamage: number, hullDamage: number, targetLength: number, velocity = new THREE.Vector3(),
-    anchor?: () => THREE.Vector3 | undefined, detail = 1): void {
+    anchor?: () => THREE.Vector3 | undefined, detail = 1, contactOnly = false): void {
     const plan = planDetonation('internal', payloadDamage, targetLength, hullDamage);
     const outward = entry.clone().sub(centre);
     if (outward.lengthSq() < 1e-9) outward.set(0, 0, -1);
+    if (contactOnly) {
+      this.nuclear.detonate(contactFlash(plan, targetLength), entry, outward, velocity, anchor, detail);
+      return;
+    }
     const depth = 0.3 + 0.1 * plan.tier;
     this.nuclear.detonate(plan, entry.clone().lerp(centre, depth), outward, velocity, anchor, detail);
   }

@@ -1,5 +1,13 @@
 # Changelog
 
+## Eclipse 12 · Carapace · 1.11.0 preview
+
+- Confined live Reaper heating to fresh impacts. Narrower torn edges cool to solid scars even after a camera cut. Cold wounds stay dark during later hits. Core failures retain their destruction animation.
+- Reduced reflected eye light around the hood. Preserved the bright aperture and cooled the original seams smoothly as hull integrity falls.
+- Changed the surviving Reaper internal flash to a depth-tested contact. Empty detonation batches skip GPU uploads.
+- Added estimated street routes and time to cover in Vancouver squad orders. Delayed arrivals are flagged against the objective clock.
+- Added an independent, offline Godot replay of the first 20 seconds of Joint Relief, with the main walk animated from the APEX rig. No engine dependencies were added to the browser game.
+
 ## Eclipse 11 · Halo Relief · 1.10.0 preview
 
 - Added optional UNSC and Covenant allies to Vancouver in Prime APEX. Load Joint Relief or combine eight air and orbital classes with your own formations.

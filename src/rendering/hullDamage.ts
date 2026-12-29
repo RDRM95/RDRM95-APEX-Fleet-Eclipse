@@ -221,7 +221,9 @@ float hdEdge = 0.0;
     if (d > 2.1) continue;
     // Keep the dominant strike normal. Its pressure-cell frame and all
     // torn edges are hull-locked, even on a sharply angled plate.
-    d = max(d * (1.16 + (n - .5) * .95 * (1. - uOrganic)), abs(depth) / w.w * 4.15);
+    // On the carapace the outer stain can span several scales, but
+    // the exposed interior belongs to one face of the struck plate.
+    d = max(d * mix(1.16 + (n - .5) * .95, 1.56, uOrganic), abs(depth) / w.w * 4.15);
     if (d < nearest) {
       nearest = d;
       facing = face.xyz;
@@ -350,7 +352,11 @@ float hdEdge = 0.0;
       hdMetal *= 1. - .96 * hollow;
       float border = max(torn * (.72 + .16 * mantle), .27 * wall);
       float incandescent = border * (.19 + .75 * crust + .41 * fuel);
-      float hot = (temper + .22 * ember) * incandescent * edgeHeat;
+      // A bright narrow lip, followed by a dark fracture. At low
+      // heat the hot area recedes faster than the charcoal stain.
+      float band = 1. - smoothstep(.024, .115 + .4 * feather, abs(d - .55));
+      float hot = (temper * (.32 + .68 * temper) + .22 * ember)
+                * incandescent * (.38 + .62 * band) * edgeHeat;
       hdGlow = min(1.36, max(heat * exposed, hot) * (1. - uCrumble) + hdGlow * (.22 - .2 * hollow));
     }
   }

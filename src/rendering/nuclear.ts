@@ -43,6 +43,8 @@ export const FLASH_SECONDS = 0.09;
 export const PENETRATION_DELAY = [0.12, 0.14, 0.17, 0.2, 0.24] as const;
 
 export interface DetonationPlan {
+  /** Only the visible impact site can flash through surviving armour. */
+  contactOnly?: boolean;
   /** Failure within a drive housing, with no stand-off from the hull. */
   drive?: boolean;
   kind: DetonationKind;
@@ -111,6 +113,20 @@ export function planDetonation(kind: DetonationKind, payload: number, targetLeng
     exposure: { dip: [0, 0, 0.12, 0.3, 0.55][tier], recovery: 0.5 + 0.25 * tier },
     shake: [0, 0, 0.05, 0.14, 0.3][tier],
     streak: tier >= 3,
+  };
+}
+
+/** Keep the timing and sound cue. The attached surface vent owns the
+ * hot ejecta, so no second glow is drawn through the back of a Reaper. */
+export function contactFlash(plan: DetonationPlan, length: number): DetonationPlan {
+  const radius = Math.min(plan.radius, .059 * length);
+  return {
+    ...plan, contactOnly: true, radius,
+    flash: { radius, intensity: Math.min(plan.flash.intensity, 1.55) },
+    pulses: 1, ember: 0, streak: false, cloud: undefined,
+    light: { ...plan.light, intensity: 0 },
+    rays: { ...plan.rays, count: 0 },
+    fragments: { count: Math.min(6,plan.fragments.count), speed: radius * 2.6 },
   };
 }
 
@@ -295,7 +311,13 @@ class PartBatch {
   }
   commit(): void {
     this.mesh.geometry.instanceCount = this.used;
-    for (const attribute of this.attributes) attribute.needsUpdate = true;
+    this.mesh.visible = this.used > 0;
+    if (!this.used) return;
+    for (const attribute of this.attributes) {
+      attribute.clearUpdateRanges();
+      attribute.addUpdateRange(0, this.used * STRIDE);
+      attribute.needsUpdate = true;
+    }
   }
 }
 
@@ -372,7 +394,7 @@ export class NuclearDetonations {
       // Inside the hull: seen through it for as long as it is white-hot, then only where it has come out.
       for (let pulse = 0; pulse < plan.pulses; pulse++) {
         const age = -pulse * 0.11, shift = pulse === 0 ? offset : offset.clone().addScaledVector(moment.outward, -plan.radius * 0.9 * pulse);
-        this.add(FLASH, shift, hold, plan.flash.radius * 0.5, plan.flash.radius, FLASH_SECONDS * (1.2 + 0.4 * plan.tier), plan.flash.intensity * flash, true, undefined, 0, age);
+        this.add(FLASH, shift, hold, plan.flash.radius * 0.5, plan.flash.radius, FLASH_SECONDS * (1.2 + 0.4 * plan.tier), plan.flash.intensity * flash, !plan.contactOnly, undefined, 0, age);
       }
       if (plan.ember > 0) this.add(EMBER, offset, hold, plan.radius * 1.1, plan.radius * 0.7, plan.ember, 1.3, true);
       for (let i = 0; i < plan.rays.count; i++) {

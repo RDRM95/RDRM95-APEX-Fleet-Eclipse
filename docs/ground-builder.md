@@ -46,6 +46,12 @@ Open **Squad orders** on the Vancouver defence panel. Time pauses. Select a squa
 
 Close orders to continue. A battle that was already paused stays paused. **Edit layout** ends this run after confirmation and restores the starting setup. **Edit deployment** does the same from results. Replay restarts from the original seed without recording your manual orders.
 
+## Street routes in Build 12
+
+In **Squad orders**, select one or more moving teams. Once the simulation confirms the destination, the map draws estimated street routes to the cover positions that the teams reserved. The strip below the map shows distance, time to cover and remaining battle time. For a group the longest route and slowest arrival can belong to different teams. An amber warning flags a late arrival.
+
+Estimates use current speed, detours and a half-second allowance for deploying cover. A later hit can delay a squad. **Hold position** cancels its move. **Seek cover** lets the simulation choose nearby cover without an explicit player destination.
+
 ## Performance limits
 
 Each deployment allows **96 ground units**, including up to **48 four-person Marine squads**, **12 Aurora towers** and **32 of each other type**. All rover variants share one limit of 32 and both Marine variants share the 48-squad limit. Ground vehicles remain at their chosen positions. The renderer prioritizes the watched team among four detailed squads. Other nearby teams share a simpler batched model. Navigation runs on new orders. The orders panel reuses a cached city map and suspends the underlying 3D draw while paused.
