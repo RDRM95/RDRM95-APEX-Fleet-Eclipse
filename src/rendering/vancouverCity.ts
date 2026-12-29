@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { groundRadius, type GroundPlan } from '@/simulation/groundPlan';
+import { HALO_ROVERS, groundRadius, type GroundPlan } from '@/simulation/groundPlan';
 import type { ShipState } from '@/simulation/types';
 import { GUARD_SPECS, guardKind } from '@/simulation/homeGuard';
 import { CITY_SITES, grounded } from '@/simulation/vancouver';
@@ -560,7 +560,7 @@ export class VancouverCity {
     if(plan){
       for(const post of plan.units){
         // Use the original order, even on replay after a squad has moved.
-        const x=post.x*10,z=post.z*10,r=groundRadius(post.kind)*10;
+        const x=post.x*10,z=post.z*10,r=groundRadius(post.kind,post.variant)*10;
         if(post.kind==='infantry'){
           // One possible occupied block between the squad and the nearest
           // road. Leave neighbouring blocks intact on both sides of a lane.
@@ -573,7 +573,7 @@ export class VancouverCity {
         this.installations.push({x,z,r,height:tower?2.6:1.25*r});
         // The podium's half diagonal is 93 m. Reserve room for the longest
         // barrel to traverse as well as the octagonal pad, which fits inside r.
-        reserve(x,z,post.kind==='tower'?2.49:.93+Math.max(r,GUARD_SPECS[post.kind].lengthKm*8.5));
+        reserve(x,z,post.kind==='tower'?2.49:.93+Math.max(r,(post.variant?HALO_ROVERS[post.variant]:GUARD_SPECS[post.kind]).lengthKm*8.5));
         if(!tower)pads.push({x,z,diameter:1.84*r,yaw:post.yaw});
       }
     }else{

@@ -1,4 +1,4 @@
-import { groundPreset, readGroundSetup, planCost, type GroundSetup } from '@/scenarios/groundBattle';
+import { groundPreset, haloPreset, readGroundSetup, planCost, type GroundSetup } from '@/scenarios/groundBattle';
 import { el } from '../dom';
 
 const key='apex.ground.layouts.v1';
@@ -80,6 +80,7 @@ export function groundLibrary(current:GroundSetup,apply:(setup:GroundSetup)=>voi
     el('section',{},[
       ...(['west','east','harbour'] as const).map((area,i)=>button(['West End','East Bank','Harbour'][i],
         ()=>load(groundPreset(current.seed,area)))),
+      button('Halo · Joint relief',()=>load(haloPreset(current.seed))),
       button('Empty map',()=>load({...current,name:'New defence',plan:{...current.plan,units:[]}})),
       draft&&JSON.stringify(draft)!==JSON.stringify(current)?button('Last draft',()=>load(draft)):null,
     ]),

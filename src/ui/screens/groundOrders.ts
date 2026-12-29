@@ -6,7 +6,7 @@ import type { ShipState } from '@/simulation/types';
 import { cityGun, grounded } from '@/simulation/vancouver';
 import type { BattleController } from '../app';
 import { el, fmtTime } from '../dom';
-import { CONTACT } from '../sol';
+import { CONTACT, groundIcon } from '../sol';
 import { GroundMap, inside, insignia, type Box } from './groundMap';
 import './groundOrders.css';
 
@@ -54,8 +54,9 @@ function ordersPanel(ctrl:BattleController,dispose:()=>void){
     const number=String(i+1).padStart(2,'0');
     const row=el('button',{class:'go-unit','data-squad':i+1,onclick:(e:MouseEvent)=>select(s,e.shiftKey),
       onmouseenter:()=>highlight(s),onmouseleave:()=>highlight()},[
-      insignia('infantry'),el('b',{},'Squad '+number),el('em',{},group?'G'+group:''),status,health,
+      insignia(groundIcon('infantry',s.groundVariant)),el('b',{},(s.groundVariant?'UNSC ':'Squad ')+number),el('em',{},group?'G'+group:''),status,health,
     ]);
+    if(s.groundVariant)row.querySelector('i')!.style.color=CONTACT.unscSquad.tint;
     roster.append(row);
     return {s,row,group,status,health,number,goal:s.command};
   });
@@ -249,7 +250,7 @@ function ordersPanel(ctrl:BattleController,dispose:()=>void){
       }else{
         const kind=cityGun(s)?'tower':groundUnit(s);
         if(kind&&kind!=='infantry'){
-          g.globalAlpha=.55;map.mark(g,{kind,...s.pos});g.globalAlpha=1;
+          g.globalAlpha=.55;map.mark(g,{kind,variant:s.groundVariant,...s.pos});g.globalAlpha=1;
         }
       }
     }
@@ -265,8 +266,8 @@ function ordersPanel(ctrl:BattleController,dispose:()=>void){
     for(const {s,number} of rows)if(live(s)){
       const active=selected.has(s)||s===hover;
       const state=s.squadStatus;
-      const tint=state==='cover'?CONTACT.infantry.tint:state==='blocked'||state==='exposed'?'#ffb86b':'#7ae4ff';
-      map.mark(g,{kind:'infantry',...s.pos},active,tint);
+      const tint=state==='cover'?CONTACT[groundIcon('infantry',s.groundVariant)].tint:state==='blocked'||state==='exposed'?'#ffb86b':'#7ae4ff';
+      map.mark(g,{kind:'infantry',variant:s.groundVariant,...s.pos},active,tint);
       if(active&&(selected.size<=4||map.scale>330||s===hover)){
         const {x,y}=map.point(s.pos);
         g.fillStyle='#071628';g.fillRect(x+12,y-9,22,17);

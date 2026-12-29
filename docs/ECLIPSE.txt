@@ -1,5 +1,5 @@
 APEX FLEET   /   ECLIPSE
-1.9.0   •   Build 10   •   Preview   •   {revision}
+1.10.0   •   Build 11   •   Preview   •   {revision}
 
 PLAY
 Extract into a separate folder. Close any running Eclipse launcher.
@@ -8,6 +8,15 @@ This preview runs the verified bundled player only. For automatic updates
 double-click PLAY_ECLIPSE.cmd in the Eclipse live folder instead.
 Both use the same browser storage at http://127.0.0.1:5196/
 Export your saves in Settings before switching. Press F11 for full screen.
+
+VANCOUVER   /   HALO RELIEF
+Choose Sol defence, Vancouver, Ground builder, Halo, Load joint relief.
+Launch to fight alongside both relief wings. Use Squad orders to move
+UNSC Marines. The Kestrel and Veil hold their deployment positions.
+Press Y and choose Flyby to cycle through the air support.
+For a custom layout, select UNSC or Covenant in the Halo tab and
+place units, paint formations or change the aircraft and ships.
+These optional allies are available in the Prime APEX sandbox.
 
 VANCOUVER   /   GROUND BUILDER
 Choose Sol defence, Vancouver, Ground builder. Fleet Builder also links

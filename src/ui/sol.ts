@@ -1,11 +1,20 @@
+import type { GroundKind, GroundVariant } from '@/simulation/groundPlan';
 import type { BattleConfig, ShipState } from '@/simulation/types';
 import { groundUnit, type GroundUnit } from '@/simulation/homeGuard';
 import { cityGun } from '@/simulation/vancouver';
 import { isSurfaceGun } from '@/simulation/surface';
 
-export type Post = GroundUnit | 'tower' | 'teraton' | 'station' | 'platform' | 'torpedo';
+export type HaloPost='unscSquad'|'kestrel'|'veil';
+export function groundIcon(kind:GroundKind,variant?:GroundVariant): GroundKind|HaloPost {
+  if(variant==='unsc')return kind==='infantry'?'unscSquad':'kestrel';
+  return variant==='covenant'?'veil':kind;
+}
+export type Post = HaloPost | GroundUnit | 'tower' | 'teraton' | 'station' | 'platform' | 'torpedo';
 export type DotRole = Post | 'fleet' | 'hostile';
 export const CONTACT: Record<DotRole, { name:string; tint:string }> = {
+  unscSquad: { name:'UNSC Marines', tint:'#ffe194' },
+  kestrel: { name:'UNSC Kestrel', tint:'#e1eca4' },
+  veil: { name:'Covenant Veil', tint:'#e5a3ff' },
   infantry: { name:'Marine squad', tint:'#c9ff80' },
   tower: { name:'Aurora tower', tint:'#fff3cf' },
   teraton: { name:'Teraton gun', tint:'#fff3cf' },
@@ -27,10 +36,11 @@ export function solTheatre(config: Pick<BattleConfig,'worldState'|'environment'>
   if (ws?.orbitalLocation === 'luna_orbit' && config.environment === 'deep_space') return 'luna';
   if (ws?.defence_grid === 'orbital' && config.environment === 'earth_orbit') return 'orbit';
 }
-export function postKind(s: Pick<ShipState,'fleetId'|'classId'>): Post | undefined {
+export function postKind(s: Pick<ShipState,'fleetId'|'classId'|'groundVariant'>): Post | undefined {
   if (cityGun(s)) return 'tower';
   if (isSurfaceGun(s.classId)) return 'teraton';
-  return groundUnit(s);
+  const kind=groundUnit(s);
+  if(kind)return groundIcon(kind,s.groundVariant);
 }
 export function orbitalPost(classId:string): Post | undefined {
   switch(classId) {

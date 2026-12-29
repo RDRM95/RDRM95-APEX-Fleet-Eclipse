@@ -4,13 +4,19 @@ Choose **Sol defence → Vancouver → Ground builder**. The selected garrison a
 
 ![A Marine arc on the east bank and a second arc being previewed in the west](vancouver-ground-builder.jpg)
 
+## Try Joint Relief
+
+Choose **Halo → Load joint relief** or import [Joint-Relief.ground.json](Joint-Relief.ground.json). Both factions are allies. Select **UNSC** or **Covenant** in the Halo tab to place or paint teams and vehicles. Adjust the air groups independently. Ground points cover the ground units alone. The two new vehicles hold their positions. Use **Squad orders** on UNSC Marines as you would on other squads.
+
+[Field guide, unit caps, visual references and plans](halo-surface.md)
+
 ## Try Twin Shores
 
 Open **Layouts → Import JSON** and choose [Twin-Shores.ground.json](Twin-Shores.ground.json) from the docs folder of the GitHub download. This seed 42 defence costs 1,990 of 2,000 points. Six painted formations add 36 squads to the 20 installations and vehicles along the two banks. Open **Squad orders**, choose a Marine team, then **Same group** to move its entire six-team formation.
 
 ## Build a defence
 
-1. Choose a unit in **Deploy** and click land to place it. **Clear** empties the ground roster and keeps the forces. **Layouts** includes three district presets. The grid covers a 5.4 × 3.9 km area. Shorelines, landmarks and large installations need clearance.
+1. Choose a unit in **Deploy** and click land to place it. **Clear** empties the ground roster and keeps the forces. **Layouts** includes three district presets and Joint Relief. The grid covers a 5.4 × 3.9 km area. Shorelines, landmarks and large installations need clearance.
 2. Select **Paint**, choose a spacing in metres, then drag across the map. **Line** joins the endpoints. **Arc** bows to one side, so reverse your drag to bend the other way. **Ranks** paints two rows. **Trace** follows the pointer. Snap to streets is optional. Only green placements commit when you release.
 3. Click **Select** and drag any member to move a painted group. Shift-click toggles one member. Drag a box for a custom selection. Group, ungroup, rotate, duplicate or mirror it across the inlet. The whole selection must fit. If one post is blocked, the original formation stays put.
 4. Open **Forces** to set the Alliance escort, fighters, walkers, airborne assault, objective and seed. **Walkers** shows their starting positions. Machines arriving from outside the district appear at the northern edge. The largest triangle marks the walking capital.
@@ -42,7 +48,7 @@ Close orders to continue. A battle that was already paused stays paused. **Edit 
 
 ## Performance limits
 
-Each deployment allows **96 ground units**, including up to **48 four-person Marine squads**, **12 Aurora towers** and **32 of each other type**. Ground vehicles remain at their chosen positions. The renderer prioritizes the watched team among four detailed squads. Other nearby teams share a simpler batched model. Navigation runs on new orders. The orders panel reuses a cached city map and suspends the underlying 3D draw while paused.
+Each deployment allows **96 ground units**, including up to **48 four-person Marine squads**, **12 Aurora towers** and **32 of each other type**. All rover variants share one limit of 32 and both Marine variants share the 48-squad limit. Ground vehicles remain at their chosen positions. The renderer prioritizes the watched team among four detailed squads. Other nearby teams share a simpler batched model. Navigation runs on new orders. The orders panel reuses a cached city map and suspends the underlying 3D draw while paused.
 
 ## Ideas worth testing
 

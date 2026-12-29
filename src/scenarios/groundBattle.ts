@@ -1,17 +1,20 @@
+import { addHaloSupport, editHaloSupport, hasHaloEscort, readHaloSupport, type HaloSupport } from './haloSurface';
 import { getShipClass } from '@/data/ships';
 import { buildScenario } from './index';
 import type { BattleConfig } from '@/simulation/types';
-import { groundUnit, groundPoints, GUARD_LABEL, GUARD_SITES, type Garrison } from '@/simulation/homeGuard';
+import { groundUnit, groundPoints, groundLabel, GUARD_SITES, type Garrison } from '@/simulation/homeGuard';
 import { CITY_SITES } from '@/simulation/vancouver';
 import { squadSites, type District } from '@/simulation/sectorDefence';
-import { GROUND_CAP, GROUND_KINDS, siteError, type GroundPlan, type GroundPost, type GroundKind } from '@/simulation/groundPlan';
+import { HALO_ROVERS, type GroundVariant, GROUND_CAP, GROUND_KINDS, siteError, type GroundPlan, type GroundPost, type GroundKind } from '@/simulation/groundPlan';
 
-export const unitName=(kind:GroundKind)=>kind==='tower'?'Aurora tower':GUARD_LABEL[kind];
-export const price=(kind:GroundKind)=>{
+export const unitName=(kind:GroundKind,variant?:GroundVariant)=>
+  kind==='tower'?'Aurora tower':groundLabel(kind,variant);
+export const price=(kind:GroundKind,variant?:GroundVariant)=>{
+  if(variant&&kind==='rover')return HALO_ROVERS[variant].points;
   const points=getShipClass('alliance_defence_platform').pointValue;
   return kind==='tower'?points:groundPoints(kind,points);
 };
-export const planCost=(units:readonly GroundPost[])=>units.reduce((n,u)=>n+price(u.kind),0);
+export const planCost=(units:readonly GroundPost[])=>units.reduce((n,u)=>n+price(u.kind,u.variant),0);
 
 export const AIRCRAFT=[
   ['alliance_dreadnought','Dreadnoughts',12],['alliance_cruiser','Cruisers',24],
@@ -26,6 +29,7 @@ export interface GroundSetup {
   seed:number;
   plan:GroundPlan;
   forces:number[];
+  halo?:HaloSupport;
 }
 
 export function groundPreset(seed:number,district:District='west',garrison:Garrison='apex'):GroundSetup {
@@ -40,8 +44,25 @@ export function groundPreset(seed:number,district:District='west',garrison:Garri
   return {version:1,name:'Vancouver defence',seed,plan:{units,objective:'hold'},forces:[...defaultForces]};
 }
 
-export function launchIssue({forces,plan}:GroundSetup):string|undefined {
-  if(!forces.slice(0,3).some(Boolean)) {
+/** A small coalition showcase. Preserve the standard garrison and make
+ * room in the air for the two relief wings. Teams share the squad cap. */
+export function haloPreset(seed:number):GroundSetup {
+  const s=groundPreset(seed,'harbour');
+  s.name='Burrard Inlet · Joint relief';
+  s.forces=[2,3,4,0,1,8,2,9];
+  s.halo={unsc_longsword:4,unsc_paris:1,covenant_seraph:4,covenant_sdv:1};
+  for(let i=0;i<5;i++){
+    s.plan.units.push({kind:'infantry',variant:'unsc',x:-2.2+i*.17,z:.7425,group:1,yaw:.22});
+  }
+  for(let i=0;i<3;i++){
+    s.plan.units.push({kind:'rover',variant:'unsc',x:-2.2275+i*.22,z:.0825,group:2,yaw:.36});
+    s.plan.units.push({kind:'rover',variant:'covenant',x:1.7875+i*.22,z:.0825,group:3,yaw:-.36});
+  }
+  return s;
+}
+
+export function launchIssue({forces,plan,halo}:GroundSetup):string|undefined {
+  if(!forces.slice(0,3).some(Boolean)&&!hasHaloEscort(halo)) {
     if(plan.objective!=='hold') return 'Add a mobile escort to protect the evacuation';
     if(!plan.units.length) return 'Deploy a ground force or a mobile escort';
   }
@@ -67,9 +88,10 @@ export function readGroundSetup(value:unknown):GroundSetup {
   for(const u of data.plan.units) {
     if(!u || !GROUND_KINDS.includes(u.kind) || !Number.isFinite(u.x) || !Number.isFinite(u.z) ||
       !Number.isFinite(u.yaw) || !Number.isSafeInteger(u.group) || u.group<0 || u.group>1e6 || siteError(u,units)) fail();
-    units.push({x:u.x,z:u.z,kind:u.kind,yaw:u.yaw,group:u.group});
+    units.push({x:u.x,z:u.z,kind:u.kind,...(u.variant?{variant:u.variant}:{}),yaw:u.yaw,group:u.group});
   }
-  return {version:1,name:data.name.trim().slice(0,48)||'Vancouver defence',seed:data.seed,forces:[...data.forces],plan:{units,budget,objective,holdSeconds}};
+  const halo=readHaloSupport(data.halo);
+  return {version:1,...(halo?{halo}:{}),name:data.name.trim().slice(0,48)||'Vancouver defence',seed:data.seed,forces:[...data.forces],plan:{units,budget,objective,holdSeconds}};
 }
 
 const airFleet=(i:number)=>i<4?'van-guard':i<6?'van-ground':'van-sky';
@@ -91,7 +113,7 @@ export function groundBattle(input:GroundSetup):BattleConfig {
     const kind=fleet.id==='van-grid'?'tower':groundUnit({fleetId:fleet.id});
     if(kind){
       const posts=setup.plan.units.filter(p=>p.kind===kind);
-      const names=posts.map((_,i)=>unitName(kind)+' '+String(i+1).padStart(2,'0'));
+      const names=posts.map((u,i)=>unitName(kind,u.variant)+' '+String(i+1).padStart(2,'0'));
       fleet.ships=posts.length?[{classId:'alliance_defence_platform',count:posts.length,names}]:[];
     } else {
       for(const ship of fleet.ships) {
@@ -102,10 +124,15 @@ export function groundBattle(input:GroundSetup):BattleConfig {
     }
   }
   config.fleets=config.fleets.filter(f=>f.ships.length);
+  if(setup.halo||setup.plan.units.some(p=>p.variant)){
+    config.worldState.halo_surface='allied';
+    config.alternateHistory=true;
+    addHaloSupport(config,setup.halo);
+  }
   return config;
 }
 
 export function editGroundBattle(config:BattleConfig):GroundSetup {
   const forces=AIRCRAFT.map(([id],i)=>config.fleets.find(f=>f.id===airFleet(i))?.ships.find(s=>s.classId===id)?.count??0);
-  return readGroundSetup({version:1,name:config.name,seed:config.seed,plan:config.groundPlan,forces});
+  return readGroundSetup({version:1,name:config.name,seed:config.seed,plan:config.groundPlan,halo:editHaloSupport(config),forces});
 }

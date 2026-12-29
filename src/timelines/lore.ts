@@ -9,7 +9,8 @@ export const isShipAllowedInRules = (ship: ShipClassDef, rules: RuleSet): boolea
 /** Validate at the simulation boundary too: saved/hand-built configs must not
  * bypass the roster restriction merely by avoiding the builder screen. */
 export function assertLoreCompatible(config: BattleConfig): void {
-  if (config.rules.category === 'canon' && config.fleets.some(f => isCrossoverFaction(f.faction))) {
+  if ((config.rules.category === 'canon' || config.rules.strictLore) &&
+      (config.fleets.some(f => isCrossoverFaction(f.faction)) || config.groundPlan?.units.some(p=>p.variant))) {
     throw new Error('Crossover fleets require an AU timeline. Choose Multiverse Crossover — Sandbox.');
   }
   if (config.rules.category === 'canon' && config.fleets.some(f => isSandboxFaction(f.faction))) {

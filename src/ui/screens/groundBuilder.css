@@ -39,7 +39,7 @@
   border-color:#1e394e;letter-spacing:normal;
 }
 .gb-list>[data-unit][aria-pressed=true]{border-color:var(--tint);box-shadow:inset 3px 0 var(--tint);background:#1a3744}
-.gb-list i{border:1px solid color-mix(in srgb,var(--tint) 35%,transparent);color:var(--tint);background:#06121e;width:2.8em;height:2.8em;display:grid;place-items:center;clip-path:polygon(16% 0,100% 0,100% 84%,84% 100%,0 100%,0 16%)}
+.gb-list>[data-unit] i{border:1px solid color-mix(in srgb,var(--tint) 35%,transparent);color:var(--tint);background:#06121e;width:2.8em;height:2.8em;display:grid;place-items:center;clip-path:polygon(16% 0,100% 0,100% 84%,84% 100%,0 100%,0 16%)}
 .gb-list svg{width:65%}
 .gb-list b,.gb-controls b{font:500 1.14em var(--head);letter-spacing:.02em;color:#f0faff}
 .gb-list small,.gb-saved small {display:block;margin-top:.16em;font:.79em var(--mono);color:#9dbece}
@@ -99,7 +99,7 @@
  #ui .ground-builder{font-size:13px}
  .gb-list{padding:.46em}
  .gb-list>[data-unit]{min-height:0;padding:.31em .6em;margin-bottom:.3em}
- .gb-list i{height:2.35em;width:2.35em}
+ .gb-list>[data-unit] i{height:2.35em;width:2.35em}
  .gb-totals{padding:.54em 1em}
  .gb-controls{padding:.5em .6em;gap:.35em;min-height:3.5em}
  .gb-controls button,.gb-tools button{padding:.38em .6em}
@@ -120,3 +120,41 @@
 .gb-forces .gb-duration input[type=number]{width:4em}
 .gb-tools .gb-recon[aria-pressed=true]{border-color:#a3554c;color:#ffae9a;box-shadow:none;background:#381f27}
 @media(max-width:850px){.gb-tools{padding:.42em;gap:.16em}.gb-tools button{min-width:0}}
+
+/* The Halo palette uses the same static portraits as Shipyard. */
+.ground-builder aside nav button{padding-inline:.33em}
+.ground-builder aside nav [data-ground-tab=Halo]{color:#ffda97}
+.ground-builder aside nav .has-halo::after{content:' •';color:#ffca74}
+.gb-factions {display:grid;grid-template-columns:1fr 1fr;gap:.32em}
+.gb-factions button {display:flex;justify-content:space-between;align-items:center;padding:.54em .72em;
+  font:500 1.05em var(--head);letter-spacing:.055em;text-transform:uppercase}
+.gb-factions button small{margin:0;color:var(--detachment)}
+.gb-factions [data-detachment=unsc]{--detachment:#e1eca4}
+.gb-factions [data-detachment=covenant]{--detachment:#e5a3ff}
+.gb-factions button[aria-pressed=true]{color:var(--detachment);background:color-mix(in srgb,var(--detachment) 11%,#0c1f30);
+  border-color:color-mix(in srgb,var(--detachment) 60%,#102434);box-shadow:inset 0 -2px var(--detachment)}
+.gb-allied {color:#95c7df;text-transform:uppercase;letter-spacing:.16em;font:500 .9em var(--head);margin:1em .2em .57em}
+.gb-wing [data-air] {display:grid;grid-template-columns:minmax(3.45em, .9fr) 1.5fr 5.45em;align-items:center;gap:.32em;
+  border-bottom:1px solid #214059;padding:.5em .22em;min-height:3.8em}
+.gb-wing [data-air].deployed{background:linear-gradient(90deg,#1a425770,transparent)}
+.gb-wing [data-air] span b{display:block;font-size:1.01em;line-height:1.07;letter-spacing:.005em}
+.gb-wing [data-air] .hull-portrait {width:100%}
+.gb-wing [data-air]>div {display:flex;height:2.1em}
+.gb-wing [data-air] button {padding:0;width:1.55em;font:400 1.05em var(--sans)}
+.gb-wing [data-air] input[type=number]{width:2.5em;padding:0 .04em;border-radius:0;text-align:center}
+.gb-relief {display:grid;gap:.35em;text-align:center;margin-top:.85em}
+.gb-relief button {border-color:#ad8657;color:#ffcf91;background:#2d2921;font-size:1.07em}
+.gb-relief small {font:.89em var(--sans)}
+@media(max-height:770px){
+ .gb-allied{margin:.65em .2em .33em}
+ .gb-wing [data-air]{padding-block:.34em;min-height:3.24em}
+ .gb-factions button{padding-block:.4em}
+}
+@media(max-height:620px){
+ .gb-wing [data-air]{min-height:0;padding-block:.21em}
+ .gb-relief{margin-top:.37em}
+ .gb-relief button{padding:.25em}
+ .gb-factions button{padding-block:.28em}
+ .gb-allied{margin-block:.4em .25em}
+ .gb-list>[data-unit][data-unit=kestrel],.gb-list>[data-unit][data-unit=unscSquad],.gb-list>[data-unit][data-unit=veil]{min-height:0;padding-block:.15em}
+}

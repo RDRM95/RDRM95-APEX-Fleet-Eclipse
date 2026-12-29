@@ -1,10 +1,13 @@
-import { groundRadius, GROUND_EDGE, type GroundKind, type MapPoint } from '@/simulation/groundPlan';
+import { groundRadius, GROUND_EDGE, type GroundKind, type GroundVariant, type MapPoint } from '@/simulation/groundPlan';
 import { PIER } from '@/simulation/vancouver';
 import { drawVancouverMap, type VancouverMapCamera } from './vancouverBasemap';
-import { CONTACT } from '../sol';
+import { CONTACT, groundIcon, type HaloPost } from '../sol';
 import { el } from '../dom';
 
-const glyphs:Record<GroundKind,string>={
+const glyphs:Record<GroundKind|HaloPost,string>={
+  unscSquad:'M2 7 12 1 22 7V12L12 6 2 12ZM5 12 12 8 19 12V16L12 12 5 16ZM10 16H14V22H10Z',
+  kestrel:'M1 4H5V10H1ZM19 4H23V10H19ZM1 15H5V21H1ZM19 15H23V21H19ZM7 5 10 2H14L17 5V20H7ZM9 8V11H15V8Z',
+  veil:'M12 4 16 10 12 17 8 10ZM7 4Q-3 14 8 21L10 17Q4 13 7 4ZM17 4Q27 14 16 21L14 17Q20 13 17 4Z',
   infantry:'M3 9 12 3 21 9V13L12 7 3 13ZM3 16 12 10 21 16V20L12 14 3 20Z',
   rover:'M2 7H5V21H2ZM19 7H22V21H19ZM7 9H10V2H14V9H17V20H7Z',
   bastion:'M12 1 21 5V12L19 17 12 23 5 17 3 12V5ZM12 5 6 8V12L8 16 12 19Z',
@@ -13,14 +16,14 @@ const glyphs:Record<GroundKind,string>={
   hades:'M2 10 5 4 8 10V19H2ZM9 7 12 1 15 7V19H9ZM16 10 19 4 22 10V19H16Z',
   tower:'M10 1H14V11L19 7V12L16 15 21 21H3L8 15 5 12V7L10 11Z',
 };
-const paths=new Map<GroundKind,Path2D>();
-export function insignia(kind:GroundKind){
+const paths=new Map<GroundKind|HaloPost,Path2D>();
+export function insignia(kind:GroundKind|HaloPost){
   const node=el('i');
   node.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="'+glyphs[kind]+'"/></svg>';
   return node;
 }
 
-export interface Mark extends MapPoint {kind:GroundKind;yaw?:number}
+export interface Mark extends MapPoint {kind:GroundKind;variant?:GroundVariant;yaw?:number}
 type Pixel={x:number;y:number};
 export type Box={a:MapPoint;b:MapPoint};
 export function inside(p:MapPoint,{a,b}:Box){
@@ -110,7 +113,7 @@ export class GroundMap {
     let best=-1,d=Infinity;
     items.forEach((post,i)=>{
       const dist=Math.hypot(p.x-post.x,p.z-post.z);
-      if(dist<d && dist<=Math.max(12/this.scale,groundRadius(post.kind))){best=i;d=dist;}
+      if(dist<d && dist<=Math.max(12/this.scale,groundRadius(post.kind,post.variant))){best=i;d=dist;}
     });
     return best;
   }
@@ -154,9 +157,10 @@ export class GroundMap {
     g.fillText('N',-4,-5);g.beginPath();g.moveTo(0,0);g.lineTo(-5,14);g.lineTo(0,10);g.lineTo(5,14);g.fill();g.restore();
   }
   mark(g:CanvasRenderingContext2D,m:Mark,selected=false,tint?:string){
-    const {x,y}=this.point(m),r=groundRadius(m.kind)*this.scale;
+    const {x,y}=this.point(m),r=groundRadius(m.kind,m.variant)*this.scale;
     const small=m.kind==='infantry',s=small?Math.min(11,Math.max(6,this.scale*.045)):m.kind==='tower'?13:10;
-    const colour=tint||CONTACT[m.kind].tint;
+    const key=groundIcon(m.kind,m.variant);
+    const colour=tint||CONTACT[key].tint;
     if(x<-r-20||y<-r-20||x>this.camera.w+r+20||y>this.camera.h+r+20)return;
     g.save();g.translate(x,y);
     function circle(radius:number){g.beginPath();g.arc(0,0,radius,0,Math.PI*2);}
@@ -167,7 +171,7 @@ export class GroundMap {
     if(m.yaw!==undefined){
       g.save();g.rotate(m.yaw);g.beginPath();g.moveTo(0,-s-7);g.lineTo(3.6,-s-2);g.lineTo(-3.6,-s-2);g.fill();g.restore();
     }
-    let path=paths.get(m.kind);if(!path)paths.set(m.kind,path=new Path2D(glyphs[m.kind]));
+    let path=paths.get(key);if(!path)paths.set(key,path=new Path2D(glyphs[key]));
     g.scale(s/13,s/13);g.translate(-12,-12);g.fill(path,'evenodd');g.restore();
   }
   box(g:CanvasRenderingContext2D,box:Box){

@@ -1,14 +1,15 @@
 # APEX Fleet · Eclipse
 
-**Build 10 preview · 1.9.0**   [Ground Builder guide](docs/ground-builder.md) ·   [War films guide and stills](docs/films/README.md) ·  [Play guide](docs/ECLIPSE.txt) · [War assets](docs/war-assets.md) · [Fleet command](docs/command.md) · [Gallery and timings](docs/showcase/README.md)
+**Build 11 preview · 1.10.0**   [Halo field guide](docs/halo-surface.md) ·   [Ground Builder guide](docs/ground-builder.md) ·   [War films guide and stills](docs/films/README.md) ·  [Play guide](docs/ECLIPSE.txt) · [War assets](docs/war-assets.md) · [Fleet command](docs/command.md) · [Gallery and timings](docs/showcase/README.md)
 
-![Painting two Marine formations along Burrard Inlet](docs/vancouver-ground-builder.jpg)
+![Longsword on approach over Burrard Inlet](docs/halo/longsword.jpg)
 
 ## Play on Windows
 
 | Edition | Download | Updates |
 | --- | --- | --- |
-| **Eclipse 10 · Ground Builder** | [Download Build 10](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-10.zip) | Extract all, open PLAY_ECLIPSE.cmd and choose Sol defence → Vancouver → Ground builder. |
+| **Eclipse 11 · Halo Relief** | [Download Build 11](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-11.zip) | Extract all, open PLAY_ECLIPSE.cmd and choose Sol defence → Vancouver → Ground builder → Halo. |
+| Eclipse 10 · Ground Builder | [Download Build 10](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-10.zip) | Extract all, open PLAY_ECLIPSE.cmd and choose Sol defence → Vancouver → Ground builder. |
 | Eclipse 09 · Vancouver | [Download Vancouver 09](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-09.zip) | Extract all, open PLAY_ECLIPSE.cmd and choose Sol defence → Vancouver. |
 | Eclipse 08 · Battle cam | [Download Battle cam](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-08.zip) | Extract all, open PLAY_ECLIPSE.cmd and press Y in battle. |
 | Eclipse 07 · Sol defence | [Download Sol defence](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-07.zip) | Extract all, open PLAY_ECLIPSE.cmd and choose Sol defence. |
@@ -21,6 +22,14 @@
 | Eclipse 02 live | [Live player ZIP](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/eclipse-live.zip) | Checks the Eclipse release channel each time you launch. The original offline-only launcher needs this one-time replacement. |
 
 Install Node.js 24, extract each ZIP into its own folder and double-click **PLAY_ECLIPSE.cmd**. Keep the console open. No npm installation is needed to play. Close the other launcher before switching builds. Both use **127.0.0.1:5196** and the same browser storage in the same profile. Export saves in Settings before switching. Opening the HTML directly uses separate browser storage and bypasses updates.
+
+## Vancouver · Halo Relief
+
+Open **Sol defence → Vancouver → Ground builder → Halo → Load joint relief → Launch**. Use **Squad orders** to move five UNSC teams to cover. Watch the Kestrels on the west bank and Veils in the east from the defence panel. Press **Y** and select **Flyby** to follow the relief wings.
+
+Both factions join the Alliance in this optional Prime APEX scenario. You can also pick a faction in **Halo**, paint its ground units and adjust the air support for your own layout. The two new vehicle designs hold position. Ground points are optional.
+
+[Unit designs, scale references and plans](docs/halo-surface.md) · [Joint Relief layout](docs/Joint-Relief.ground.json)
 
 ## Vancouver · Ground Builder
 

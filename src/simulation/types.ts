@@ -213,6 +213,7 @@ export interface ShipStats {
 }
 
 export interface ShipState {
+  groundVariant?: import('./groundPlan').GroundVariant;
   squadStatus?: 'moving' | 'seeking' | 'cover' | 'exposed' | 'blocked';
   /** Fixed Vancouver flight plan. Sent once with the spawn, including to replay mirrors. */
   surfaceRoute?: { lift?: number; land: number; height: number; speed: number; bearing: number };

@@ -1,4 +1,4 @@
-import { GUARD_LABEL } from './homeGuard';
+import { groundLabel } from './homeGuard';
 import { SHIP_CLASSES } from '@/data/ships';
 import type { BattleEvent, Side } from './types';
 
@@ -53,7 +53,7 @@ export class ShipKillScoreboard {
           side: event.side,
           faction: event.faction,
           classId: event.classId,
-          className: event.installation==='aurora' ? 'Aurora tower' : event.installation ? GUARD_LABEL[event.installation] : definition?.shortName || definition?.name || event.classId.replaceAll('_', ' '),
+          className: event.installation==='aurora' ? 'Aurora tower' : event.installation ? groundLabel(event.installation,event.faction==='unsc'||event.faction==='covenant'?event.faction:undefined) : definition?.shortName || definition?.name || event.classId.replaceAll('_', ' '),
           destroyed: 0,
         };
         this.counts.set(key, row);

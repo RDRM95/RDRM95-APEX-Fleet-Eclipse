@@ -1,6 +1,6 @@
 import { assertShipCounts } from './types';
 import { isUniqueHull } from './uniqueHulls';
-import { GUARD_LABEL, groundUnit, guardStats, guardMount, fitGuardMount } from './homeGuard';
+import { groundLabel, vehicleStats, GUARD_LABEL, groundUnit, guardStats, guardMount, fitGuardMount } from './homeGuard';
 import { assertLoreCompatible } from '@/timelines/lore';
 import { SHIP_CLASSES } from '@/data/ships';
 import { WEAPONS } from '@/data/weapons';
@@ -87,7 +87,7 @@ export function resolveQuickBattle(config: BattleConfig): QuickBattleReport {
   assertShipCounts(config);
   // Hand-edited rosters must obey the same availability rules for named
   // vessels as the builder and the full simulation.
-  if (config.rules.strictLore && config.fleets.some(f => f.ships.some(s => isUniqueHull(s.classId)))) {
+  if (config.groundPlan || (config.rules.strictLore && config.fleets.some(f => f.ships.some(s => isUniqueHull(s.classId))))) {
     assertLoreCompatible(config);
   }
   const groups: ClassGroup[]=[];
@@ -141,7 +141,21 @@ export function resolveQuickBattle(config: BattleConfig): QuickBattleReport {
         count,side:fleet.side,
         power:damagePerSecond*count,
         endurance:Math.max(1,endurance),pointValue:local?.pointValue ?? cls.pointValue,role:local?.role ?? cls.role};
-      groups.push(group);
+      if (guard && local && config.groundPlan && (guard==='infantry' || guard==='rover')) {
+        // A custom garrison can mix APEX and visiting teams in one roster.
+        // Split the estimate per profile while keeping fleet-scale counts.
+        for(const variant of ['unsc','covenant'] as const){
+          const n=config.groundPlan.units.filter(p=>p.kind===guard&&p.variant===variant).length;
+          if(!n)continue;
+          const info=guard==='rover'?vehicleStats(local,variant):{...local,power:1};
+          groups.push({...group,classId:fleet.id+'-'+variant,name:groundLabel(guard,variant),
+            count:n,power:n*damagePerSecond*info.power,pointValue:info.pointValue,
+            endurance:Math.max(1,info.hull+info.armour*5+info.barriers*.82)});
+          group.count-=n;
+        }
+        group.power=group.count*damagePerSecond;
+      }
+      if(group.count>0)groups.push(group);
       // The estimator has no live reinforcement callbacks. Use the earliest
       // scheduled deployment across both teams, preserving roster order on ties.
       const arrival = Math.max(0, fleet.arrivalTime ?? 0);
@@ -184,6 +198,7 @@ export function resolveQuickBattle(config: BattleConfig): QuickBattleReport {
     const summary=summaries[side];
     const rows=bySide(side), enemy=side==='A'?summaries.B:summaries.A;
     const factions=config.fleets.filter(f=>f.side===side).map(f=>f.faction);
+    if(side==='A' && config.groundPlan)for(const p of config.groundPlan.units)if(p.variant)factions.push(p.variant);
     summary.factions=[...new Set(factions)];
     for(const g of rows){
       const lost=casualtyCounts[side].get(g)??0;

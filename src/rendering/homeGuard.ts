@@ -1,8 +1,9 @@
 import * as T from 'three';
 import { GUARD_LABEL, GUARD_SPECS, guardKind, type GuardKind } from '@/simulation/homeGuard';
-import type { GroundPlan } from '@/simulation/groundPlan';
+import { HALO_ROVERS, type GroundPlan } from '@/simulation/groundPlan';
 import type { ShipState } from '@/simulation/types';
 import { guardModel, Joint } from './guardModels';
+import { expeditionVehicle, type ExpeditionVehicle } from './expeditionVehicles';
 import { SCENE_COLOUR_GLSL, sceneDefines } from './sceneColour';
 import { KM } from './geometry';
 import type { SectorTroops } from './sectorTroops';
@@ -49,7 +50,7 @@ const vertex=/* glsl */ `
         p.zx=turn*p.zx;
         n.zx=turn*n.zx;
       }
-      #ifdef ROVER
+      #if defined(ROVER) || defined(COVENANT)
         p.y+=1.25*sin(clock*3.+instanceMatrix[3].z*2.)*live-4.*(1.-live);
       #endif
     #endif
@@ -109,13 +110,37 @@ const fragment=/* glsl */ `
     vec3 c=enamel.rgb*tint+vec3(.46,.59,.71)*(.16*rim+.49*gloss);
     c*=.71+.29*smoothstep(1.,23.,local.y);
     c*=.93+.065*sin(.31*local.y+.083*local.z);
-    if(enamel.w<.1)c=finishMetal(c,enamel.rgb);
+    #ifdef COVENANT
+      // A cool reflected horizon and a warm sky band pick out the compound
+      // curvature even where the two shells share the same base pigment.
+      vec3 r=reflect(-eye,n);
+      float horizon=1.-smoothstep(.02,.24,abs(r.y-.13));
+      float roof=1.-smoothstep(.12,.42,abs(r.y-.63));
+      c*=.60+.29*diffuse;
+      c+=vec3(.09,.17,.27)*horizon+vec3(.17,.105,.14)*roof;
+      c+=vec3(.13,.065,.24)*rim;
+      c*=.95+.055*cos(.23*local.x+.17*local.z);
+      if(enamel.w>.1 && enamel.w<.4)c*=.45;
+    #else
+      if(enamel.w<.1)c=finishMetal(c,enamel.rgb);
+      #ifdef UNSC
+        if(enamel.w>.4 && enamel.w<.9)c=mix(c,enamel.rgb*tint,.66);
+      #endif
+    #endif
     if(enamel.w>.9){
       float beat=.95+.05*sin(clock*3.2+local.z*.065);
+      #ifdef COVENANT
+        beat*=.73+.24*pow(max(0.,.5+.5*cos(.18*local.z-3.*clock)),4.);
+      #endif
       c=enamel.rgb*(beat+.31*kick);
       c+=.126*pow(max(0.,1.-abs(dot(n,eye))),2.);
-    } else if(enamel.w>.1){
-      c+=vec3(.055,.24,.36)*(.17+sky*.72+rim);
+    } else if(enamel.w>.1 && enamel.w<.4){
+      #if defined(UNSC) || defined(COVENANT)
+        float reflection=smoothstep(.2,.35,reflect(-eye,n).y);
+        c+=vec3(.08,.19,.27)*(.17+reflection+.5*rim);
+      #else
+        c+=vec3(.055,.24,.36)*(.17+sky*.72+rim);
+      #endif
     }
     vec3 ash=vec3(.078,.082,.106)+.16*c;
     float ember=sin(local.x*.51+local.y*.24+local.z*.78+clock*1.5);
@@ -138,10 +163,10 @@ const shadowVertex=/* glsl */ `
   #include <common>
   #include <logdepthbuf_pars_vertex>
   varying vec2 pos;
-  varying float lift;
+  varying vec2 contact;
   void main(){
     pos=position.xz;
-    lift=instanceColor.r;
+    contact=instanceColor.rg;
     gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);
     #include <logdepthbuf_vertex>
   }
@@ -150,15 +175,24 @@ const shadowFragment=/* glsl */ `
   #include <logdepthbuf_pars_fragment>
   ${SCENE_COLOUR_GLSL}
   varying vec2 pos;
-  varying float lift;
+  varying vec2 contact;
   void main(){
     #include <logdepthbuf_fragment>
     float hatch=1.-smoothstep(.15,1.,dot(pos,pos));
     vec2 q=abs(pos)-vec2(.39,.38);
-    float hover=lift*exp(-dot(q,q)*17.);
+    float hover=contact.x*exp(-dot(q,q)*17.);
+    if(contact.y>.5){
+      vec2 tyre=(abs(pos)-vec2(.52,.5))*vec2(5.3,6.);
+      hatch=max(1.-smoothstep(.1,1.,dot(tyre,tyre)),hatch);
+    }
     gl_FragColor=blendedOut(vec3(.009,.017,.033)+vec3(.08,.39,.91)*hover,hatch*.87);
   }
 `;
+
+type Model=GuardKind|ExpeditionVehicle;
+const isExpedition=(kind:Model):kind is ExpeditionVehicle=>kind==='unsc'||kind==='covenant';
+const modelFor=(kind:GuardKind,s:ShipState):Model=>kind==='rover'&&s.groundVariant?s.groundVariant:kind;
+const dimensions=(kind:Model)=>isExpedition(kind)?HALO_ROVERS[kind]:GUARD_SPECS[kind];
 
 type Batch = {
   mesh:T.InstancedMesh<T.BufferGeometry,T.ShaderMaterial>;
@@ -169,7 +203,7 @@ type Batch = {
  * contact-shadow batch. Simulation time also drives recoil during replay. */
 export class HomeGuard {
   readonly group=new T.Group();
-  private readonly batches=new Map<GuardKind,Batch>();
+  private readonly batches=new Map<Model,Batch>();
   private readonly fired=new Map<string,number>();
   private readonly time={value:0};
   private readonly transform=new T.Matrix4();
@@ -178,27 +212,31 @@ export class HomeGuard {
   private readonly heading=new T.Vector3();
   private readonly tint=new T.Color();
   private readonly contact:T.InstancedMesh<T.PlaneGeometry,T.ShaderMaterial>;
-  private readonly capacity=new Map<GuardKind,number>();
+  private readonly capacity=new Map<Model,number>();
   private readonly baseYaw=new Map<string,number>();
   constructor(private readonly quality:'low'|'medium'|'high'|'ultra',private readonly hdr=false,private readonly luna=false,
     ships:readonly ShipState[]=[],plan?:GroundPlan,private readonly squads?:SectorTroops){
     // The turret can have slewed since deployment, especially when scrubbing.
     // Resolve bases by formation order once and keep them stable by ID.
-    const bearings:Partial<Record<GuardKind,number[]>>={};
+    const bearings:Partial<Record<Model,number[]>>={};
     if(plan)for(const p of plan.units){
-      if(p.kind!=='tower' && p.kind!=='infantry')(bearings[p.kind]??=[]).push(p.yaw);
+      if(p.kind==='tower'||p.kind==='infantry')continue;
+      const model=p.kind==='rover'&&p.variant?p.variant:p.kind;
+      (bearings[model]??=[]).push(p.yaw);
     }
     for(const s of ships){
       const kind=guardKind(s);
       if(!kind)continue;
-      const i=this.capacity.get(kind)??0;
-      const yaw=bearings[kind]?.[i];
+      const model=modelFor(kind,s);
+      const i=this.capacity.get(model)??0;
+      const yaw=bearings[model]?.[i];
       if(yaw!==undefined)this.baseYaw.set(s.id,yaw);
-      this.capacity.set(kind,i+1);
+      this.capacity.set(model,i+1);
     }
     this.group.name='Alliance home guard';
     const max=(Object.keys(GUARD_SPECS) as GuardKind[]).reduce(
-      (sum,k)=>sum+(this.capacity.get(k)??GUARD_SPECS[k].count),squads?.maxContacts??0);
+      (sum,k)=>sum+(this.capacity.get(k)??GUARD_SPECS[k].count),squads?.maxContacts??0)
+      +(this.capacity.get('unsc')??0)+(this.capacity.get('covenant')??0);
     this.contact=new T.InstancedMesh(
       new T.PlaneGeometry(2,2).rotateX(-Math.PI/2),
       new T.ShaderMaterial({defines:sceneDefines(hdr),vertexShader:shadowVertex,fragmentShader:shadowFragment,
@@ -210,10 +248,13 @@ export class HomeGuard {
     this.contact.instanceMatrix.setUsage(T.DynamicDrawUsage);
     this.group.add(this.contact);
   }
-  private create(kind:GuardKind){
-    const spec=GUARD_SPECS[kind];
-    const g=guardModel(kind,this.quality==='low');
-    const count=this.capacity.get(kind)??spec.count;
+  /** The hull stays at its deployment bearing while the upper assembly turns. */
+  parkedYaw(id:string){ return this.baseYaw.get(id)??0; }
+
+  private create(kind:Model){
+    const spec=dimensions(kind), low=this.quality==='low';
+    const g=isExpedition(kind)?expeditionVehicle(kind,low):guardModel(kind,low);
+    const count=this.capacity.get(kind)??GUARD_SPECS[isExpedition(kind)?'rover':kind].count;
     const pose=new T.InstancedBufferAttribute(new Float32Array(count*4),4).setUsage(T.DynamicDrawUsage);
     g.setAttribute('pose',pose);
     const defines=sceneDefines(this.hdr);
@@ -224,7 +265,7 @@ export class HomeGuard {
       uniforms:{clock:this.time,pivot:{value:100*spec.pivotKm/spec.lengthKm}},
     });
     const mesh=new T.InstancedMesh(g,mat,count);
-    mesh.name=GUARD_LABEL[kind];
+    mesh.name=isExpedition(kind)?HALO_ROVERS[kind].name:GUARD_LABEL[kind];
     mesh.frustumCulled=false;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     mesh.count=0;
@@ -240,12 +281,12 @@ export class HomeGuard {
     for(const s of ships){
       const kind=guardKind(s);
       if(!kind||s.escaped)continue;
-      const spec=GUARD_SPECS[kind];
+      const model=modelFor(kind,s),spec=dimensions(model);
       const length=spec.lengthKm*KM;
       const pos=this.position.lerpVectors(s.prevPos??s.pos,s.pos,alpha).multiplyScalar(KM);
       pos.y-=spec.pivotKm*KM;
       if(pos.distanceToSquared(camera.position)>(length*265)**2)continue;
-      const {mesh,pose}=this.batches.get(kind)??this.create(kind);
+      const {mesh,pose}=this.batches.get(model)??this.create(model);
       if(mesh.count>=pose.count)continue;
       const i=mesh.count++;
       const heading=this.heading.lerpVectors(s.prevHeading??s.heading,s.heading,alpha).normalize();
@@ -260,10 +301,10 @@ export class HomeGuard {
       const live=s.alive?1:1-T.MathUtils.smoothstep(time-(s.destroyedAt??-Infinity),0,.69);
       pose.setXYZW(i,yaw-base,pitch,kick,live);
       mesh.setMatrixAt(i,this.transform.makeRotationY(base).scale(this.size.setScalar(length/100)).setPosition(pos));
-      pos.y+=this.luna ? .006 : .001;
+      pos.y+=this.luna ? .006 : isExpedition(model)?.0013:.001;
       this.contact.setMatrixAt(count,this.transform.makeRotationY(base)
-        .scale(this.size.set(rover ? .64 : .81,1,.8).multiplyScalar(length)).setPosition(pos));
-      this.contact.setColorAt(count++,this.tint.setRGB(rover?live:0,0,0));
+        .scale(this.size.set(model==='unsc'?.39:rover?.64:.81,1,model==='unsc'?.60:.8).multiplyScalar(length)).setPosition(pos));
+      this.contact.setColorAt(count++,this.tint.setRGB(rover&&model!=='unsc'?live:0,model==='unsc'?1:0,0));
     }
     for(const {mesh,pose} of this.batches.values()){
       mesh.visible=mesh.count>0;
@@ -284,7 +325,7 @@ export class HomeGuard {
     if(!kind)return undefined;
     this.fired.set(ship.id,time);
     const origin=new T.Vector3().copy(ship.pos).multiplyScalar(KM);
-    const length=GUARD_SPECS[kind].lengthKm*KM;
+    const length=dimensions(modelFor(kind,ship)).lengthKm*KM;
     if(kind==='silo')return origin.addScaledVector(T.Object3D.DEFAULT_UP,.065*length);
     const tip=kind==='rover' ? .44 : kind==='bastion' ? .57 : kind==='artillery' ? .82 : .53;
     const aim=this.heading.copy(ship.heading).normalize();

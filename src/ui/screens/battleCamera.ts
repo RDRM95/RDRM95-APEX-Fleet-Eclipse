@@ -53,7 +53,7 @@ export function battleCamera(ctrl:BattleController) {
         availabilityAt=tick;
         const available=availableCityShots(ctrl.sim.ships,ctrl.sim.time);
         for (const [id,b] of cues) b.disabled=!available[id];
-        set(cues.get('flyby')!,available.flyby==='frigate'?'Escort':'Flyby');
+        set(cues.get('flyby')!,available.flyby==='cruiser'?'Cruiser':available.flyby==='frigate'?'Escort':'Flyby');
       }
       for (const [id,b] of cues) b.setAttribute('aria-pressed',String(v.cityShot===id));
     }

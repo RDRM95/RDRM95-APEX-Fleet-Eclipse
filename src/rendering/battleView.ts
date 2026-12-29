@@ -284,7 +284,7 @@ export class BattleView {
   private aurora?: Aurora;
   private guard?: HomeGuard;
   private marines?: SectorTroops;
-  private streetSubject?: { id: string; x: number; y: number; z: number; focus: THREE.Vector3; guard?: boolean };
+  private streetSubject?: { id: string; x: number; y: number; z: number; focus: THREE.Vector3; guard?: boolean; streetHeight?: boolean };
   private lastLanding = -Infinity;
   private postIndex = -1;
   onCollapse?: (point: THREE.Vector3, strength: number) => void;
@@ -717,14 +717,18 @@ export class BattleView {
     const side = Math.sign(x) || 1;
     const outer = terra && !this.sim.ships.some(other => isSurfaceGun(other.classId) &&
       other.alive && other.pos.x * KM * side > Math.abs(x) + 1);
-    const yaw = ship.squadStatus && this.marines ? this.marines.bearing(id)+side*2.66 :
+    const scout=kind==='rover' && !!ship.groundVariant;
+    const yaw = scout ? this.guard!.parkedYaw(id)+side*.92 :
+      ship.squadStatus && this.marines ? this.marines.bearing(id)+side*2.66 :
       side * (this.env.ground ? (outer ? 1.38 : -1.68)
       : aurora ? (z > 0 ? 2.12 : 2.68) : kind === 'rover' ? (x < 0 ? 2.95 : 2.66)
       : kind === 'artillery' ? 2.08 : kind === 'bastion' ? 2.26 : 2.5);
-    const pitch = ship.squadStatus ? .032 : kind==='infantry' ? .045 : kind === 'silo' ? .28 : .112;
-    const lift = kind==='infantry' ? .012 : aurora ? -.06 : kind === 'rover' ? .03 : kind === 'silo' ? .06 : kind === 'bastion' ? .05 : .115;
+    const pitch = scout ? .27 : ship.squadStatus ? .032 : kind==='infantry' ? .045 : kind === 'silo' ? .28 : .112;
+    // The field vehicles' simulated positions are at the roof joint.
+    // Frame the hull below it so the tyres or lift gap remain visible.
+    const lift = scout ? (ship.groundVariant==='unsc' ? -.15 : -.1) : kind==='infantry' ? .012 : aurora ? -.06 : kind === 'rover' ? .03 : kind === 'silo' ? .06 : kind === 'bastion' ? .05 : .115;
     look.y += length * lift;
-    const range = ship.squadStatus ? .8 : kind==='infantry' ? .94 : kind === 'rover' ? 1.55 : kind === 'artillery' || kind === 'hades' ? 1.86 : 1.68;
+    const range = scout ? 1.16 : ship.squadStatus ? .8 : kind==='infantry' ? .94 : kind === 'rover' ? 1.55 : kind === 'artillery' || kind === 'hades' ? 1.86 : 1.68;
     const distance = length * range / Math.min(1, Math.max(.5, this.rig.camera.aspect));
     const eye = new THREE.Vector3();
     const place = (angle: number, elevation: number) => eye.set(Math.sin(angle) * Math.cos(elevation),
@@ -740,7 +744,7 @@ export class BattleView {
       if(!this.city.clearSight(eye,look))place(yaw,1.4);
     }
     this.rig.frameSurface(eye, look, length * (ship.squadStatus ? .26 : terra ? .9 : .76));
-    this.streetSubject = { id, x, y, z, focus:look, guard:true };
+    this.streetSubject = { id, x, y, z, focus:look, guard:true, streetHeight:scout||kind==='infantry' };
   }
 
   get watchedGuardId(): string | undefined {
@@ -1039,8 +1043,8 @@ export class BattleView {
       optics.pose(this.rig.camera, surfaceTime, this.rig.shakeScale);
     if(this.city) {
       const camera=this.rig.camera;
-      const watched=this.marines && this.watchedGuardId;
-      const atPost=watched?.startsWith('van-infantry-');
+      const watched=this.watchedGuardId;
+      const atPost=watched && this.streetSubject?.streetHeight;
       const floor=atPost || (this.rig.mode==='cinematic' && this.cine.city && !this.filmFrame) ? .014 : .17;
       if(camera.position.y<floor) { camera.position.y=floor; camera.updateMatrixWorld(); }
       if(this.rig.mode==='free') this.rig.freeGoal.y=Math.max(.17,this.rig.freeGoal.y);

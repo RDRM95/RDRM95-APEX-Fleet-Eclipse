@@ -1,10 +1,13 @@
+import { getShipClass } from '@/data/ships';
+import { HALO_SUPPORT } from '@/scenarios/haloSurface';
+import { portrait } from '../portraits';
 import { approaches, capitalApproach } from '@/simulation/vancouver';
 import { freshSeed } from '@/core/rng';
-import { AIRCRAFT, groundPreset, groundBattle, launchIssue, planCost, price, readGroundSetup, unitName, type GroundSetup } from '@/scenarios/groundBattle';
-import { GROUND_CAP, GROUND_KINDS, groundCap, type GroundKind, type MapPoint } from '@/simulation/groundPlan';
+import { AIRCRAFT, groundPreset, haloPreset, groundBattle, launchIssue, planCost, price, readGroundSetup, unitName, type GroundSetup } from '@/scenarios/groundBattle';
+import { GROUND_CAP, GROUND_KINDS, groundCap, type GroundKind, type GroundVariant, type MapPoint } from '@/simulation/groundPlan';
 import { el } from '../dom';
 import type { App } from '../app';
-import { CONTACT } from '../sol';
+import { CONTACT, groundIcon } from '../sol';
 import { GroundMap, insignia, inside, type Box } from './groundMap';
 import { moveGroup, nextGroup, paint, spacingMin, type Brush, type Draft } from './groundBrush';
 import { groundLibrary, saveDraft } from './groundLibrary';
@@ -36,7 +39,9 @@ export function renderGroundBuilder(app:App,initial=groundPreset(freshSeed())){
   const root=el('div',{class:'screen ground-builder',tabIndex:-1});
   let model=readGroundSetup(initial);
   const past:GroundSetup[]=[],future:GroundSetup[]=[];
-  let mode:Mode='Select',forces=false,threats=true;
+  let mode:Mode='Select',threats=true;
+  let panel:'Deploy'|'Halo'|'Forces'=model.halo||model.plan.units.some(p=>p.variant)?'Halo':'Deploy';
+  let faction:GroundVariant='unsc';
   const brush:Brush={kind:'infantry',spacing:110,formation:'Line',yaw:0,snap:false};
   let pick=new Set<number>();
   let start:MapPoint|undefined,box:Box|undefined,path:MapPoint[]=[],draft:Draft|undefined;
@@ -56,7 +61,7 @@ export function renderGroundBuilder(app:App,initial=groundPreset(freshSeed())){
   });
   launch.className='gb-primary';launch.dataset.action='launch-ground';
   const layouts=btn('Layouts','Save, load and share layouts',()=>{
-    const library=groundLibrary(model,s=>{pick.clear();mode='Select';apply(s);map.zoom(0);});
+    const library=groundLibrary(model,load);
     root.append(library);library.showModal();
   });
   layouts.dataset.action='ground-layouts';
@@ -67,9 +72,15 @@ export function renderGroundBuilder(app:App,initial=groundPreset(freshSeed())){
     threats=!threats;recon.setAttribute('aria-pressed',String(threats));map.draw();
   });
   recon.className='gb-recon';recon.setAttribute('aria-pressed','true');
-  const tabs=['Deploy','Forces'].map((label,i)=>btn(label,i?'Edit fleets and objective':'Choose ground units',()=>{
-    forces=!!i;refresh();
-  }));
+  const tabs=(['Deploy','Halo','Forces'] as const).map(label=>{
+    const button=btn(label,label==='Forces'?'Edit fleets and objective':label==='Halo'?'Halo · Allied ground and air units':'Choose ground units',()=>{
+      panel=label;
+      if(label!=='Forces')cancelPlacement();
+      palette.scrollTop=0;refresh();
+    });
+    button.dataset.groundTab=label;
+    return button;
+  });
   sidebar.append(el('nav',{},tabs),palette,totals);
   root.append(el('header',{class:'gb-header'},[
     btn('‹  Sol defence','Return to Sol defence',()=>app.show('sol')),
@@ -92,6 +103,14 @@ export function renderGroundBuilder(app:App,initial=groundPreset(freshSeed())){
   function resetDrag(){
     box=undefined;start=undefined;draft=undefined;drag=false;path=[];map.endPan();
   }
+  function load(s:GroundSetup){
+    pick.clear();mode='Select';
+    panel=s.halo||s.plan.units.some(p=>p.variant)?'Halo':'Deploy';
+    apply(s);map.zoom(0);
+  }
+  function cancelPlacement(){
+    if(mode==='Paint'||mode==='Place')mode='Select';
+  }
   function apply(next:GroundSetup){
     past.push(model);if(past.length>60)past.shift();
     model=next;future.length=0;saveDraft(model);refresh();
@@ -105,22 +124,28 @@ export function renderGroundBuilder(app:App,initial=groundPreset(freshSeed())){
   }
   function tool(next:Mode){
     mode=next;
-    if(mode==='Place'||mode==='Paint'){pick.clear();forces=false;}
+    if(mode==='Place'||mode==='Paint'){
+      pick.clear();
+      if(panel==='Forces')panel=brush.variant?'Halo':'Deploy';
+      if(panel==='Deploy'&&brush.variant)choose('infantry');
+      if(panel==='Halo'&&brush.variant!==faction)choose(faction==='unsc'?'infantry':'rover',faction);
+    }
     refresh();canvas.focus({preventScroll:true});
   }
-  function selectKind(kind:GroundKind){
-    if(brush.kind!==kind)brush.spacing=Math.max(110,Math.ceil(spacingMin(kind)/50)*50);
-    brush.kind=kind;tool(mode==='Paint'?'Paint':'Place');
+  function choose(kind:GroundKind,variant?:GroundVariant){
+    if(brush.kind!==kind||brush.variant!==variant)brush.spacing=Math.max(110,Math.ceil(spacingMin(kind,variant)/50)*50);
+    brush.kind=kind;brush.variant=variant;
   }
   function refresh(){
     resetDrag();
     undo.disabled=!past.length;redo.disabled=!future.length;
-    tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(forces===!!i)));
+    tabs.forEach(b=>b.setAttribute('aria-pressed',String(panel===b.dataset.groundTab)));
+    tabs[1].classList.toggle('has-halo',!!model.halo||model.plan.units.some(u=>u.variant));
     tools.forEach((b,i)=>b.setAttribute('aria-pressed',String(mode===modes[i])));
     canvas.dataset.mode=mode;title.textContent=model.name;
     const issue=launchIssue(model);
     launch.disabled=!!issue;note.textContent=issue??'';note.hidden=!issue;
-    if(forces)showForces();else showUnits();
+    if(panel==='Forces')showForces();else if(panel==='Halo')showHalo();else showUnits();
     const {units,budget}=model.plan,cost=planCost(units);
     const budgetSwitch=toggle('Point limit',budget!==undefined,v=>change(s=>{
       s.plan.budget=v?Math.max(2000,Math.ceil(cost/100)*100):undefined;
@@ -133,15 +158,55 @@ export function renderGroundBuilder(app:App,initial=groundPreset(freshSeed())){
     showControls();help();map.draw();
   }
   function showUnits(){
-    palette.replaceChildren(...GROUND_KINDS.map(kind=>{
-      const count=model.plan.units.filter(u=>u.kind===kind).length;
-      const b=el('button',{'data-unit':kind,title:'Place '+unitName(kind)+' · maximum '+groundCap(kind),
-        'aria-pressed':String(brush.kind===kind&&(mode==='Paint'||mode==='Place')),
-        onclick:()=>selectKind(kind)},[
-          insignia(kind),el('span',{},[el('b',{},unitName(kind)),el('small',{},price(kind)+' pts')]),
-          el('strong',{},count||'–')]);
-      b.style.setProperty('--tint',CONTACT[kind].tint);return b;
-    }));
+    palette.replaceChildren(...GROUND_KINDS.map(kind=>unitButton(kind)));
+  }
+  function unitButton(kind:GroundKind,variant?:GroundVariant){
+    const key=groundIcon(kind,variant),name=unitName(kind,variant);
+    const count=model.plan.units.filter(u=>u.kind===kind&&u.variant===variant).length;
+    const description=kind==='infantry'?'4 Marines':variant==='unsc'?'6 m scout':'8 m skimmer';
+    const b=el('button',{'data-unit':key,title:'Place '+name+' · shared limit '+groundCap(kind),
+      'aria-pressed':String(brush.kind===kind&&brush.variant===variant&&(mode==='Paint'||mode==='Place')),
+      onclick:()=>{choose(kind,variant);tool(mode==='Paint'?'Paint':'Place');}},[
+        insignia(key),el('span',{},[el('b',{},name),el('small',{},price(kind,variant)+' pts'+(variant?'  /  '+description:''))]),
+        el('strong',{},count||'–')]);
+    b.style.setProperty('--tint',CONTACT[key].tint);return b;
+  }
+  function airCount(side?:GroundVariant){
+    return HALO_SUPPORT.reduce((sum,craft)=>sum+(!side||craft.faction===side?model.halo?.[craft.id]??0:0),0);
+  }
+  function showHalo(){
+    const sideTabs=el('div',{class:'gb-factions'});
+    for(const side of ['unsc','covenant'] as const){
+      const count=airCount(side)+model.plan.units.filter(u=>u.variant===side).length;
+      sideTabs.append(el('button',{'aria-pressed':String(faction===side),'data-detachment':side,
+        onclick:()=>{if(faction!==side){faction=side;cancelPlacement();refresh();}}},
+        [side==='unsc'?'UNSC':'Covenant',el('small',{},count||'–')]));
+    }
+    const list=el('div',{class:'gb-wing'});
+    for(const {id,name,max} of HALO_SUPPORT){
+      const craft=getShipClass(id);
+      if(craft.faction!==faction)continue;
+      const n=model.halo?.[id]??0;
+      const set=(value:number)=>change(s=>{
+        s.halo??={};
+        if(value)s.halo[id]=value;
+        else delete s.halo[id];
+        if(!Object.keys(s.halo).length)delete s.halo;
+      });
+      const minus=btn('−','Remove '+name,()=>set(n-1)),plus=btn('+','Add '+name,()=>set(n+1));
+      minus.disabled=n===0;plus.disabled=n===max;
+      const label=id==='unsc_longsword'?'C709 Longsword':name;
+      const metres=format(craft.lengthM.value)+' m';
+      list.append(el('div',{'data-air':id,title:craft.name+' · '+metres+' · maximum '+max,
+        class:n?'deployed':''},[portrait(id),el('span',{},[el('b',{},label),el('small',{},metres)]),
+          el('div',{},[minus,numeric(name,n,0,max,set),plus])]));
+    }
+    const demo=btn('Load joint relief','Load the joint relief preset. Undo restores your layout.',()=>load(haloPreset(model.seed)));
+    demo.dataset.action='joint-relief';
+    palette.replaceChildren(sideTabs,el('div',{class:'gb-allied'},'Allied ground units'),
+      ...(faction==='unsc'?[unitButton('infantry',faction)]:[]),unitButton('rover',faction),
+      el('div',{class:'gb-allied'},'Air support  /  '+(faction==='unsc'?'West End':'East Bank')),
+      list,el('div',{class:'gb-relief'},[demo,el('small',{},'Both factions defend Vancouver.')]));
   }
   function showForces(){
     const list=el('div',{class:'gb-forces'});
@@ -181,22 +246,22 @@ export function renderGroundBuilder(app:App,initial=groundPreset(freshSeed())){
           const b=btn(shape,shape+' formation',()=>{brush.formation=shape;showControls();});
           b.setAttribute('aria-pressed',String(brush.formation===shape));shapes.append(b);
         }
-        controls.append(shapes,el('label',{},['Spacing ',numeric('Spacing in metres',brush.spacing,spacingMin(brush.kind),1500,
+        controls.append(shapes,el('label',{},['Spacing ',numeric('Spacing in metres',brush.spacing,spacingMin(brush.kind,brush.variant),1500,
           n=>{brush.spacing=n;showControls();}),' m']));
-      }else controls.append(el('b',{},unitName(brush.kind)));
+      }else controls.append(el('b',{},unitName(brush.kind,brush.variant)));
       controls.append(toggle('Snap to streets',brush.snap,v=>brush.snap=v),el('span'),
         rotate(-1),el('code',{},headings(brush.yaw)),rotate(1));
     }else if(mode==='Select'&&pick.size){
       const single=pick.size===1?model.plan.units[[...pick][0]]:null;
       const linked=[...pick].some(i=>model.plan.units[i].group);
-      controls.append(el('b',{},single?unitName(single.kind)+'  '+headings(single.yaw):pick.size+' selected'),
+      controls.append(el('b',{},single?unitName(single.kind,single.variant)+'  '+headings(single.yaw):pick.size+' selected'),
         el('span'),rotate(-1),rotate(1));
       if(pick.size>1)controls.append(btn('Group','Group selection',()=>group(true)));
       if(linked)controls.append(btn('Ungroup','Ungroup selection',()=>group(false)));
       controls.append(btn('Mirror','Copy across the inlet',mirror),btn('Duplicate','Duplicate selection (Ctrl+D)',()=>transform(0,true)),btn('Delete','Remove selection',remove));
     }else{
       controls.append(el('b',{},model.plan.objective==='hold'?'Hold ground':'Last flight'),
-        el('small',{},(model.plan.objective==='hold'?model.plan.holdSeconds??90:90)+' s  /  '+model.forces.slice(0,4).reduce((a,b)=>a+b,0)+' allies  /  '+model.forces.slice(4).reduce((a,b)=>a+b,0)+' hostiles'),
+        el('small',{},(model.plan.objective==='hold'?model.plan.holdSeconds??90:90)+' s  /  '+model.forces.slice(0,4).reduce((a,b)=>a+b,airCount())+' air support  /  '+model.forces.slice(4).reduce((a,b)=>a+b,0)+' hostiles'),
         el('span'),btn('Select all','Select all ground units',selectAll));
     }
   }
@@ -296,7 +361,7 @@ export function renderGroundBuilder(app:App,initial=groundPreset(freshSeed())){
         if(Math.hypot(p.x-a.x,p.z-a.z)*map.scale>1)path.push(p);
       }
       draft=paint(model.plan,brush,start?path:[p],mode==='Place');
-      if(start)say(draft.accepted.length+' ready  /  '+format(price(brush.kind)*draft.accepted.length)+' pts'+
+      if(start)say(draft.accepted.length+' ready  /  '+format(price(brush.kind,brush.variant)*draft.accepted.length)+' pts'+
         (draft.reason?'  ·  '+draft.reason:''),!!draft.reason);
       else if(draft.reason)say(draft.reason,true);
       else help();

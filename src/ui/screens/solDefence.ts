@@ -22,6 +22,7 @@ const sectors = {
     goal:'Hold the stations above Earth against the invasion fleet. Turian reinforcements arrive after 24 seconds.' },
 } as const;
 const roles:Record<Post,string>={
+  unscSquad:'UNSC infantry',kestrel:'UNSC scout',veil:'Covenant skimmer',
   infantry:'Fortified infantry', tower:'Planetary gun', teraton:'Corridor defence', rover:'Mobile patrol', bastion:'Fixed emplacement',
   artillery:'Mass field', silo:'Mass effect ICBM', hades:'APEX launcher',
   station:'Command & support', platform:'Orbital battery', torpedo:'Orbital salvo',

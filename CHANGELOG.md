@@ -1,5 +1,12 @@
 # Changelog
 
+## Eclipse 11 · Halo Relief · 1.10.0 preview
+
+- Added optional UNSC and Covenant allies to Vancouver in Prime APEX. Load Joint Relief or combine eight air and orbital classes with your own formations.
+- Added UNSC Marine teams, Kestrel scouts and Covenant Veil skimmers with faction markers, watch cameras and casualty reporting. Both new vehicle types hold position.
+- Added aircraft and escort flybys for the relief groups. Last Flight accepts surviving allied escorts. Fighters alone cannot sustain evacuation.
+- Preserved Build 10 layouts and the four-team close-up budget across both Marine types. Ground points, grouping, painting and JSON layouts include the new roles.
+
 ## Eclipse 10 · Vancouver Ground Builder · 1.9.0 preview
 
 - Added free placement and formation painting for seven ground roles. Layouts support groups, rotation, mirroring, undo, named saves and JSON exchange.

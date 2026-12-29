@@ -14,6 +14,11 @@ const wedgeZ=(x:number)=>1.27-.57*Math.abs(x)+.33*Math.sign(x);
 const shoulder=1.46, muzzle=1.196;
 const graphite=0x131b27, suit=0x252c39, alloy=0x5d6979, slate=0x374356;
 const pearl=0x99a9bd, blue=0x244985, cyan=0x5bdcfb, amber=0xffad56;
+const olive=0x626e49, ridge=0x77805b, fatigue=0x4b503f, webbing=0x35372e;
+const canvas=0x777660, buckle=0x6b726c, boneWhite=0xc1c4b1;
+// Remap shared limbs and props only when baking the field variant.
+const fieldColours=new Map([[suit,fatigue],[slate,olive],[alloy,buckle],[blue,ridge],
+  [pearl,boneWhite],[cyan,0x6f8a80],[graphite,0x191e1d]]);
 type Point=[number,number,number];
 const enum Bone { Static, Hips, Body, Head, Rifle }
 
@@ -36,10 +41,13 @@ class Pattern {
   bone=Bone.Static;
   member=0;
 
-  private vertex(x:number,y:number,z:number,colour:number){
+  constructor(private readonly field=false) {}
+
+  private vertex(x:number,y:number,z:number,colour:number,glass=false){
+    if(this.field)colour=fieldColours.get(colour)??colour;
     this.points.push(x,y,z);
     this.colours.push((colour>>16)&255,(colour>>8)&255,colour&255,
-      colour===cyan||colour===amber ? 255 : 0);
+      colour===cyan||colour===amber ? 255 : glass?128:this.field&&(colour===fatigue||colour===canvas)?64:0);
     const [a,b,c]=team[this.member];
     this.joints.push(this.bone,a,b,c);
     this.legs.push(this.limb);
@@ -88,6 +96,133 @@ class Pattern {
       this.faces.push(first+a,first+b,first+c,first+c,first+d,first+a);
   }
 
+  /** Broad, clipped corners for the field plates. Unlike a soft armour sweep,
+   * this section has a flat centre and a small bevel joining each side. */
+  private plate(x:number,y:number,z:number,w:number,h:number,d:number,top:number,paint:number,lean=0){
+    const first=this.points.length/3;
+    const outline=[[-1,-.6],[-.73,-1],[.73,-1],[1,-.6],[1,.6],[.73,1],[-.73,1],[-1,.6]];
+    for(const t of [0,.12,.86,1]){
+      const edge=(t===0||t===1) ? .88 : 1;
+      for(const [dx,dz] of outline){
+        this.vertex(x+dx*edge*w*.5*(1+(top-1)*t),y+(t-.5)*h,z+dz*d*.5*edge+(t-.5)*lean,paint);
+      }
+    }
+    for(let i=0;i<3;i++)for(let j=0;j<8;j++){
+      const a=first+8*i+j,b=first+8*i+(j+1)%8;
+      this.faces.push(a,a+8,b+8,b+8,b,a);
+    }
+    for(let i=1;i<7;i++)this.faces.push(first,first+i,first+i+1,first+24,first+25+i,first+24+i);
+  }
+
+  // The wraparound goggles use a single continuous surface. The upper edge
+  // catches the sky, while the lower edge picks up the darker pavement.
+  private goggles(){
+    const first=this.points.length/3;
+    for(const [y,r,paint] of [[-.038,.94,0x132024],[-.025,1,0x203038],[.002,1.02,0x38505c],
+      [.024,1.01,0x7898a8],[.032,.985,0x34495a]]){
+      for(let i=0;i<=12;i++){
+        const a=(6-i)*.215;
+        this.vertex(-.04+.133*r*Math.sin(a),1.69+y+.009*Math.abs(Math.sin(a)),.114+.167*r*Math.cos(a),paint,true);
+      }
+    }
+    for(let j=0;j<4;j++)for(let i=0;i<12;i++){
+      const a=first+i+j*13;
+      this.faces.push(a,a+13,a+14,a+14,a+1,a);
+    }
+  }
+
+  private fieldKit(i:number){
+    const radio=i===3, medic=i===2, lead=i===gunner;
+    this.bone=Bone.Body;
+    // Carrier and flared breastplate over a collared fatigue jacket.
+    this.shell([0,.91,-.05],[0,1.525,.028],.237,.151,fatigue,[0,.76,.26,.78,.71,1,1,.79],12);
+    this.plate(0,1.29,-.01,.39,.423,.32,1.21,webbing,.065);
+    this.plate(0,1.343,.099,.357,.32,.152,1.27,olive,.034);
+    this.plate(0,1.492,.083,.362,.102,.147,.84,ridge,.028);
+    this.plate(0,1.387,.169,.304,.165,.057,1.14,ridge,.016);
+    this.shell([0,1.454,.013],[0,1.62,.05],.122,.133,graphite,[0,1,.56,.85,1,.78]);
+    this.shell([0,1.473,.022],[0,1.559,.046],.155,.148,webbing,[0,1,.46,.93,.8,1,1,1],10);
+    this.shell([0,.92,-.049],[0,1.017,-.037],.238,.164,graphite,[0,.93,.3,1,.83,1,1,.93],12);
+    this.panel(0,.979,.13,.096,.055,.025,buckle);
+    for(const side of [-1,1]){
+      this.panel(side*.145,1.38,.166,.055,.26,.046,webbing,.01,side*-.16);
+      this.panel(side*.147,1.409,.194,.062,.053,.018,buckle,.01,side*-.16);
+      this.panel(side*.147,1.409,.206,.045,.029,.009,webbing,.01,side*-.16);
+      this.panel(side*.135,1.501,.035,.062,.065,.255,webbing,.07);
+      this.panel(side*.226,1.216,.009,.043,.145,.182,fatigue);
+      this.panel(side*.224,1.079,.064,.078,.116,.117,webbing,.02);
+      this.panel(side*.226,1.105,.127,.077,.039,.023,olive,.02);
+      for(let j=0;j<2;j++){
+        const x=side*(.047+j*.093);
+        this.panel(x,1.113,.143,.086,.178,.097,webbing,.13);
+        this.panel(x,1.153,.19,.089,.082,.028,canvas,.13);
+        this.panel(x,1.098,.197,.032,.064,.017,fatigue,.13);
+      }
+      for(let j=0;j<3;j++)this.panel(side*.066,1.241+.025*j,.184,.093,.015,.02,webbing);
+    }
+    this.panel(0,1.413,.205,.111,.044,.014,fatigue);
+    this.panel(-.024,1.414,.213,.048,.01,.007,boneWhite);
+    this.panel(.023,1.414,.213,.026,.01,.007,lead?amber:boneWhite);
+
+    // Boxy pack, top flap, straps and the team's radio and rescue markings.
+    this.plate(0,1.269,-.197,.324,.43,.202,1.08,webbing,.045);
+    this.plate(0,1.429,-.205,.375,.121,.234,1,olive,.017);
+    this.plate(0,1.233,-.302,.297,.202,.089,1.02,fatigue,.023);
+    for(const side of [-1,1]){
+      this.panel(side*.093,1.255,-.343,.039,.395,.022,webbing,.144);
+      this.panel(side*.093,1.292,-.352,.047,.047,.017,buckle,.144);
+      this.panel(side*.093,1.29,-.364,.032,.033,.01,graphite,.144);
+      this.plate(side*.177,1.211,-.189,.099,.236,.153,1.02,olive,.015);
+      this.panel(side*.17,1.266,-.265,.084,.052,.031,canvas,.078);
+      this.panel(side*.157,1.013,-.144,.089,.118,.116,webbing);
+    }
+    this.panel(0,1.43,-.324,.092,.041,.01,graphite);
+    this.panel(-.016,1.432,-.331,.043,.014,.01,lead?amber:boneWhite);
+    if(radio){
+      this.plate(.155,1.379,-.214,.091,.346,.163,1,graphite,.015);
+      this.shell([.163,1.52,-.222],[.188,1.824,-.266],.008,.008,graphite,[0,1.4,.24,1,1,.65],6);
+      this.panel(.153,1.425,-.298,.071,.043,.013,olive);
+    }
+    if(medic){
+      this.panel(0,1.228,-.358,.11,.118,.015,0x147262);
+      for(const dir of [false,true])this.panel(0,1.228,-.369,dir ? .026 : .083,dir ? .083 : .026,.012,boneWhite);
+    }
+
+    this.bone=Bone.Head;
+    // Fabric hood and a shallow helmet with an overhanging brow, ear cups
+    // and a visor set into its own rubber surround. No full faceplate.
+    this.oval(-.04,1.68,.098,.118,.151,.14,fatigue);
+    this.oval(-.04,1.604,.175,.102,.093,.084,graphite);
+    this.oval(-.04,1.69,.148,.141,.062,.108,graphite);
+    this.plate(-.04,1.602,.203,.144,.094,.103,1.26,webbing,.027);
+    for(let n=0;n<3;n++)this.panel(-.04,1.582+n*.018,.254+.005*n,.077,.008,.009,graphite,.28);
+    this.goggles();
+    this.shell([-.04,1.688,.05],[-.04,1.841,.067],.159,.185,olive,
+      [0,.96,.19,1,.46,.969,.73,.8,.91,.568,1,.31],12);
+    this.shell([-.04,1.688,.05],[-.04,1.747,.058],.16,.186,webbing,[0,.967,.25,1,.5,1],12);
+    this.plate(-.04,1.744,.211,.285,.037,.147,.85,olive,-.033);
+    this.plate(-.04,1.757,.128,.237,.071,.19,.89,olive,-.021);
+    this.plate(-.04,1.788,.034,.151,.068,.238,.87,ridge,-.004);
+    this.plate(-.04,1.721,-.113,.159,.081,.073,1,olive,.01);
+    this.panel(-.04,1.732,-.152,.098,.025,.011,graphite);
+    this.panel(-.04,1.732,-.159,.061,.01,.005,boneWhite);
+    for(const side of [-1,1]){
+      this.panel(-.04+side*.127,1.637,.12,.025,.119,.042,olive,.82,side*-.123);
+      this.panel(-.04+side*.075,1.611,.221,.03,.067,.04,buckle,.33,side*-.24);
+      this.plate(-.04+side*.126,1.687,.066,.07,.153,.135,.98,webbing,.012);
+      this.plate(-.04+side*.156,1.673,.066,.039,.086,.092,1,olive);
+      this.panel(-.04+side*.176,1.674,.069,.009,.046,.042,fatigue);
+      this.panel(-.04+side*.142,1.752,.045,.027,.038,.178,ridge,0,-side*.3);
+      for(let j=0;j<4;j++)this.panel(-.04+side*.155,1.757,.037*j,.008,.029,.016,graphite,0,-side*.3);
+      this.panel(-.04+side*.056,1.792,.159,.011,.04,.071,webbing,.39);
+    }
+    if(lead)this.panel(-.04,1.792,.181,.079,.031,.053,webbing,.35);
+    if(radio){
+      this.shell([.122,1.661,.102],[.031,1.609,.255],.008,.008,webbing,[0,1,1,1],6);
+      this.oval(.031,1.609,.255,.022,.015,.021,graphite);
+    }
+  }
+
   marine(i:number,distant=false){
     this.member=i;
     const drop=team[i][2], low=drop>.2, heavy=i===gunner;
@@ -104,16 +239,16 @@ class Pattern {
       if(distant)this.shell(knee,hip,.12,.13,slate,[0,.75,1,1],5);
       else {
         this.shell(knee,hip,.111,.122,suit,[0,.57,.31,.81,.72,1,1,.86]);
-        this.shell(knee,hip,.119,.128,slate,[.18,.8,.28,.98,.73,1,.78,.9]);
+        this.shell(knee,hip,.119,.128,this.field?fatigue:slate,[.18,.8,.28,.98,.73,1,.78,.9]);
         this.shell(knee,hip,.124,.136,graphite,[.21,.91,.26,.97]);
         this.shell(knee,hip,.124,.136,graphite,[.65,.98,.72,.98]);
       }
       this.segment(s*2,knee,ankle);
       if(distant)this.shell(ankle,knee,.097,.11,slate,[0,.78,1,1],5);
       else {
-        this.shell(ankle,knee,.092,.10,alloy,[0,.62,.16,.73,.63,1,.93,.85,1,.61]);
+        this.shell(ankle,knee,.092,.10,this.field?fatigue:alloy,[0,.62,.16,.73,.63,1,.93,.85,1,.61]);
         this.oval(x,knee[1],knee[2]+.063,.097,.112,.085,graphite);
-        this.oval(x,knee[1]+.014,knee[2]+.104,.086,.093,.055,slate);
+        this.oval(x,knee[1]+.014,knee[2]+.104,.086,.093,.055,this.field?webbing:slate);
         this.shell(ankle,knee,.095,.105,blue,[.62,1,.71,1]);
         this.shell(ankle,knee,.096,.104,graphite,[.23,.86,.36,.98]);
         this.shell(ankle,knee,.091,.107,suit,[.77,.96,.86,.94]);
@@ -134,13 +269,18 @@ class Pattern {
       this.panel(0,1.37,-.31,.06,.25,.015,cyan);
       this.bone=Bone.Head;
       this.shell([-.04,1.54,.09],[-.04,1.84,.062],.15,.18,alloy,[0,.9,.6,1,1,.7],6);
-      this.panel(-.04,1.69,.23,.21,.065,.04,amber);
+      this.panel(-.04,1.69,.23,.21,.065,.04,this.field?0x527783:amber);
       this.bone=Bone.Rifle;
       this.panel(0,1.365,.17,.72,.28,.37,hand);
       this.panel(-.178,1.46,.71,.145,.14,.96,alloy);
       return;
     }
     this.oval(0,.935-drop,-.036,.221,.139,.152,graphite);
+    if(this.field)this.fieldKit(i);else this.allianceKit(hand);
+    this.arms(heavy,hand);
+  }
+
+  private allianceKit(hand:number){
     this.bone=Bone.Body;
     this.shell([0,.91,-.05],[0,1.54,.029],.247,.157,suit,[0,.73,.4,.78,.82,1,1,.76],12);
     this.shell([0,1.18,-.02],[0,1.56,.019],.268,.178,slate,[0,.69,.29,.86,.68,1,.89,.92,1,.58],12);
@@ -196,6 +336,9 @@ class Pattern {
     this.panel(-.04,1.766,-.069,.111,.053,.023,graphite,.3);
     this.panel(-.07,1.764,-.081,.031,.026,.018,slate,.3);
 
+  }
+
+  private arms(heavy:boolean,hand:number){
     this.bone=Bone.Rifle;
     for(const s of [-1,1]){
       const socket:Point=[s*.237,1.435,.025];
@@ -208,8 +351,19 @@ class Pattern {
       this.shell(elbow,wrist,.079,.089,suit,[.69,1,.77,1]);
       this.shell(elbow,socket,.089,.097,alloy,[.27,.97,.40,.98]);
       this.oval(...elbow,.082,.087,.085,graphite);
-      this.oval(elbow[0]+s*.043,elbow[1]-.028,elbow[2],.062,.065,.084,slate);
+      this.oval(elbow[0]+s*.043,elbow[1]-.028,elbow[2],.062,.065,.084,this.field?webbing:slate);
       this.oval(...wrist,.066,.069,.088,graphite);
+      if(this.field){
+        this.oval(...socket,.109,.103,.12,fatigue);
+        this.shell(elbow,socket,.103,.11,canvas,[.48,.84,.7,1,.97,.87]);
+        this.shell(elbow,socket,.105,.116,webbing,[.57,1,.67,1]);
+        this.plate(s*.278,1.444,.03,.163,.173,.223,.91,olive,-.048);
+        this.panel(s*.355,1.437,.028,.041,.152,.167,ridge,.21,-s*.14);
+        this.panel(s*.375,1.447,.034,.012,.106,.121,olive,.21,-s*.14);
+        for(let j=0;j<(heavy?2:1);j++)
+          this.panel(s*.381,1.443+j*.027,.036,.009,.013,.082,boneWhite,.21,-s*.14);
+        continue;
+      }
       this.oval(...socket,.136,.132,.152,alloy);
       this.oval(s*.273,1.453,.016,.121,.116,.129,slate);
       this.panel(s*.364,1.44,.019,.057,.146,.189,graphite,.13,-s*.26);
@@ -328,6 +482,12 @@ const vertex=/* glsl */`
       float moving=run*(lead?smoothstep(.04,.28,age):1.);
       float yaw=mix(command.x+(lead?0.:.016*wave),.09*swing,moving);
       float pitch=mix(command.y+(lead?0.:.019*wave),-.3+.06*swing,moving);
+      // The flankers watch the outer arc and the radio operator keeps
+      // the terrain in view. Only the centre gunner tracks the shot.
+      if(command.w>1.5 && !lead){
+        yaw+=sign(joint.y)*.27*(1.-run);
+        pitch-=joint.y>4. ? .23 : .075;
+      }
       if(abs(limb)>.5 && cover<1.){
         float side=sign(limb);
         float lift=max(0.,side*swing+.36);
@@ -406,11 +566,22 @@ const fragment=/* glsl */`
     float spec=pow(max(dot(n,normalize(v+sun)),0.),26.);
     vec3 lit=paint.rgb*(mix(vec3(.32,.34,.44),vec3(.77,.91,1.),sky)+key*vec3(.7,.47,.265));
     lit+=vec3(.49,.63,.91)*(.22*rim+.28*spec);
+    float pixel=length(fwidth(local));
     float coarse=fract(sin(dot(floor(local*213.),vec3(31.5,176.8,13.7)))*418.4);
-    lit*=1.+(.5-coarse)*.27*(1.-smoothstep(.003,.019,length(fwidth(local))));
+    lit*=1.+(.5-coarse)*.27*(1.-smoothstep(.003,.019,pixel));
     lit+=.081*pow(max(0.,1.-clamp(dot(n,v),0.,1.)),6.)*vec3(1.,.67,.45);
     lit*=.68+.32*smoothstep(0.,.006,world.y);
-    lit=mix(lit,paint.rgb,paint.a);
+    // Material tags share the coat byte. The pattern lives in rest space
+    // so the two-tone weave follows the fabric instead of crawling over it.
+    if(paint.a>.4 && paint.a<.7){
+      float reflection=reflect(-v,n).y;
+      lit+=vec3(.24,.37,.46)*smoothstep(-.11,.11,reflection)+vec3(.9,.8,.61)*spec;
+    } else if(paint.a>.15 && paint.a<.4){
+      vec3 cell=floor(local*vec3(26.,35.,21.));
+      float tint=fract(sin(dot(cell,vec3(61.41,82.853,41.36)))*874.17);
+      lit*=mix(1.,.72+.48*step(.54,tint),1.-smoothstep(.013,.044,pixel));
+    }
+    lit=mix(lit,paint.rgb,step(.9,paint.a));
     gl_FragColor=blendedOut(lit,1.);
   }
 `;
@@ -427,6 +598,7 @@ interface Post {
   phase:number;
   time:number;
   detailed:boolean;
+  field:boolean;
 }
 const closeLimit=4;
 const liveRange=1.86, coverRange=8.2;
@@ -450,7 +622,7 @@ class Batch {
   add(matrix:T.Matrix4,post:Post,yaw:number,pitch:number,age:number,live:boolean){
     const i=this.mesh.count++;
     this.mesh.setMatrixAt(i,matrix);
-    this.command.setXYZW(i,yaw,pitch,age,live?1:0);
+    this.command.setXYZW(i,yaw,pitch,age,live?(post.field?2:1):0);
     this.motion.setXYZ(i,post.run,post.cover,post.phase);
   }
   flush(){
@@ -472,9 +644,9 @@ class Batch {
 // Return the signed turn along the shorter arc, including across north.
 const turn=(angle:number)=>Math.atan2(Math.sin(angle),Math.cos(angle));
 
-/** The viewport culls posts before any targeting work. Four nearby teams
- * share the detailed mesh. In custom formations a third draw keeps the
- * rest of the column visible between camera cuts, even without shields. */
+/** Cull before targeting. Each uniform has one detailed model and a
+ * distant model in custom formations. All uniforms share the same four
+ * detail slots, view limits, contact shadows, shield batch and material. */
 export class SectorTroops {
   readonly group=new T.Group();
   private readonly sites:Post[]=[];
@@ -486,8 +658,9 @@ export class SectorTroops {
   private readonly material:T.ShaderMaterial;
   private readonly clock={value:0};
   private readonly shelters:Batch;
-  private readonly teams:Batch;
-  private readonly column?:Batch;
+  private readonly uniforms=new Map<boolean,{teams:Batch;column?:Batch}>();
+  private readonly batches:Batch[]=[];
+  private readonly mobile:boolean;
   private readonly size=new T.Vector3(M,M,M);
   private readonly footShadow=new T.Vector3(.54,1,.79);
   private readonly ink=new T.Color(0);
@@ -498,25 +671,32 @@ export class SectorTroops {
     ships.forEach((ship,index)=>{
       if(ship.fleetId!=='van-infantry') return;
       const centre=new T.Vector3(ship.pos.x*KM,0,ship.pos.z*KM);
-      const bearing=positions?.[this.sites.length]?.yaw??(ship.squadStatus?Math.atan2(ship.heading.x,ship.heading.z):0);
-      this.sites.push({id:ship.id,index,centre,fired:-Infinity,range:0,bearing,run:0,cover:1,phase:index*1.37,time:-1,detailed:false});
+      const position=positions?.[this.sites.length];
+      const field=(ship.groundVariant??position?.variant)==='unsc';
+      const bearing=position?.yaw??(ship.squadStatus?Math.atan2(ship.heading.x,ship.heading.z):0);
+      this.sites.push({id:ship.id,index,field,centre,fired:-Infinity,range:0,bearing,run:0,cover:1,phase:index*1.37,time:-1,detailed:false});
     });
     this.material=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,
       defines:sceneDefines(hdr),uniforms:{clock:this.clock}});
-    const walls=new Pattern(),squad=new Pattern();
-    if(this.sites.length){
-      walls.cover();
-      for(let i=0;i<team.length;i++)squad.marine(i);
-    }
+    const walls=new Pattern();
+    if(this.sites.length)walls.cover();
     this.shelters=new Batch(walls,this.sites.length,this.material,'Portable shields');
-    this.teams=new Batch(squad,Math.min(closeLimit,this.sites.length),this.material,'Fireteams');
-    this.group.add(this.shelters.mesh,this.teams.mesh);
-    if(this.sites.length && (plan || this.sites.some(p=>ships[p.index].squadStatus))){
-      const low=new Pattern();
-      for(let i=0;i<team.length;i++)low.marine(i,true);
-      this.column=new Batch(low,this.sites.length,this.material,'Marching column');
-      this.group.add(this.column.mesh);
+    this.batches.push(this.shelters);
+    this.mobile=!!plan||this.sites.some(p=>ships[p.index].squadStatus);
+    for(const field of [false,true]){
+      const count=this.sites.filter(p=>p.field===field).length;
+      if(!count)continue;
+      const create=(low:boolean)=>{
+        const pattern=new Pattern(field);
+        for(let i=0;i<team.length;i++)pattern.marine(i,low);
+        const name=(field?'UNSC ':'')+(low?'Marching column':'Fireteams');
+        const batch=new Batch(pattern,low?count:Math.min(closeLimit,count),this.material,name);
+        this.batches.push(batch);
+        return batch;
+      };
+      this.uniforms.set(field,{teams:create(false),column:this.mobile?create(true):undefined});
     }
+    for(const batch of this.batches)this.group.add(batch.mesh);
     this.group.visible=false;
   }
 
@@ -559,8 +739,8 @@ export class SectorTroops {
   update(time:number,camera:T.PerspectiveCamera,ships:readonly ShipState[],alpha=1,watched?:string){
     if(!this.sites.length)return;
     this.clock.value=time;
-    this.shelters.mesh.count=this.teams.mesh.count=this.near.length=this.visible.length=0;
-    if(this.column)this.column.mesh.count=0;
+    this.near.length=this.visible.length=0;
+    for(const batch of this.batches)batch.mesh.count=0;
     let ready=false;
     for(const post of this.sites){
       // Worker updates replace state objects. Refresh by index, and only
@@ -593,7 +773,8 @@ export class SectorTroops {
     }
     for(const post of this.near)post.detailed=true;
     for(const post of this.visible){
-      const batch=post.detailed?this.teams:this.column;
+      const uniform=this.uniforms.get(post.field)!;
+      const batch=post.detailed?uniform.teams:uniform.column;
       if(!batch)continue;
       const h=ships[post.index].heading;
       const yaw=turn(Math.atan2(h.x,h.z)-post.bearing);
@@ -601,18 +782,18 @@ export class SectorTroops {
       const age=time-post.fired;
       batch.add(this.transform(post),post,yaw,pitch,age<0||age>1?1:age,true);
     }
-    const walls=this.shelters.flush(),people=this.teams.flush(),column=this.column?.flush();
-    this.group.visible=walls||people||!!column;
+    this.group.visible=false;
+    for(const batch of this.batches)if(batch.flush())this.group.visible=true;
   }
 
   get maxContacts(){
-    return this.column?Math.min(this.sites.length,closeLimit)*team.length:0;
+    return this.mobile?Math.min(this.sites.length,closeLimit)*team.length:0;
   }
 
   /** Share the existing armour shadow batch. Shields have an opaque deck,
    * so only bare pavement under the closest moving teams needs contact. */
   appendContacts(mesh:T.InstancedMesh,count:number){
-    if(!this.column)return count;
+    if(!this.mobile)return count;
     for(const post of this.near){
       if(post.cover===1)continue;
       for(const [x,z] of team){
@@ -653,9 +834,9 @@ export class SectorTroops {
   }
 
   dispose(){
-    this.shelters.dispose();
-    this.teams.dispose();
-    this.column?.dispose();
+    for(const batch of this.batches)batch.dispose();
+    this.batches.length=0;
+    this.uniforms.clear();
     this.material.dispose();
     this.group.clear();
     this.near.length=this.visible.length=this.sites.length=0;

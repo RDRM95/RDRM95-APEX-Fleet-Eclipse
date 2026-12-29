@@ -1,15 +1,15 @@
 import { price, planCost } from '@/scenarios/groundBattle';
-import { groundRadius, siteError, type GroundPlan, type GroundPost, type GroundKind, type MapPoint } from '@/simulation/groundPlan';
+import { groundRadius, siteError, type GroundVariant, type GroundPlan, type GroundPost, type GroundKind, type MapPoint } from '@/simulation/groundPlan';
 
 export type Formation='Line'|'Arc'|'Ranks'|'Trace';
-export interface Brush {kind:GroundKind;yaw:number;spacing:number;formation:Formation;snap:boolean}
+export interface Brush {kind:GroundKind;variant?:GroundVariant;yaw:number;spacing:number;formation:Formation;snap:boolean}
 export interface Draft {accepted:GroundPost[];rejected:GroundPost[];reason?:string}
 export function snapStreet(p:MapPoint):MapPoint {
   const round=(v:number)=>(Math.round(v/.165-.5)+.5)*.165;
   const x=round(p.x),z=round(p.z);
   return Math.abs(x-p.x)<Math.abs(z-p.z)?{x,z:p.z}:{x:p.x,z};
 }
-export const spacingMin=(kind:GroundKind)=>Math.ceil(groundRadius(kind)*2000)+2;
+export const spacingMin=(kind:GroundKind,variant?:GroundVariant)=>Math.ceil(groundRadius(kind,variant)*2000)+2;
 export function nextGroup(plan:GroundPlan){
   const used=new Set(plan.units.map(u=>u.group));
   let id=1;
@@ -33,8 +33,8 @@ function sample(points:MapPoint[],spacing:number) {
   return out;
 }
 export function paint(plan:GroundPlan,brush:Brush,path:MapPoint[],single=false):Draft {
-  const {kind,yaw,formation,snap}=brush;
-  const spacing=Math.max(spacingMin(kind),brush.spacing)/1000;
+  const {kind,variant,yaw,formation,snap}=brush;
+  const spacing=Math.max(spacingMin(kind,variant),brush.spacing)/1000;
   const start=path[0],end=path[path.length-1];
   const group=single?0:nextGroup(plan);
   const dx=end.x-start.x,dz=end.z-start.z;
@@ -52,10 +52,10 @@ export function paint(plan:GroundPlan,brush:Brush,path:MapPoint[],single=false):
   const accepted:GroundPost[]=[],rejected:GroundPost[]=[];
   const occupied=[...plan.units];
   let cost=planCost(occupied), reason:string|undefined;
-  const fee=price(kind);
+  const fee=price(kind,variant);
   for(const p of targets){
     const {x,z}=snap?snapStreet(p):p;
-    const u={kind,x,z,yaw,group};
+    const u={kind,x,z,yaw,group,...(variant?{variant}:{})};
     const issue=siteError(u,occupied) ?? (plan.budget!==undefined && cost+fee>plan.budget?'Point limit reached':undefined);
     if(issue){rejected.push(u);reason=issue;continue;}
     occupied.push(u);accepted.push(u);cost+=fee;

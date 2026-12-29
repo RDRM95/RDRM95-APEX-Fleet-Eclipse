@@ -1,4 +1,4 @@
-import type { GroundPlan } from './groundPlan';
+import { HALO_ROVERS, type GroundPlan, type GroundVariant } from './groundPlan';
 import { SQUAD_POST, squadSites, type District } from './sectorDefence';
 import { v3, normalize, sub } from '@/core/vec3';
 import type { EffectiveShipStats, EffectiveWeapon, RuleSet } from '@/timelines/rules';
@@ -31,6 +31,11 @@ export const GUARD_LABEL: Record<GroundUnit, string> = {
   rover:'Hover armour', bastion:'Bastion', artillery:'Mass field artillery',
   silo:'ME-field silo', hades:'HADES launcher',
 };
+
+export function groundLabel(kind:GroundUnit,variant?:GroundVariant){
+  if(!variant)return GUARD_LABEL[kind];
+  return kind==='infantry'?'UNSC Marines':HALO_ROVERS[variant].name;
+}
 
 type Site = {x:number; z:number};
 const mirror = (x:number, ...zs:number[]):Site[] =>
@@ -150,6 +155,45 @@ export function fitGuard(s:ShipState, kind:GroundUnit, luna:boolean) {
   }
 }
 
+/** Share the new vehicle profiles with the aggregate estimator. */
+export function vehicleStats(base:Pick<EffectiveShipStats,'hull'|'armour'|'barriers'>,variant:GroundVariant){
+  const skimmer=variant==='covenant';
+  return {
+    hull:Math.round(base.hull*(skimmer ? .38 : .76)),
+    armour:Math.round(base.armour*(skimmer ? .45 : .86)),
+    barriers:skimmer ? Math.round(base.barriers*1.12) : 0,
+    pointValue:HALO_ROVERS[variant].points,
+    power:skimmer ? .66 : .5,
+  };
+}
+
+/** Keep one simulation entry per vehicle or team, with its existing orders
+ * and collision routing. These are local sandbox estimates. */
+function applyDetachment(s:ShipState,kind:GroundUnit,variant:GroundVariant){
+  s.groundVariant=variant;
+  s.faction=variant;
+  const mount=s.weapons[0];
+  if(kind==='infantry'){
+    mount.def.name='UNSC squad support';
+    return;
+  }
+  const vehicle=HALO_ROVERS[variant],skimmer=variant==='covenant';
+  const stats=vehicleStats(s,variant);
+  s.pointValue=stats.pointValue;
+  s.lengthKm=vehicle.lengthKm;
+  // Use the local footprint, as the space encounter floor is 20 m.
+  s.radiusKm=vehicle.radius;
+  s.signature*=Math.sqrt(s.lengthKm/GUARD_SPECS.rover.lengthKm);
+  s.maxHull=s.hull=stats.hull;
+  s.maxArmour=s.armour=stats.armour;
+  s.maxBarriers=s.barriers=stats.barriers;
+  if(!skimmer)s.barrierRegen=0;
+  mount.offset.z=s.lengthKm*.44;
+  mount.def.name=skimmer?'Veil plasma':'Kestrel support';
+  mount.def.damage*=stats.power;
+  if(skimmer)mount.def.signature='plasma_cannon';
+}
+
 /** Local state lives only on maps with an active garrison. The tiny lists
  * avoid searching every ship in an orbital battle for each moving vehicle. */
 export class HomeGuard {
@@ -175,7 +219,8 @@ export class HomeGuard {
       const post = byKind?.get(kind)?.[index];
       const site = post ?? (kind==='infantry'?sites:GUARD_SITES[kind])[index];
       const {x,z} = site;
-      const {pivotKm} = kind==='infantry' ? SQUAD_POST : GUARD_SPECS[kind];
+      if(post?.variant)applyDetachment(s,kind,post.variant);
+      const {pivotKm} = kind==='infantry' ? SQUAD_POST : post?.variant?HALO_ROVERS[post.variant]:GUARD_SPECS[kind];
       s.pos = surface ? onGround(surface,x,z,pivotKm) : v3(x,pivotKm,z);
       s.heading = normalize(post ? v3(Math.sin(post.yaw),.2,Math.cos(post.yaw))
         : v3(-Math.sign(x)*.3,surface ? 1.8 : .5,1));

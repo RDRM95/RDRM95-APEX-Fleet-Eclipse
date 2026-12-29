@@ -716,7 +716,7 @@ export function createHud(app: App, ctrl: BattleController): Hud {
     const movement = !s.alive ? 'Destroyed' : s.escaped ? 'Escaped'
       : s.travel ? (s.maxBarriers > 0 ? 'TRAVEL · Barrier drain' : 'TRAVEL · Sublight')
       : s.rearming ? 'Rearming' : s.withdrawing ? 'Recovering'
-      : landingPhase(s) ?? (grounded(s) ? 'Advancing on foot' : groundUnit(s)==='infantry' ? squadState(s) : groundUnit(s)==='rover' ? 'Surface patrol' : isFixedDefence(s.classId) ? 'Fixed defence'
+      : landingPhase(s) ?? (grounded(s) ? 'Advancing on foot' : groundUnit(s)==='infantry' ? squadState(s) : groundUnit(s)==='rover' ? ctrl.config.groundPlan?'Deployed':'Surface patrol' : isFixedDefence(s.classId) ? 'Fixed defence'
       : fleet?.guarding && !s.command ? 'Guarding defence line'
       : fleet?.orders.order === 'retreat' ? 'Retreating' : fleet?.orders.order === 'withdraw' ? 'Withdrawing'
       : fleet?.orders.order === 'escort' || s.escortId ? 'Escorting'
@@ -745,7 +745,7 @@ export function createHud(app: App, ctrl: BattleController): Hud {
     const covered = (s.side === ctrl.config.perspectiveSide ? allies : enemies) > 1;
     const cover = !s.alive || s.escaped ? '' : ctrl.config.normandyPlotArmour === false ? ' · Plot armour off' : covered ? ' · Escort cover' : ' · No cover';
     const kind=postKind(s);
-    const identity = kind ? CONTACT[kind].name+' · '+(kind==='rover'?'Surface vehicle':'Surface defence') : s.isNormandy ? 'Shepard & Joker' + cover
+    const identity = kind ? CONTACT[kind].name+' · '+(groundUnit(s)==='rover'?'Surface vehicle':groundUnit(s)==='infantry'?'Ground squad':'Surface defence') : s.isNormandy ? 'Shepard & Joker' + cover
       : s.classId === 'normandy_sr2' ? 'SR-2 frigate · Regular crew' : `${cls.name} · ${FACTIONS[s.faction].name}`;
     targetPanel.replaceChildren(
       el('strong', { class: 'target-name', style: { color: FACTIONS[s.faction].colour } }, s.name),
@@ -758,7 +758,7 @@ export function createHud(app: App, ctrl: BattleController): Hud {
         gauge('Heat', s.heat, s.heatCapacity, s.heatCapacity > 0 ? `${fmtNum((100 * s.heat) / s.heatCapacity)}%${s.overheated ? ' OVERHEAT' : ''}` : 'n/a'),
       ]),
       status,
-      fixed && kind!=='rover' ? stat('Mount', 'Fixed') : stat('Speed', `${(Math.hypot(s.vel.x, s.vel.y, s.vel.z) * 1000 / displayScale(s)).toFixed(0)} m/s`),
+      fixed && groundUnit(s)!=='rover' && groundUnit(s)!=='infantry' ? stat('Mount', 'Fixed') : stat('Speed', `${(Math.hypot(s.vel.x, s.vel.y, s.vel.z) * 1000 / displayScale(s)).toFixed(0)} m/s`),
       feedbackStat('Main battery', batteryText, 'ship-battery-status'),
       el('div', { class: 'target-extra' }, [
         ...(s.weapons.some((w) => w.ammo !== undefined)

@@ -42,7 +42,7 @@ class Streets {
 
   constructor(plan:GroundPlan) {
     this.pads = plan.units.filter(p => p.kind !== 'infantry')
-      .map(p => ({x:p.x, z:p.z, clearance:groundRadius(p.kind) + RADIUS}));
+      .map(p => ({x:p.x, z:p.z, clearance:groundRadius(p.kind,p.variant) + RADIUS}));
     for (let iz=1-Z; iz<Z-1; iz++) {
       for (let ix=1-X; ix<X-1; ix++) {
         // One extra metre at each node keeps the 15 m leg between two

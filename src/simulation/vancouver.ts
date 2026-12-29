@@ -1,5 +1,6 @@
 import type { GroundPlan } from './groundPlan';
-import { normalize, v3, type Vec3 } from '@/core/vec3';
+import { SlotClearance } from './slotClearance';
+import { normalize, sub, v3, type Vec3 } from '@/core/vec3';
 import type { ShipState, BattleEvent } from './types';
 
 export const LAST_LIFT = 90;
@@ -36,6 +37,46 @@ export const approaches = [
   [-.32, 1.67], [.43, 1.73], [1.54, 1.74], [-2.1, 1.78],
   [.99, 2.30], [-.96, 2.52], [2.2, 2.06], [-1.52, 2.87],
 ];
+
+/** City kilometres. The command anchor and the individual opening
+ * stations share a +Z heading so returning to formation preserves lanes. */
+export const reliefAnchor=(faction:'unsc'|'covenant')=>v3(faction==='unsc'?-1.8:1.8,1.65,-1.46);
+export const reliefFleet=(id:string)=>id==='van-unsc'||id==='van-covenant';
+
+function placeRelief(ships:ShipState[]) {
+  // Place after Vancouver's patrols and walkers have taken their final
+  // openings. Reserve the visible span of the wings as well as their hull.
+  const radius=(s:ShipState)=>s.role==='fighter'?Math.max(s.radiusKm,s.lengthKm*1.45):s.radiusKm;
+  const grid=new SlotClearance(1.1,0);
+  for(const s of ships)if(!reliefFleet(s.fleetId))grid.reserve(s.pos,radius(s));
+  const wings={unsc:{fighter:0,light:0,heavy:0},covenant:{fighter:0,light:0,heavy:0}};
+  for(const s of ships){
+    if(!reliefFleet(s.fleetId))continue;
+    const faction=s.fleetId==='van-unsc'?'unsc':'covenant';
+    const side=faction==='unsc'?-1:1;
+    const wing=wings[faction];
+    let p:Vec3;
+    if(s.role==='fighter'){
+      // Four flights of three. The leader crosses the shoreline first.
+      const i=wing.fighter++,row=Math.floor(i/3),lane=i%3;
+      p=v3(side*(.41+.4*row+(lane===1?-.16:lane===2?.16:0)),.89+.12*row+.03*lane,
+        -.33-.39*row-(lane?.21:0));
+    }else if(s.role==='cruiser'){
+      p=v3(side*1.98,3.38,-1.87);
+    }else if(s.classId==='unsc_charon'||s.classId==='covenant_sdv'){
+      const i=wing.heavy++;
+      p=v3(side*(1.43+1.26*i),1.86+.14*i,-1.54-.1*i);
+    }else{
+      const i=wing.light++;
+      p=v3(side*(1.55+.69*i),1.22+.12*i,-.61-.14*i);
+    }
+    p.y=Math.max(p.y,flightFloor(s));
+    s.pos=grid.place(p,radius(s));
+    s.prevPos={...s.pos};
+    s.slot=sub(s.pos,reliefAnchor(faction));
+    s.openingSlot=undefined;
+  }
+}
 
 export function placeVancouver(ships: ShipState[], plan?:GroundPlan) {
   const towers=plan?.units.filter(u=>u.kind==='tower');
@@ -91,6 +132,7 @@ export function placeVancouver(ships: ShipState[], plan?:GroundPlan) {
     s.prevPos = {...s.pos};
     s.prevHeading = {...s.heading};
   }
+  if (ships.some(s=>reliefFleet(s.fleetId))) placeRelief(ships);
 }
 
 export function flightFloor(s: ShipState): number {

@@ -1,4 +1,5 @@
 import { MathUtils, Vector3 } from 'three';
+import { reliefFleet } from '@/simulation/vancouver';
 import type { ShipState } from '@/simulation/types';
 import type { CityFrame, CityPose } from './vancouverShots';
 
@@ -8,15 +9,24 @@ import type { CityFrame, CityPose } from './vancouverShots';
  * Restrict the search to aircraft and escorts — several ground vehicles
  * also use a frigate or fighter as the base of their simulation model. */
 export function pickFlyby(ships: readonly ShipState[], previous?: string): ShipState | undefined {
+  // On successive cuts let each allied flight cross the frame. Continue
+  // to prefer a live fighter over a larger escort on the next bank.
+  const last=previous && ships.find(s=>s.id===previous)?.fleetId;
+  const next=last==='van-guard'?'van-unsc':last==='van-unsc'?'van-covenant':'van-guard';
   let best:ShipState|undefined, score=-Infinity;
   for (const s of ships) {
-    if (s.fleetId !== 'van-guard' || !s.alive || s.escaped || s.rearming || (s.rearmTimer ?? 0) > 0) continue;
+    if ((s.fleetId !== 'van-guard' && !reliefFleet(s.fleetId)) || !s.alive || s.escaped || s.rearming || (s.rearmTimer ?? 0) > 0) continue;
     const fighter = s.role === 'fighter';
-    if (!fighter && s.role !== 'frigate') continue;
+    const cruiser = s.role==='cruiser' && reliefFleet(s.fleetId);
+    if (!fighter && !cruiser && s.role !== 'frigate') continue;
     const strength = (s.hull+s.barriers) / Math.max(1,s.maxHull+s.maxBarriers);
     const inbound = s.vel.x*s.pos.x + s.vel.z*s.pos.z < 0;
     const range = Math.abs(s.pos.x) + Math.abs(s.pos.z);
-    const weight = (fighter ? 100 : 0) + 3*strength + 2*Math.abs(s.vel.x) - 1.6*s.vel.y +
+    const change = !last||s.fleetId===last?0:s.fleetId===next?10:5;
+    // The two incoming wings fan out over opposite banks. An outboard
+    // camera looks back across the group instead of through its wingman.
+    const flank = reliefFleet(s.fleetId) ? Math.min(3,Math.abs(s.pos.x))*.9 : 0;
+    const weight = (fighter ? 100 : cruiser ? -20 : 0) + change + flank + 3*strength + 2*Math.abs(s.vel.x) - 1.6*s.vel.y +
       (inbound ? .55 : 0) - s.pos.y*.65 - .18*range - (s.id===previous ? 4 : 0);
     if (weight>score) { score=weight; best=s; }
   }
@@ -41,7 +51,7 @@ export class FlybyCamera {
     const {eye,look,up} = pose;
     const {position:p,velocity:v,heading} = from;
     const t = MathUtils.clamp(age/Math.max(.001,hold),0,1);
-    const escort = from.role==='frigate';
+    const escort = from.role!=='fighter';
     // Keep the last position through a breakup. Looking at the upper
     // body leaves room beneath it for buildings, footfalls and the pier.
     if (to) {
