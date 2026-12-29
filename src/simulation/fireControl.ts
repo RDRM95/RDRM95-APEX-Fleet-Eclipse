@@ -1,4 +1,5 @@
 import { add, distance, dot, normalize, rotateY, sub, v3, type Vec3 } from '@/core/vec3';
+import { isReaperStream } from '@/data/weapons';
 import type { FleetState, ShipState, TargetPriority, WeaponState } from './types';
 import type { WeaponTargetField } from './weaponTargetField';
 
@@ -127,6 +128,10 @@ export function weaponTarget(
     validEnemy(ship, target) && distance(origin, target.pos) <= def.range && inWeaponArc(ship, weapon, target.pos, origin)
     && !(keeping && keptForCapitals(ship, fleet, weapon, target, true));
   let primary = ship.targetId ? getShip(ship.targetId) : undefined;
+  // An order may have been cancelled between AI updates. Let the normal
+  // fallback find another hull before a stream starts on a stale fighter lock.
+  if (primary?.role === 'fighter' && isReaperStream(def.id) && ship.forcedTargetId !== primary.id &&
+      !(fleet.orders.order === 'attack_target' && fleet.orders.targetId === primary.id)) primary = undefined;
   if (fleet.orders.focusFire && isCommandedBattery(ship, weapon) && def.armourBypass > 0 && !ship.forcedTargetId) {
     const focus = fleet.focusTargetId ? getShip(fleet.focusTargetId) : undefined;
     if (reachable(focus) && !full?.(focus)) primary = focus;

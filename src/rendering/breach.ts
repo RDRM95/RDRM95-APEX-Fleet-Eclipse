@@ -225,7 +225,7 @@ export class BreachEffects {
   }
 
   private start(kind: number, point: THREE.Vector3, from: THREE.Vector3 | undefined, ship: Vessel,
-    frame: THREE.Object3D | undefined, yieldPoints: number, delay: number, hades = false, centre?: THREE.Vector3) {
+    frame: THREE.Object3D | undefined, yieldPoints: number, delay: number, hades = false, centre?: THREE.Vector3, face?: THREE.Vector3) {
     const span = breachSize(yieldPoints, ship.lengthKm*KM);
     const radius = kind === SHEAR ? Math.min(.19 + .16*ship.lengthKm*KM, .82*span)
       : span * (kind === HELD ? .81 : kind === TORN ? 1.25 : kind === VENT ? 1.36 : 1);
@@ -252,7 +252,8 @@ export class BreachEffects {
     s.point.copy(point);
     s.drift.set(ship.vel.x,ship.vel.y,ship.vel.z).multiplyScalar(KM);
     this.centre.set(ship.pos.x,ship.pos.y,ship.pos.z).multiplyScalar(KM);
-    if (kind === EXIT && from) s.normal.subVectors(point,from);
+    if (face) s.normal.copy(face);
+    else if (kind === EXIT && from) s.normal.subVectors(point,from);
     else s.normal.subVectors(point,centre ?? this.centre);
     if (s.normal.lengthSq() < 1e-8 && from) s.normal.subVectors(from,point);
     if (s.normal.lengthSq() < 1e-8) s.normal.set(0,0,1);
@@ -278,7 +279,7 @@ export class BreachEffects {
   }
 
   impact(e: Strike, point: THREE.Vector3, field: THREE.Vector3 | undefined, from: THREE.Vector3 | undefined,
-    ship: Vessel, frame?: THREE.Object3D) {
+    ship: Vessel, frame?: THREE.Object3D, face?: THREE.Vector3) {
     if (e.damageType !== 'kinetic' || e.glancing || e.damage < 900 || e.weaponId === 'klendagon_rift') return;
     if (e.barrierDamage > 0) {
       const kind = e.barriersCollapsed || e.hullDamage > 0 ? TORN : HELD;
@@ -287,7 +288,7 @@ export class BreachEffects {
     // The matching internal event owns a HADES wound. Never infer a delayed
     // detonation from an ammunition name or a hit to the field alone.
     if (e.hullDamage > 0 && e.internalDamage === undefined) {
-      this.start(PLATING,point,from,ship,frame,e.damage,e.barrierDamage > 0 ? .052 : 0);
+      this.start(PLATING,point,from,ship,frame,e.damage,e.barrierDamage > 0 ? .052 : 0,false,undefined,face);
     }
   }
 

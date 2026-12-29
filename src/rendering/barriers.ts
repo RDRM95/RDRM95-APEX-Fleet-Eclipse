@@ -251,6 +251,14 @@ export class HullBarriers {
     warmHull.add(mesh);
   }
 
+  /** Use only existing geometry for a cheap, conservative plating estimate.
+   * Avoid template loading or warming a new class under heavy fire. */
+  inset(classId: string, source: THREE.Object3D, point: THREE.Vector3): boolean {
+    if (!this.cache.has(classId)) return false;
+    this.surface(classId, source, point, undefined, point).lerp(source.position, .18);
+    return true;
+  }
+
   /** Return the rendered world-space contact without firing a pulse, e.g.
    * for a continuous beam. Passing the beam's endpoint as out is safe. */
   surface(classId: string, source: THREE.Object3D, position: THREE.Vector3, origin?: THREE.Vector3,

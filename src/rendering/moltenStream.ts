@@ -223,17 +223,24 @@ void main() {
       vec2 sheet = vec2(local.x*2.6,local.y);
       float focus = exp2(-95.*dot(sheet,sheet));
       float scatter = exp2(-7.*abs(sheet.x) - 6.*abs(sheet.y)) * (1.-smoothstep(.4,.95,r));
-      light = (vec3(.08,.29,.64)*scatter + vec3(1.06,1.51,2.1)*focus) * (.37+.37*pressure);
+      // Two narrow lips of displaced light run across the contact patch.
+      // Keep this legible when the shared field mesh is showing another hit.
+      float arc = abs(sheet.x + .51*sheet.y*sheet.y);
+      float lip = (1.-smoothstep(.015,.085,arc)) * (1.-smoothstep(.12,.58,abs(sheet.y)));
+      light = (vec3(.08,.29,.64)*scatter + vec3(1.06,1.51,2.1)*focus
+             + vec3(.25,.86,1.4)*lip) * (.37+.37*pressure);
     } else {
       // Oblique ejecta spray back along the incoming stream on contact.
+      // Break the rigid star shape into short, uneven cooling droplets.
       float ray = atan(local.y, local.x + .00001) * 4.3;
+      ray += .12 * sin(2.7*seconds + floor(ray)*8.);
       float seed = grain(floor(ray));
       float spray = abs(fract(ray) - .23 - .54*seed);
       float flight = fract((1.67 + seed * 1.05)*seconds + seed);
       float streak = (1.-smoothstep(.019,.076,spray)) * (1.-smoothstep(.12,.85,r))
                    * (1.-smoothstep(.016,.17,abs(flight*.84-r)))
                    * (1.-smoothstep(-.35,.27,local.x));
-      light = vec3(1.27,.084,.029)*glow + vec3(2.63,1.58,.95)*exp2(-107.*r*r) + vec3(2.1,.63,.14)*streak;
+      light = vec3(1.27,.084,.029)*glow + vec3(2.63,1.58,.95)*exp2(-107.*r*r) + mix(vec3(2.26,1.27,.61),vec3(1.57,.19,.025),flight)*streak;
       light *= .72 + .78*pressure;
       #ifdef ECLIPSE_STREAM
         float theta = atan(local.y,local.x + .00001);

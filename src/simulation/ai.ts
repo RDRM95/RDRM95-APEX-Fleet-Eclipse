@@ -522,6 +522,10 @@ export function chooseTarget(ctx: AiContext, ship: ShipState, fleet: FleetState)
   const spent = ship.role === 'fighter' && ship.weapons.some(w => w.def.antiCapital) &&
     !ship.weapons.some(w => w.def.antiCapital && (w.ammo ?? 1) > 0);
   const commanded = fleet.orders.order === 'attack_target' ? fleet.orders.targetId : undefined;
+  // Capital and destroyer movement follows the main stream's target. Leave
+  // fighters to the independent emitters and Oculus unless explicitly named.
+  // Use role, not size: deployed ground teams can be smaller than fighters.
+  const lineReaper = ship.faction === 'reaper' && (ship.role === 'reaper_capital' || ship.role === 'reaper_destroyer');
   // Close dogfights are flown in pairs. For all other targets the
   // whole flight follows the leader's choice.
   if (ship.role === 'fighter' && !ship.rearming) {
@@ -540,6 +544,7 @@ export function chooseTarget(ctx: AiContext, ship: ShipState, fleet: FleetState)
   const active = validEnemy(ship, current);
   const currentDistance = active ? distance(ship.pos, current.pos) : Infinity;
   const currentValid = active && currentDistance <= sensor * 1.7 &&
+    (!lineReaper || current.role !== 'fighter' || current.id === commanded) &&
     (!spent || !mobileCapital(current) || current.id === commanded);
   // A hull with capital-killing rounds aboard hunts capital ships (see keptForCapitals in fireControl): it takes an
   // enemy capital ship as its target wherever its fleet can see one, and fights the escorts it passes with its
@@ -619,9 +624,9 @@ export function chooseTarget(ctx: AiContext, ship: ShipState, fleet: FleetState)
     let ceiling = 0, discount = 1;
     if (blocks) {
       // Fighters neither promote nor count as the shared nearest hull
-      // for a warship. They still compete on score inside sensor range.
+      // for a warship. Most hulls still score them inside sensor range.
       const fighters = !blocks.hasNonFighter(first);
-      if (fighters && ((reachOnly && hull && commanded === undefined) ||
+      if (fighters && (((reachOnly || lineReaper) && hull && commanded === undefined) ||
            (unarmedAgainstFighters && (!sharing || best)))) continue;
       const lower = blocks.distance(first, ship.pos, gunsOnly);
       // A fleet can share the nearest hull outside sensor range, but only
@@ -659,7 +664,7 @@ export function chooseTarget(ctx: AiContext, ship: ShipState, fleet: FleetState)
       }
       if (e === current) continue;
       if (separation > sight) continue;
-      if (unarmedAgainstFighters && e.role === 'fighter') continue;
+      if (e.role === 'fighter' && (unarmedAgainstFighters || (lineReaper && e.id !== commanded))) continue;
       if (gunsOnly && e.role !== 'fighter') continue;
       const inReach = separation <= reach && engages(e);
       // A target in reach always replaces one that is not; one out of reach never replaces one that is.

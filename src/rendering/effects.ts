@@ -429,7 +429,7 @@ export class EffectsSystem {
    * measured in that same frame, so a fast ship cannot bend it sideways. */
   impact(pos: THREE.Vector3, barrierDamage: number, hullDamage: number, targetRadiusUnits: number,
     targetPos: () => THREE.Vector3 | undefined, damageType: string, glancing = false,
-    incoming?: THREE.Vector3, drift = this.stationary): void {
+    incoming?: THREE.Vector3, drift = this.stationary, face?: THREE.Vector3): void {
     const total = barrierDamage + hullDamage;
     if (!(total > 0)) return;
     const size = Math.min(impactSize(total), .25 + Math.max(0, targetRadiusUnits) * .87);
@@ -440,8 +440,10 @@ export class EffectsSystem {
       this.spark(pos, drift.clone(), .14, diameter, diameter * 1.36, this.blueTex, 0xb7dcff);
       return;
     }
-    const centre = targetPos();
-    const out = centre ? this.sprayOut.copy(pos).sub(centre) : this.sprayOut.set(0, 0, 0);
+    // A glancing hit on the roof or wing throws chips along that panel.
+    // A radius from the ship centre can point out through its nose instead.
+    const centre = face ? undefined : targetPos();
+    const out = face ? this.sprayOut.copy(face) : centre ? this.sprayOut.copy(pos).sub(centre) : this.sprayOut.set(0, 0, 0);
     const along = incoming ? this.sprayAlong.copy(pos).sub(incoming).normalize() : this.sprayAlong.set(0,0,0);
     if (out.lengthSq() < 1e-6) out.copy(along).negate();
     const aimed = out.lengthSq() > 1e-6;
@@ -457,7 +459,10 @@ export class EffectsSystem {
       return;
     }
     const reaper = damageType === 'reaper_beam', thanix = damageType === 'thanix_stream';
-    this.spark(pos, drift.clone(), .23, size * .52, size * 1.1, reaper ? this.redTex : this.fireTex, 0xffffff);
+    // A solid round gives one compact white strike. Hot fragments carry
+    // the warm afterglow. Reuse the flash slot of the softer thermal hit.
+    if (damageType === 'kinetic') this.spark(pos, drift.clone(), .105, size * .75, size * .24, this.softTex, 0xeaf6ff);
+    else this.spark(pos, drift.clone(), .23, size * .52, size * 1.1, reaper ? this.redTex : this.fireTex, 0xffffff);
     const n = impactSparks(hullDamage);
     for (let i = 0; i < n; i++) {
       const v = new THREE.Vector3(this.rng.gaussian(), this.rng.gaussian(), this.rng.gaussian());

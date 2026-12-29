@@ -2,6 +2,9 @@
 
 ## Eclipse 12 · Carapace · 1.11.0 preview
 
+- Reaper capital and destroyer main attacks skip fighters during autonomous play. Direct ship and fleet orders still work, as do independent defences and Oculus.
+- Kept stream contacts on moving armour between damage samples, including pause, glancing contact and converging emitters. A field-only rupture stays cool.
+- Moved mass-round wakes, cockpit sparks and flashes to the same impact. Visible panel normals direct the fragments. A brief white flash replaces the broad thermal flare for solid rounds.
 - Confined live Reaper heating to fresh impacts. Narrower torn edges cool to solid scars even after a camera cut. Cold wounds stay dark during later hits. Core failures retain their destruction animation.
 - Reduced reflected eye light around the hood. Preserved the bright aperture and cooled the original seams smoothly as hull integrity falls.
 - Changed the surviving Reaper internal flash to a depth-tested contact. Empty detonation batches skip GPU uploads.
