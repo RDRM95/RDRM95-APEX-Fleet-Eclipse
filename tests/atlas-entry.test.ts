@@ -17,7 +17,10 @@ interface EntryView {
   surfaceCasts: number;
 }
 
-it('places the Sovereign HADES entry, scar and delayed vent on one plate when the claw gap is empty', () => {
+it.each([
+  { line: 'incoming trail', casts: 1 },
+  { line: 'empty claw gap', casts: 2 },
+])('places the Sovereign HADES entry, scar and delayed vent on one plate via the $line', ({ line, casts }) => {
   const config = buildCustomBattle({
     seed: 52, rulesId: 'prime_apex', startingDistanceKm: 54, maxDuration: 420,
     environment: 'deep_space', theatreLayout: 'three_dimensional',
@@ -63,9 +66,16 @@ it('places the Sovereign HADES entry, scar and delayed vent on one plate when th
   expect(local.z).toBeGreaterThan(.45*built.lengthUnits);
   const axis = new THREE.Vector3(0,0,.45*built.lengthUnits);
   const out = local.clone().sub(axis).normalize();
-  expect(view.castHull(visual,axis.clone().addScaledVector(out,.8*built.lengthUnits),out.negate())).toBeUndefined();
+  const gap = axis.clone().addScaledVector(out,.8*built.lengthUnits);
+  expect(view.castHull(visual,gap.clone(),out.clone().negate())).toBeUndefined();
   view.surfaceCasts = 0;
   view.eventQueue = sim.events.slice(index,index+2);
+  // A nominal point between the claws need not mean an empty incoming line.
+  // Exercise the real trail unchanged, then the known empty ray above.
+  if (line === 'empty claw gap') {
+    const origin = gap.applyQuaternion(g.quaternion).add(g.position).divideScalar(KM);
+    view.eventQueue[0] = { ...strike, trailOrigin: { x:origin.x, y:origin.y, z:origin.z } };
+  }
   view.processEvents();
   expect(impacts).toHaveLength(1);
   expect(tracks).toHaveLength(1);
@@ -82,9 +92,9 @@ it('places the Sovereign HADES entry, scar and delayed vent on one plate when th
   expect(woundCount(damage)).toBe(1);
   expect(wound.distanceTo(at)).toBeLessThan(1e-5);
   expect(detonations[0].distanceTo(at)).toBeLessThan(1e-5);
-  // The internal event must reuse the projected entry, even after the two
-  // attempts needed to find it, so there is no second ray budget to pay.
-  expect(view.surfaceCasts).toBe(2);
+  // The internal event must reuse the projected entry. Only the empty
+  // incoming line needs a second cast to reach the carapace.
+  expect(view.surfaceCasts).toBe(casts);
   breaches.update(.25,camera);
   const geometry = breaches.mesh.geometry;
   const vent = Array.from({ length: geometry.instanceCount }, (_,i) => i)
