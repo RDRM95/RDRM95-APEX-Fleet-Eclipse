@@ -4,11 +4,15 @@
 
 ## What runs today
 
+[Build 13](harbour.md) connects the Vancouver scene to the existing 20 Hz simulation. The browser chart and the optional Godot client share one battle. Both accept squad moves, pause and step controls. The chart can save, restore, replay and take over from recorded orders. This first live test covers 76 units in Joint Relief, seed 42. The Windows district performance test and the Unreal prototype remain open.
+
+## Original offline comparison
+
 ![Burrard Inlet at 4.4 seconds in Godot. The bridge and waterfront towers frame a walking capital.](carapace/inlet.png)
 
 The [Burrard Inlet study](../native/vancouver/README.md) plays 20 seconds of Joint Relief, seed 42. The 20 Hz APEX simulation supplied 76 tracks sampled ten times a second. Godot interpolates them and plays the lead capital’s articulated walk. Press **1** for the inlet, **2** for the waterline and **3** to follow an escort.
 
-The study is silent. Its city is a scale model, ground teams are markers and other walkers use fixed poses. Orders and city destruction still belong to the browser game. No Unreal build or native fleet benchmark has been completed.
+The study is silent. Its city is a scale model, ground teams are markers and other walkers use fixed poses. The offline clip has no orders or city destruction. No Unreal build or native fleet benchmark has been completed.
 
 ## Three routes
 

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>APEX Fleet | Harbour Command</title>
+  <link rel="icon" href="/district.jpg">
+  <link rel="stylesheet" href="/deck.css">
+  <script type="module" src="/console.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="43" height="39" viewBox="0 0 50 44" aria-hidden="true"><path fill="#74eaff" d="M25 1 49 42H37L25 21 13 42H1Z"/><path fill="#f3feff" d="m25 29 7.5 13h-15Z"/></svg>
+    <div>APEX <b>FLEET</b><small>ECLIPSE  &nbsp; / &nbsp; 13</small></div>
+  </div>
+  <div class="headoff"><span>Sol defence</span> <b> / </b> Vancouver</div>
+  <div class="transport">
+    <button id="play" class="primary" title="Play or pause (Space)">Start battle</button>
+    <button id="step" title="Step forward by 50 ms (.)" aria-label="Advance one tick"><svg width="15" height="15" viewBox="0 0 18 18" aria-hidden="true"><path fill="currentColor" d="M2 2 13 9 2 16ZM14 2H16V16H14Z"/></svg></button>
+    <select id="speed" title="Simulation speed" aria-label="Simulation speed">
+      <option value=".25">0.25×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
+    </select>
+  </div>
+  <nav>
+    <button id="save">Save</button>
+    <button id="load">Load</button><input type="file" accept=".json" id="upload" hidden>
+    <button id="reset" title="Restart" aria-label="Restart battle">↻</button>
+    <button id="help" aria-label="Help and controls">?</button>
+  </nav>
+</header>
+
+<main>
+  <section class="theatre" aria-label="Live battle">
+    <div class="instruments">
+      <div class="time"><span id="mode">Ready</span><strong id="clock">00:00.00</strong></div>
+      <div class="liftoff">
+        <div><span>Evacuation</span> <b id="counter">0 / 3 clear</b></div>
+        <div class="rail"><progress id="elapsed" value="0" max="1800"></progress>
+          <i>25s</i><i>55s</i><i>90s</i>
+        </div>
+      </div>
+      <div class="counts"><div><b id="allies">—</b> Allies</div><div><b id="enemy">—</b> Reapers</div></div>
+    </div>
+    <div class="map">
+      <canvas id="chart" tabindex="0" aria-label="Tactical map. Choose squads, then click a street on their bank. Drag to pan."></canvas>
+      <div class="mapButtons">
+        <button id="district" aria-pressed="true">District</button><button id="wide">All units</button>
+      </div>
+      <div class="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button></div>
+      <button id="take" hidden>Take command</button>
+      <div id="tip" hidden></div>
+      <div id="notice" role="status" hidden></div>
+      <div id="briefing" hidden><span>After action</span><h1 id="outcome"></h1><p id="reason"></p><p id="scores"></p><button class="primary" id="review">Watch replay</button> <button id="again">Restart</button> <button id="inspect">View map</button></div>
+    </div>
+    <div class="legend">
+      <span><i class="ally">●</i> Squad</span><span><i class="def">◆</i> Post</span>
+      <span><i class="ally">▲</i> Air</span><span><i class="red">▼</i> Reaper</span>
+      <span><i class="gold">◉</i> Selected</span><span id="meter"></span>
+    </div>
+  </section>
+  <aside>
+    <div class="hero">
+      <small>Joint Relief &nbsp; / &nbsp; 42</small>
+      <h1>Harbour Command</h1>
+      <p>Hold the terminal for 90 seconds.<br>Keep six squads alive for a commendation.</p>
+    </div>
+    <div class="orders">
+      <div class="row"><h2>Ground squads</h2><span id="survivors"></span></div>
+      <div id="teams"></div>
+      <div class="current">
+        <div class="row"><strong id="who">Choose a squad</strong><span id="status"></span></div>
+        <p id="instruction">Select a squad and click a street on its bank.</p>
+        <div class="actions">
+          <button id="find">Locate</button><button id="stop">Hold</button><button id="cover">Find cover</button>
+        </div>
+      </div>
+    </div>
+    <div class="feed">
+      <div class="row"><h2>Battle log</h2><span id="numOrders"></span></div>
+      <ol id="log"></ol>
+    </div>
+  </aside>
+</main>
+<footer>
+  <span id="link">Connecting</span>
+  <span class="keys">Space &nbsp; Play / pause &nbsp; · &nbsp; Shift &nbsp; Add squad &nbsp; · &nbsp; Drag &nbsp; Pan &nbsp; · &nbsp; Wheel &nbsp; Zoom</span>
+  <button id="native">3D viewer ↗</button>
+</footer>
+<dialog id="modal">
+  <form method="dialog">
+    <div class="dialogArt"></div>
+    <section>
+      <h1 id="dialogTitle">Field guide</h1>
+      <div id="guide">
+        <p>Stop a walker reaching the striped terminal line. At least one ground post, squad or escort must survive. The three flights leave at 25, 55 and 90 seconds. The fleets fight automatically.</p>
+        <p>Choose numbered squads or an entire group. Click open land on the same bank. The simulation assigns each squad a separate kerb. Pause to inspect the route and estimated time. A crossed-out number marks a lost squad.</p>
+        <p><b>Hold</b> stops a moving squad in the open. <b>Find cover</b> sends it to the nearest available kerb. <b>Locate</b> centres your selection.</p>
+        <p>Use <b>Space</b> to pause and <b>.</b> to advance 50 ms. Save downloads a checkpoint. Load replays your orders and pauses at the saved instant. This mission has its own saves.</p>
+        <p>After a battle choose <b>Watch replay</b> to follow your recorded orders. Pause and choose <b>Take command</b> to discard future orders and try a new route. During playback a save includes only orders already played.</p>
+      </div>
+      <div id="godot">
+        <p>Open <b>native/vancouver/project.godot</b> with Godot 4, run the scene with F5, then press <b>L</b> to link this session.</p>
+        <p>Use <b>1–4</b> for the inlet, waterline, escort and district cameras. Press <b>5</b> to follow the selected squad. <b>Space</b> controls this battle in either window.</p>
+        <p>Keep the local launcher open. Press <b>L</b> again for the original offline replay.</p>
+      </div>
+      <p id="confirmText"></p>
+      <button value="cancel" id="cancel">Cancel</button>
+      <button class="primary" value="ok" id="ok">Close</button>
+    </section>
+  </form>
+</dialog>
+</body></html>

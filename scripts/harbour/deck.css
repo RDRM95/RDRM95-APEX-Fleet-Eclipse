@@ -1,0 +1,177 @@
+:root {
+  color-scheme:dark;
+  --ink:#eef6ff; --ice:#70e1ff; --gold:#ffca70; --red:#ff716b; --sub:#a5b8cb; --line:#283d50;
+  --mono:"DM Mono",Consolas,monospace;
+  --type:Inter,"Segoe UI",Arial,sans-serif;
+  --narrow:"Barlow Condensed","Arial Narrow",var(--type);
+  font:14px var(--type); background:#060e18; color:var(--ink)
+}
+* {box-sizing:border-box}
+body,h1,h2,p,ol {margin:0}
+body {display:grid; grid-template-rows:68px minmax(0,1fr) 38px; height:100dvh; min-height:670px}
+button,select {font:600 13px var(--type); cursor:pointer; color:var(--ink); background:#132438;
+  border:1px solid #334c64; border-radius:4px; min-height:34px; padding:0 12px; transition:background .12s,color .12s}
+button:hover:not(:disabled),select:hover {background:#1f4258; border-color:var(--ice)}
+button:active:not(:disabled) {transform:translateY(1px)}
+button:disabled {opacity:.45;cursor:default}
+:focus-visible {outline:2px solid var(--gold); outline-offset:2px}
+button.primary {color:#061422; background:var(--ice); border:1px solid var(--ice); font-weight:750}
+button.primary:hover:not(:disabled) {background:#bbf3ff}
+header,.brand,nav,footer,.headoff,.transport,.instruments,.row,.legend,.mapButtons,.actions,.counts>div {display:flex; align-items:center}
+header,footer {padding:0 21px; gap:20px; background:#091321; justify-content:space-between}
+header {border-bottom:1px solid var(--line)}
+.brand {font:800 24px/1 var(--narrow); letter-spacing:2px; gap:11px}
+.brand b {color:var(--ice);font-weight:500}
+small,.headoff,.time span,.counts,.liftoff>div:first-child,.legend,.row span,footer,#briefing>span {
+  font:11px var(--mono); text-transform:uppercase; letter-spacing:1.1px; color:var(--sub)
+}
+small {display:block}
+.brand small {font-size:10px; letter-spacing:2px; margin-top:4px}
+.headoff {border-left:1px solid var(--line); padding:5px 0 5px 22px; gap:11px; color:var(--ink); margin-right:auto}
+.headoff b {color:#47657c}.headoff span {color:var(--sub)}
+.transport,nav,.actions {gap:6px}
+nav {border-left:1px solid var(--line); padding-left:20px}
+nav button {background:transparent}
+#play {min-width:126px; display:flex; gap:10px; justify-content:center; align-items:center}
+#play::before {content:"";border:6px solid transparent;border-left:9px solid currentColor;border-right:0}
+#play.on::before {border-width:0 3px; border-color:currentColor; width:3px; height:12px}
+#step {line-height:0; padding:0 9px}
+#speed {padding:0 5px; width:78px}
+#reset,#help {font:18px var(--type); min-width:35px; padding:0}
+#reset {font-size:23px}
+main {display:grid; grid-template-columns:minmax(0,1fr) clamp(310px,25vw,390px)}
+.theatre {display:grid; grid-template-rows:78px minmax(0,1fr) 42px}
+.instruments {gap:clamp(18px,4vw,90px); padding:0 25px; background:#0d1929; border-bottom:1px solid var(--line)}
+.time {display:grid;gap:2px}
+.time span,.gold,.row #status {color:var(--gold)}
+.time strong {font:500 23px/1.25 var(--mono); letter-spacing:.1px}
+.liftoff {flex:1; min-width:110px; padding-bottom:13px}
+.liftoff>div:first-child {display:flex; justify-content:space-between; margin-bottom:9px}
+.liftoff b,.ally,.hero small,footer #link,.row #survivors {color:var(--ice)}
+.rail {position:relative; display:flex}
+progress {height:4px; appearance:none; width:100%; border:none; background:#2b4356; accent-color:var(--ice)}
+progress::-webkit-progress-bar {background:#2b4356}
+progress::-webkit-progress-value {background:var(--ice)}
+.rail i {position:absolute; top:9px; font:10px var(--mono); color:var(--sub)}
+.rail i::before {position:absolute; content:""; top:-12px; right:0; width:2px; height:10px; background:#7c98ae}
+.rail i:nth-of-type(1) {right:72.22%}.rail i:nth-of-type(2){right:38.89%}.rail i:last-child {right:0}
+.rail i.clear {color:var(--ice)}.rail i.clear::before {background:var(--ice)}
+.counts {display:grid;gap:4px}
+.counts>div {gap:10px}
+.counts b {color:var(--ice); font:17px/1.2 var(--mono); min-width:22px}
+.counts>div+div b,.red {color:var(--red)}
+.map {position:relative; overflow:hidden; isolation:isolate; background:#061524}
+canvas {position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:crosshair}
+canvas:focus-visible {outline-offset:-2px}
+.mapButtons,.zoom,#tip,#notice,#briefing {position:absolute; z-index:1}
+.mapButtons {top:16px; left:17px}
+.mapButtons button,.zoom button {background:#091423ed; border-radius:0; font:12px var(--type)}
+.mapButtons button[aria-pressed=true] {color:var(--ice);background:#133348; border-color:#4797ad}
+.mapButtons button:first-child {border-radius:4px 0 0 4px}
+.mapButtons button+button {border-radius:0 4px 4px 0}
+.zoom {right:16px;bottom:16px;display:grid}
+.zoom button {font-size:18px}
+#tip,#notice {pointer-events:none; padding:9px 12px; background:#08101df5; border:1px solid #3a5e75; font-size:12px; border-radius:4px; max-width:min(310px,78vw)}
+#take {position:absolute; right:57px; bottom:16px; background:#241e15; border-color:var(--gold); color:var(--gold)}
+#briefing button {margin-top:4px; padding:0 9px}
+#notice {bottom:60px; left:50%; transform:translateX(-50%); border-color:#ae9156; color:var(--gold); text-align:center}
+#briefing {top:50%;left:50%;transform:translate(-50%,-50%);background:#0a1728fa; box-shadow:0 12px 84px #0009; width:min(375px,90%); border-top:2px solid var(--ice); padding:24px}
+#briefing h1 {margin:8px 0}#briefing p {margin:12px 0;line-height:1.5}
+#scores {color:var(--gold)}
+.legend {padding:0 21px; gap:clamp(10px,2vw,31px); border-top:1px solid var(--line); background:#0b1827; letter-spacing:.6px}
+.legend i {font:14px Arial}
+.def {color:#8faac0}
+#meter {margin-left:auto;letter-spacing:0}
+aside {border-left:1px solid var(--line); background:#0b1523; display:flex; flex-direction:column; min-height:0;overflow:auto}
+.hero {min-height:clamp(155px,23vh,270px); position:relative; display:flex; justify-content:flex-end; flex-direction:column; padding:18px;
+  background:linear-gradient(0deg,#0b1523 1%,#08121fe6 25%,#08121f66 58%,#08121f00 100%),url('/district.jpg') center 41%/cover}
+.hero small {text-shadow:0 1px 6px #000; font-weight:600}
+h1,h2 {font-family:var(--narrow); font-weight:650; line-height:1.05}
+h1 {font-size:clamp(25px,2.25vw,34px); letter-spacing:-.3px}
+.hero h1 {margin:5px 0 9px}
+.hero p,.current p,dialog p {font-size:13px; line-height:1.5;color:#d0deea}
+.orders,.feed {padding:16px 18px; border-top:1px solid var(--line)}
+.row {gap:6px; justify-content:space-between}
+.row span {font-size:10px;letter-spacing:.7px}
+h2 {font-size:19px; letter-spacing:.1px}
+#teams {margin:15px 0 17px; display:grid; gap:6px}
+.group {display:flex; gap:4px}
+.group button {padding:0; flex:1; min-width:0; min-height:33px; font:13px var(--mono); color:var(--ice); position:relative}
+.group .groupName {color:#dae5f1; font:500 12px var(--type); background:transparent; border-color:transparent; text-align:left; flex:0 0 75px}
+.group button[aria-pressed=true] {background:#342c21; color:var(--gold); border-color:var(--gold)}
+.group button:disabled {background:#251c25; color:#ff918f; border-color:#743a46; opacity:.78; text-decoration:line-through}
+.group button.walking::after {content:"";position:absolute;bottom:3px;left:25%;right:25%;height:2px;background:currentColor}
+.current {padding-top:14px;border-top:1px solid var(--line)}
+.current strong {font-size:14px}
+.current p {color:var(--sub); margin:6px 0 12px; min-height:39px}
+.actions button {flex:1; padding:0 6px; font-size:12px}
+.actions button:last-child {flex:1.45}
+.feed {flex:1; overflow:hidden; min-height:109px;display:flex; flex-direction:column}
+ol {padding:0;list-style:none;margin:12px 0 0;overflow:auto}
+li {font-size:12px; line-height:1.45; margin-bottom:7px; color:#d1dfec; display:flex; gap:10px}
+li time {font:11px/1.65 var(--mono); color:#8197af}
+li.loss,li.warn {color:#ffa29b}li.order {color:var(--gold)}
+footer {border-top:1px solid var(--line); letter-spacing:.5px; font-size:10px}
+#native {border:0;background:transparent;padding:0 4px;color:var(--ice);font-size:12px}
+dialog {padding:0;background:#0e1e30; color:var(--ink);border:1px solid #3a5268; width:min(455px,92vw); border-radius:6px}
+dialog::backdrop {background:#020711b8}
+.dialogArt {height:145px;background:linear-gradient(0deg,#0e1e30,transparent 50%),url('/relief.jpg') 50% 55%/cover}
+dialog section {padding:14px 24px 24px}
+dialog p {margin:12px 0 19px}
+[hidden] {display:none!important}
+@media(max-height:755px) {
+  body {grid-template-rows:56px minmax(0,1fr) 32px}
+  .theatre {grid-template-rows:67px minmax(0,1fr) 37px}
+  .hero {min-height:137px;padding:13px 17px}
+  .orders,.feed {padding:10px 15px}
+  #teams {margin:9px 0 11px}
+  .current {padding-top:9px}
+  .current p {margin:4px 0 8px}
+}
+@media(max-width:1030px) {
+  header,footer {padding:0 13px;gap:10px}
+  .headoff,.keys {display:none}
+  .instruments {gap:18px;padding:0 14px}
+  .legend {padding:0 10px; font-size:10px; gap:9px}
+  .brand {font-size:20px}
+  nav {padding-left:10px}
+}
+@media(max-width:790px) {
+  body,main {display:block;height:auto}
+  header {position:sticky; top:0; z-index:5; padding:10px; flex-wrap:wrap; gap:8px}
+  nav {margin-left:auto;border:0;padding:0}
+  .brand svg {width:33px}.brand {gap:6px;font-size:18px}
+  .brand small {font-size:9px}
+  .theatre {height:clamp(440px,67svh,690px);grid-template-rows:65px minmax(0,1fr) 37px}
+  .hero {min-height:175px;background-position:50% 38%}
+  aside {display:grid;grid-template-columns:1fr 1fr; overflow:visible}
+  .feed {grid-column:1/-1}
+  .instruments {gap:13px}
+  .time strong {font-size:18px}
+  .liftoff>div:first-child,.time span,.counts {font-size:9px;letter-spacing:0}
+  .counts>div {gap:4px}
+  .counts b {font-size:14px}
+  .legend {font-size:9px;justify-content:space-around;gap:4px;letter-spacing:0}
+  #meter {display:none}
+  .legend i {font-size:11px}
+  footer {padding:6px 12px}
+}
+@media(max-width:635px) {
+  .brand {margin-right:auto}
+  nav {width:100%;justify-content:flex-end}
+  nav button {flex:1; min-height:29px;font-size:12px}
+  .transport {gap:3px}
+  #speed {width:63px;padding:0 2px;font-size:12px}
+  #play {min-width:93px; padding:0 8px; gap:7px;font-size:12px}
+  #step {padding:0 6px}
+  aside {display:flex; border:0}
+  .orders {order:-1}
+  .hero {min-height:180px}
+  .theatre {height:clamp(330px,53svh,500px)}
+  .instruments {padding:0 10px}
+  .mapButtons {top:9px;left:10px}
+  .mapButtons button {font-size:11px;min-height:28px}
+  .zoom {right:9px;bottom:9px}
+  .time strong {font-size:15px}
+  .feed {overflow:visible}
+}

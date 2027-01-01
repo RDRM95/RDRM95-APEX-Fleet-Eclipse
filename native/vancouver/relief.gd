@@ -1,7 +1,7 @@
 extends Node3D
-## Replays a sampled APEX simulation. Rewind never re-simulates a battle.
+## Offline capture by default. L links the optional local Joint Relief simulation.
 
-const VIEWS := ["INLET", "WATERLINE", "ESCORT", "DISTRICT"]
+const VIEWS := ["INLET", "WATERLINE", "ESCORT", "DISTRICT", "SQUAD"]
 const WHITE := Color("ebf7ff")
 const ICE := Color("86deff")
 const AMBER := Color("ffce8a")
@@ -25,6 +25,12 @@ var bar: HSlider
 var alive_count := 0
 var dragging := false
 var walk_player: AnimationPlayer
+var live := preload("res://live.gd").new()
+var field := preload("res://field.gd").new()
+var walk_root: Node3D
+var keys: Label
+var detail: Label
+var replay_time := 0.0
 var subject_list: Array[int] = []
 
 func _ready() -> void:
@@ -80,6 +86,7 @@ func _ready() -> void:
             add_child(animated)
             var players := animated.find_children("*","AnimationPlayer",true,false)
             if !players.is_empty() and players[0].has_animation("Walk"):
+                walk_root = animated
                 walk_player = players[0]
                 walk_player.play("Walk")
                 walk_player.pause()
@@ -93,7 +100,12 @@ func _ready() -> void:
         streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         add_child(streak)
         streaks.append(streak)
+    live.units = clip.units
+    add_child(live)
+    add_child(field)
     _make_hud()
+    if "--live" in OS.get_cmdline_user_args():
+        toggle_live()
     pose()
     print("Vancouver | %d assets, %d tracks, %d frames" % [hulls.size(),tracks.size(),clip.frames.size()])
 
@@ -123,12 +135,18 @@ func pose() -> void:
     var fract := sample-lo
     var a: Array = clip.frames[lo]
     var b: Array = clip.frames[mini(lo+1,clip.frames.size()-1)]
+    var linked := !live.state.is_empty()
+    if linked:
+        b = live.state.frame
+        a = live.previous
+        fract = live.phase
     alive_count = 0
     for i in tracks.size():
         var m := tracks[i]
         var u: Dictionary = clip.units[i]
         var row: Array = a[i]
-        m.visible = row[6] > .5
+        var flags: Array = b[i] if linked else row
+        m.visible = flags[6] > .5
         m.position = _point(row,0).lerp(_point(b[i],0),fract)
         if !m.visible:
             continue
@@ -139,7 +157,7 @@ func pose() -> void:
             continue
         var front := _point(row,3).lerp(_point(b[i],3),fract)
         if u.faction == "reaper":
-            var on_ground: bool = row[8] == 1
+            var on_ground: bool = flags[8] == 1
             var variant: String = u.classId + ("_ground" if on_ground else "")
             if m.mesh != hulls[variant]:
                 m.mesh = hulls[variant]
@@ -149,8 +167,31 @@ func pose() -> void:
             var up := Vector3.RIGHT if absf(front.normalized().y) > .998 else Vector3.UP
             m.look_at(m.position+front, up, true)
     if walk_player:
+        walk_root.visible = tracks[walker].visible
         tracks[walker].visible = false
-        walk_player.seek(clock, true)
+        # Only the joints loop. Re-anchor the GLB root to the actual live
+        # position even if the capital has slowed down or the viewer joined late.
+        var at := clock
+        if at > 20.0:
+            at = 12.56 + fmod(at - 20.0, 7.44) # two 3.72 s beats
+        walk_player.seek(at, true)
+        if linked:
+            walk_root.get_node("Walker").position = tracks[walker].position
+    field.visible = linked
+    if linked:
+        field.plot(live.state,tracks,hud.visible and view >= 3)
+        for bolt in streaks:
+            bolt.visible = false
+    else:
+        _recorded_trails()
+    _frame_camera()
+    if live.enabled:
+        _live_hud()
+    else:
+        bar.set_value_no_signal(clock)
+        info.text = "%s    %05.2f   /   %02d s       %02d  ACTIVE" % ["PLAY" if play else "HOLD", clock, clip.duration, alive_count]
+
+func _recorded_trails() -> void:
     for i in streaks.size():
         var hit: Array = clip.impacts[i]
         var age: float = (clock - hit[0]) / .17 + 1.0
@@ -168,32 +209,40 @@ func pose() -> void:
         bolt.position = (trail+tip)*.5
         bolt.look_at(tip,Vector3.RIGHT if absf((tip-trail).normalized().y)>.99 else Vector3.UP)
         bolt.scale = Vector3(2.2,2.2,tip.distance_to(trail))
-    _frame_camera()
-    bar.set_value_no_signal(clock)
-    info.text = "%s    %05.2f   /   %02d s       %02d  ACTIVE" % ["PLAY" if play else "HOLD", clock, clip.duration, alive_count]
+
+func _alive(i: int) -> bool:
+    return tracks[i].visible or (i == walker and walk_root != null and walk_root.visible)
 
 func _frame_camera() -> void:
     var hero := tracks[walker].position
+    # The original dolly ends at 20 s. Do not drive into buildings or
+    # follow an empty location once the lead walker has been destroyed.
+    var travel := minf(clock,20.)
+    if !_alive(walker):
+        for i in subject_list:
+            if clip.units[i].team == "B" and _alive(i):
+                hero = tracks[i].position
+                break
     var eye: Vector3
     var aim: Vector3
     var fov := 56.0
     var caption: String = VIEWS[view]
     match view:
         0:
-            eye = Vector3(70-clock*12,210+clock*4,-1250+clock*18)
+            eye = Vector3(70-travel*12,210+travel*4,-1250+travel*18)
             aim = hero + Vector3(385,-24,0)
         1:
-            eye = Vector3(-580,15,-470+clock*11)
+            eye = Vector3(-580,15,-470+travel*11)
             aim = hero + Vector3(45,10,10)
             fov = 75.0
         2:
             # If a tracked ship falls, cut to a surviving ally. A rewind
             # restores the exact same subject at the same time.
             var idx := subject_list[selected]
-            if !tracks[idx].visible and idx != walker:
+            if !_alive(idx):
                 for k in range(1, subject_list.size()):
                     var other := subject_list[(selected+k)%subject_list.size()]
-                    if (tracks[other].visible or other == walker) and clip.units[other].team == clip.units[idx].team:
+                    if _alive(other) and clip.units[other].team == clip.units[idx].team:
                         idx = other
                         break
             var size: float = clip.units[idx].lengthM
@@ -201,13 +250,21 @@ func _frame_camera() -> void:
             var body := target.basis.orthonormalized()
             aim = target.position
             caption = clip.units[idx].name.to_upper()
-            if !target.visible and idx != walker:
+            if !_alive(idx):
                 caption += "   /   LOST"
             eye = aim + body * Vector3(.88,.36,-1.11) * size
             eye.y = maxf(eye.y,270)
             fov = 46.0
+        4:
+            var focus := live.tracking()
+            aim = tracks[focus].position
+            eye = aim + Vector3(0,385,126)
+            caption = clip.units[focus].name.to_upper()
+            if !_alive(focus):
+                caption += "   /   LOST"
+            fov = 54.
         _:
-            eye = Vector3(-850+clock*46,3100,-3860)
+            eye = Vector3(-850+travel*46,3100,-3860)
             aim = Vector3(0,380,60)
             fov = 52.0
     var arm := (eye-aim).rotated(Vector3.UP,pan.x)
@@ -219,13 +276,75 @@ func _frame_camera() -> void:
     camera.look_at(aim,Vector3.UP)
     title.text = "0%d   /   %s" % [view+1,caption]
 
+func _live_hud() -> void:
+    detail.text = live.message
+    if live.state.is_empty():
+        info.text = "LIVE   /   WAITING"
+        return
+    var s := live.state
+    var mode := "REPLAY" if s.replay else "LIVE"
+    if !s.running:
+        mode = "HOLD" if s.result == null else "END"
+    info.text = "%s   %05.2f   /   90 s     %d / 3 CLEAR     %02d ACTIVE" % [mode,clock,s.flights,alive_count]
+    if !detail.text.is_empty():
+        return
+    if s.result != null:
+        detail.text = s.result.reason
+        return
+    var i := live.tracking()
+    for t in s.teams:
+        if t.i == i:
+            var extra := "    •    %d m    /    ~%d s" % [t.metres,t.eta] if t.has("eta") else ""
+            detail.text = "%s    /    %s%s" % [clip.units[i].name,t.status.to_upper(),extra]
+            if s.focus.size() > 1:
+                detail.text += "    •    %d selected" % s.focus.size()
+            break
+
+func toggle_live() -> void:
+    live.toggle()
+    bar.visible = !live.enabled
+    detail.visible = live.enabled
+    dragging = false
+    if live.enabled:
+        replay_time = clock
+        clock = 0.
+        keys.text = "L   Offline replay      SPACE   Play / pause      1–5   Camera      Q   Next squad      5 + left click   Move to street      H   Hide UI"
+    else:
+        clock = replay_time
+        if view == 4:
+            set_view(3)
+        keys.text = OFFLINE_KEYS
+    pose()
+
 func _process(dt: float) -> void:
+    if live.enabled:
+        if live.advance(dt):
+            if !live.state.is_empty():
+                clock = live.state.tick / float(live.state.hz)
+            pose()
+        return
     if play and !dragging:
         clock = fmod(clock+dt,clip.duration)
         pose()
 
 func _input(e: InputEvent) -> void:
     if e is InputEventKey and e.pressed and !e.echo:
+        if e.keycode == KEY_L:
+            toggle_live()
+            get_viewport().set_input_as_handled()
+            return
+        if live.enabled and e.keycode in [KEY_SPACE,KEY_R,KEY_LEFT,KEY_RIGHT,KEY_Q,KEY_5]:
+            if live.ready_for_orders():
+                match e.keycode:
+                    KEY_SPACE: live.send({"action":"run","on":!live.state.running})
+                    KEY_RIGHT: live.send({"action":"step"})
+                    KEY_5: set_view(4)
+                    KEY_Q:
+                        live.cycle_squad()
+                        set_view(4)
+            get_viewport().set_input_as_handled()
+            pose()
+            return
         match e.keycode:
             KEY_SPACE: play = !play
             KEY_R: clock = 0
@@ -239,7 +358,7 @@ func _input(e: InputEvent) -> void:
                 set_view(2)
                 for k in subject_list.size():
                     selected = (selected+1)%subject_list.size()
-                    if tracks[subject_list[selected]].visible or subject_list[selected] == walker:
+                    if _alive(subject_list[selected]):
                         break
             _: return
         get_viewport().set_input_as_handled()
@@ -249,6 +368,12 @@ func _input(e: InputEvent) -> void:
         pan.y = clampf(pan.y,-.4,1.14)
         _frame_camera()
     if e is InputEventMouseButton and e.pressed:
+        if e.button_index == MOUSE_BUTTON_LEFT and view == 4 and live.ready_for_orders() and hud.visible:
+            # Select a street on the ground plane, not a roof under the pointer.
+            if e.position.y > 52 and e.position.y < get_viewport().get_visible_rect().size.y-79:
+                var hit = Plane(Vector3.UP,0).intersects_ray(camera.project_ray_origin(e.position),camera.project_ray_normal(e.position))
+                if hit is Vector3:
+                    live.move_to(hit)
         if e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
             zoom = clampf(zoom + (-.055 if e.button_index == MOUSE_BUTTON_WHEEL_UP else .055),.34,1.2)
             _frame_camera()
@@ -267,6 +392,8 @@ func _text(parent:Control, colour:Color, height:int, text:String) -> Label:
     parent.add_child(item)
     return item
 
+const OFFLINE_KEYS := "L   Live command      SPACE   Pause      ← →   Step      1–4   Camera      TAB   Track ship      RMB   Orbit      Wheel   Zoom      R   Replay      H   Hide UI"
+
 func _make_hud() -> void:
     add_child(hud)
     var band := ColorRect.new()
@@ -279,7 +406,7 @@ func _make_hud() -> void:
     top.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     top.offset_left = 26
     top.offset_right = -26
-    _text(top,ICE,15,"A P E X    /    12      •      VANCOUVER        ")
+    _text(top,ICE,15,"A P E X    /    13      •      VANCOUVER        ")
     title = _text(top,WHITE,16,"")
     title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     info = _text(top,AMBER,15,"")
@@ -302,6 +429,9 @@ func _make_hud() -> void:
     bar.drag_started.connect(func(): dragging = true)
     bar.drag_ended.connect(func(_changed): dragging = false)
     bar.value_changed.connect(func(t): clock=t; pose())
-    var keys := _text(footer,WHITE,14,"SPACE    Pause       ←   →    Step       1–4    Camera       TAB    Track ship       RMB    Orbit       Wheel    Zoom       R    Replay       H    Hide UI")
+    detail = _text(footer,ICE,16,"")
+    detail.position = Vector2(27,12)
+    detail.visible = false
+    keys = _text(footer,WHITE,14,OFFLINE_KEYS)
     keys.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
     keys.position = Vector2(27,42)

@@ -10,7 +10,7 @@ import { cityGun, grounded } from '../src/simulation/vancouver';
 const metres = (km: number) => Math.round(km * 1e6) / 1000;
 const fraction = (n: number) => Math.round(n * 1e6) / 1e6;
 
-function unit(s: ShipState) {
+export function unit(s: ShipState) {
   const groundKind = cityGun(s) ? 'tower' : groundUnit(s) ?? null;
   return {
     id: s.id, name: s.name, classId: s.classId, faction: s.faction, team: s.side,
@@ -22,7 +22,7 @@ function unit(s: ShipState) {
 
 const columns = ['x', 'y', 'z', 'hx', 'hy', 'hz', 'alive', 'hull', 'grounded'] as const;
 
-function sample(s: ShipState) {
+export function sample(s: ShipState) {
   const { pos, heading } = s;
   const row = [
     metres(pos.x), metres(pos.y), metres(pos.z),

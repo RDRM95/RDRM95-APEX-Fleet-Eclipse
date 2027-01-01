@@ -1,14 +1,25 @@
 # APEX Fleet · Eclipse
 
-**Build 12 preview · 1.11.0**   [Before and after](docs/carapace.md) · [Engine plan](docs/engine-route.md) · [Godot viewer](native/vancouver/README.md) ·   [Halo field guide](docs/halo-surface.md) ·   [Ground Builder guide](docs/ground-builder.md) ·   [War films guide and stills](docs/films/README.md) ·  [Play guide](docs/ECLIPSE.txt) · [War assets](docs/war-assets.md) · [Fleet command](docs/command.md) · [Gallery and timings](docs/showcase/README.md)
+**Build 13 preview · [Harbour Command](docs/harbour.md)**   [Before and after](docs/carapace.md) · [Engine plan](docs/engine-route.md) · [Godot viewer](native/vancouver/README.md) ·   [Halo field guide](docs/halo-surface.md) ·   [Ground Builder guide](docs/ground-builder.md) ·   [War films guide and stills](docs/films/README.md) ·  [Play guide](docs/ECLIPSE.txt) · [War assets](docs/war-assets.md) · [Fleet command](docs/command.md) · [Gallery and timings](docs/showcase/README.md)
 
-![The Alliance fighter canopy in Build 12](docs/carapace/alliance_fighter.jpg)
+## Harbour Command · Build 13
+
+[Download the preview](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-13.zip), extract all files and open **PLAY_VANCOUVER.cmd** with Node.js 24 installed. Select a squad, click a street on its bank and start the battle. Hold the terminal for 90 seconds. Try to keep six squads alive.
+
+| Joint Relief at 3.85 s | Marine squad 02 before departure |
+| --- | --- |
+| ![Vancouver district showing incoming contacts](docs/harbour/district.png) | ![Reserved route to cover in the West End](docs/harbour/route.png) |
+
+**Watch replay** repeats your orders. **Take command** pauses at the current tick so you can change the outcome. For a second view of the same battle, open the [Godot scene](native/vancouver/README.md), press **L** and follow a squad with **5**.
+
+This preview adds a separate mission launcher. **PLAY_ECLIPSE.cmd** still opens the complete Build 12 player. The two use different ports and saves. [Controls, results and limitations](docs/harbour.md).
 
 ## Play on Windows
 
 | Edition | Download | Updates |
 | --- | --- | --- |
-| **Eclipse 12 · Carapace** | [Download Build 12](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-12.zip) | Extract all and open PLAY_ECLIPSE.cmd. New Reaper targeting, hull contacts, damage and Vancouver squad routes. |
+| **Eclipse 13 · Harbour Command** | [Download Build 13](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-13.zip) | Open PLAY_VANCOUVER.cmd for live district command. The 3D viewer is optional. |
+| Eclipse 12 · Carapace | [Download Build 12](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-12.zip) | Extract all and open PLAY_ECLIPSE.cmd. New Reaper targeting, hull contacts, damage and Vancouver squad routes. |
 | Eclipse 11 · Halo Relief | [Download Build 11](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-11.zip) | Extract all, open PLAY_ECLIPSE.cmd and choose Sol defence → Vancouver → Ground builder → Halo. |
 | Eclipse 10 · Ground Builder | [Download Build 10](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-10.zip) | Extract all, open PLAY_ECLIPSE.cmd and choose Sol defence → Vancouver → Ground builder. |
 | Eclipse 09 · Vancouver | [Download Vancouver 09](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-09.zip) | Extract all, open PLAY_ECLIPSE.cmd and choose Sol defence → Vancouver. |
@@ -22,7 +33,7 @@
 | Eclipse 03 preview | [Showcase ZIP](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/feature/eclipse-showcase.zip) | Runs its bundled game, revision `0d181f78e34a`. The preview leaves your live update cache alone. |
 | Eclipse 02 live | [Live player ZIP](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/eclipse-live.zip) | Checks the Eclipse release channel each time you launch. The original offline-only launcher needs this one-time replacement. |
 
-Install Node.js 24, extract each ZIP into its own folder and double-click **PLAY_ECLIPSE.cmd**. Keep the console open. No npm installation is needed to play. Close the other launcher before switching builds. Both use **127.0.0.1:5196** and the same browser storage in the same profile. Export saves in Settings before switching. Opening the HTML directly uses separate browser storage and bypasses updates.
+For the fleet player, install Node.js 24, extract each ZIP into its own folder and double-click **PLAY_ECLIPSE.cmd**. Keep the console open. No npm installation is needed to play. Close the other launcher before switching builds. Both use **127.0.0.1:5196** and the same browser storage in the same profile. Export saves in Settings before switching. Opening the HTML directly uses separate browser storage and bypasses updates.
 
 ## Carapace · Build 12
 
