@@ -11,6 +11,10 @@
 - **Detonate NOVA** spends the fleet’s one use. When paused, **Resume & detonate** resumes play. Battle results show losses on both sides, including fighters.
 - To add the ability to another space battle, choose a crossover roster and tick **UNSC NOVA Bomb** for each eligible player UNSC fleet. A surviving deployed UNSC warship is required. The device never fires automatically or replenishes. It has no ship slot. The field size and combat effects are APEX game rules.
 
+| Tactical preview | First pulse |
+| --- | --- |
+| ![NOVA preview showing 10 hostile ships and no allied ships in the field](docs/nova-preview.jpg) | ![Wavefront over the vanguard with 10 hostile ships remaining](docs/nova-burst.jpg) |
+
 ## Harbour Command · Build 13
 
 [Download the preview](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-13.zip), extract all files and open **PLAY_VANCOUVER.cmd** with Node.js 24 installed. Select a squad, click a street on its bank and start the battle. Hold the terminal for 90 seconds. Try to keep six squads alive.
