@@ -21,6 +21,7 @@ import type { FilmFrame } from '@/director/types';
 import { filmMode, FilmSubjects } from './filmCamera';
 import { CONVERGENCE, EARTH_REPLY_DELAY, EARTH_REPLY_DURATION, LAST_RELIEF } from '@/scenarios/convergence';
 import { KlendagonEffect } from './klendagonEffect';
+import { NovaBurst } from './novaBurst';
 import { coalitionWing, ConvergenceArrival } from './convergenceArrival';
 import { frameJump, type Jump } from './arrivalCamera';
 import { FtlTransit } from './ftlTransit';
@@ -277,6 +278,7 @@ export class BattleView {
   private arrivals?: ConvergenceArrival;
   private transit?: FtlTransit;
   private klendagon?: KlendagonEffect;
+  private nova?: NovaBurst;
   private readonly molten = new MoltenStreams();
   private readonly outflow = new StreamRunout();
   private readonly breaches = new BreachEffects();
@@ -572,6 +574,8 @@ export class BattleView {
     this.arrivals?.dispose();
     this.transit?.dispose();
     this.klendagon?.dispose();
+    this.nova?.dispose();
+    this.nova = undefined;
     this.arrivals = undefined;
     this.transit = sim.config.ftlTransit ? new FtlTransit(this.settings.quality, !!this.bloom) : undefined;
     if (this.transit) this.scene.add(this.transit.group);
@@ -1356,6 +1360,7 @@ export class BattleView {
     this.drawStreams(alpha);
     this.effects.setPointDefence(sim.flashes, KM);
     this.klendagon?.update(this.sim, alpha);
+    if (this.nova?.mesh.visible) this.nova.update(dt, this.settings.reducedFlash ? REDUCED_FLASH : 1);
     this.breaches.update(dt, this.rig.camera, !!this.settings.reducedFlash);
     // A cut can put the eye directly behind a newly launched torpedo. Size
     // its light against this frame's eye or it can cover the entire canopy.
@@ -2236,6 +2241,23 @@ export class BattleView {
             e.damageType, e.glancing, incoming, t && this.tmpD.set(t.vel.x, t.vel.y, t.vel.z).multiplyScalar(KM), face);
           break;
         }
+        case 'nova_burst': {
+          if (!this.nova) {
+            this.nova = new NovaBurst(!!this.bloom);
+            this.scene.add(this.nova.mesh);
+          }
+          const at = new THREE.Vector3().copy(e.pos).multiplyScalar(KM);
+          const radius = e.radius * KM;
+          this.nova.burst(at, radius);
+          this.blasts.push({ t: e.t, at, radius });
+          if (this.blasts.length > 8) this.blasts.shift();
+          if (!this.settings.reducedFlash) {
+            const near = Math.min(1, 3 * radius / Math.max(1, this.rig.camera.position.distanceTo(at)));
+            this.rig.addShake(.28 * near);
+            this.interior?.flash(1.25 * near, 0x80ceff);
+          }
+          break;
+        }
         case 'blast': {
           const shooter = this.sim.getShip(e.shipId);
           const weapon = shooter?.weapons.find((w) => w.def.id === e.weaponId)?.def;
@@ -2754,6 +2776,7 @@ export class BattleView {
     this.arrivals?.dispose();
     this.transit?.dispose();
     this.klendagon?.dispose();
+    this.nova?.dispose();
     this.breaches.dispose();
     this.releaseCity();
     this.surfaceWorks.dispose();

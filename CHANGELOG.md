@@ -1,5 +1,16 @@
 # Changelog
 
+## Eclipse 14 · UNSC NOVA Bomb · 1.12.0 preview
+
+- Added a Fleet Builder crossover preset and an optional single-use NOVA Bomb for each player-controlled UNSC fleet. The Alliance NOVA Array and Aegis lance retain their own rules.
+- Added a UNSC console, a projected field preview with live counts, manual confirmation and a battle report for both sides. The worker confirms each use against the live roster.
+- Added a blue-white pulse, violet wavefront and spatial sound with reduced-flash and vacuum support. The wave uses a single instanced draw while visible.
+- Kept the separate Build 13 Harbour Command mission in the source archive.
+
+## Eclipse 13 · Harbour Command
+
+- Added a separate live Vancouver command chart, order checkpoints, replays and a shared optional Godot view. The packaged fleet player remained at Build 12.
+
 ## Eclipse 12 · Carapace · 1.11.0 preview
 
 - Put Prime APEX, Reaper Annihilation and Mass Effect 3 at the top of Battle rules. Grouped every other preset by use and preserved saved IDs. Removed the duplicate Fleet builder shortcut. Replaced repeated AU badges with names and design notes.

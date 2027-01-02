@@ -76,6 +76,19 @@ export function applyDamage(target: ShipState, raw: number, weapon: EffectiveWea
   // A deployed squad screen shelters the team from direct fire. Blasts
   // still reach around it and a walker's feet crush the entire position.
   if (target.squadStatus === 'cover' && weapon.damageType !== 'warhead') hullDamage *= .6;
+  return applyHullLoss(target, hullDamage, out, rng, now, covered);
+}
+
+/** A NOVA pulse clears the current shields and hull in one game event. Share the
+ * normal Normandy floor, hit statistics and death handling without overkill points. */
+export function applyNovaDamage(target: ShipState, rng: Rng, now: number, covered: boolean): DamageOutcome {
+  const out = { barrierDamage: target.barriers, hullDamage: 0, barriersCollapsed: target.barriers > 0, destroyed: false };
+  target.lastHitAt = now;
+  target.barriers = 0;
+  return applyHullLoss(target, target.hull, out, rng, now, covered);
+}
+
+function applyHullLoss(target: ShipState, hullDamage: number, out: DamageOutcome, rng: Rng, now: number, covered: boolean): DamageOutcome {
   // A close shave still spends the actual barrier and leaves a real scar.
   // Clamp before ablation, scoring and death. Never heal an almost-lost ship.
   // She is battered, never a burning wreck still flying: the cover holds at NORMANDY_FLOOR.

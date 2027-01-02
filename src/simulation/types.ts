@@ -84,6 +84,8 @@ export function assertShipCounts(config: BattleConfig): void {
 }
 
 export interface FleetSpec {
+  /** Optional one-use UNSC fleet command in a custom crossover engagement. */
+  novaBomb?: boolean;
   id: string;
   name: string;
   faction: FactionId;
@@ -367,6 +369,8 @@ export interface BeamVisual {
 }
 
 export interface FleetState {
+  /** Runtime stock belongs to the fleet, never to the saved setup or a hull magazine. */
+  novaSpent?: boolean;
   guarding?: boolean;
   /** Who is fighting this fleet, where its side has a commander: the commander, or the player who took it.
    * Unset for a fleet the commander leaves alone, such as a garrison or a convoy. See command.ts. */
@@ -426,6 +430,7 @@ export interface FleetState {
 // -------------------------------------------------------------------- Events
 
 export type BattleEvent =
+  | { t: number; type: 'nova_burst'; fleetId: string; shipId: string; targetId: string; pos: Vec3; radius: number; caught: number; destroyed: number; friendly: number }
   | { t: number; type: 'surface_impact'; shipId: string; pos: Vec3; strength: number }
   | { t: number; type: 'battle_start'; name: string }
   | { t: number; type: 'ship_deployed'; shipId: string; classId: string; faction: FactionId; side: Side; name: string }

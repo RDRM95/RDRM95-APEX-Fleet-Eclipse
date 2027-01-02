@@ -37,7 +37,8 @@ import { applyRulesToShip, applyRulesToWeapon, cloneRules, codexDestroyers, CODE
 import { assertLoreCompatible } from '@/timelines/lore';
 import { ALTITUDE_LANE_STEP, altitudeLane, CLOSING_SPRINT, fighterController, fireOn, secondsToDestroy, fleetDecision, formationLineZ, holdsFormation, movementGoal, shipEngagementRange, openingSlot, shipDecision, type AiContext, type MovementGoal } from './ai';
 import { deploymentAmmo, hardcoreReaperBeamDamage } from './reaperHardcore';
-import { applyDamage, applyProjectileDamage, hitProbability } from './damage';
+import { applyDamage, applyNovaDamage, applyProjectileDamage, hitProbability } from './damage';
+import { NOVA_RADIUS, isNovaTarget, novaAffected, novaCarrier, novaStatus, type NovaStatus } from './nova';
 import { assignSlots, fleetSlotSeed, slotToWorld } from './formations';
 import { hullRadius, SlotClearance } from './slotClearance';
 import { ApproachControl } from './approach';
@@ -819,6 +820,46 @@ export class BattleSimulation implements AiContext, CommandHost {
       .map(([k, v]) => `${k}=${typeof v === 'object' ? JSON.stringify(v) : String(v)}`)
       .join(', ');
     this.emit({ t: this.time, type: 'order_issued', fleetId, order: label });
+  }
+
+  novaStatus(fleetId: string): NovaStatus { return novaStatus(this, fleetId); }
+
+  /** Resolve one manually ordered pulse between simulation ticks. No AI or automatic reload. */
+  releaseNova(fleetId: string, targetId: string): boolean {
+    const source = novaCarrier(this, fleetId);
+    const target = this.getShip(targetId);
+    if (!source || !isNovaTarget(this, fleetId, target)) return false;
+    this.fleets.get(fleetId)!.novaSpent = true;
+    const pos = clone(target.pos);
+    const caught = this.ships.filter(s => novaAffected(this, s, pos));
+    // Protection is simultaneous, even if Normandy's last escort is earlier in ship order.
+    const protectedShip = caught.find(s => this.watch.protected(s));
+    // Track points once per side, avoiding a full roster scan on every loss in a massed formation.
+    const points = { A: this.sidePoints('A'), B: this.sidePoints('B') };
+    let friendly = 0, destroyed = 0;
+    source.stats.shotsFired++;
+    source.stats.hits++;
+    source.firstShotAt ??= this.time;
+    this.lastShot = this.time;
+    for (const ship of caught) {
+      const allied = ship.side === source.side;
+      const out = applyNovaDamage(ship, this.rng, this.time, ship === protectedShip);
+      this.struck(ship);
+      if (!allied) source.stats.damageDealt += out.hullDamage + out.barrierDamage;
+      if (!out.destroyed) {
+        this.watch.evade(ship, pos, this.time, !!out.heroGraze);
+        continue;
+      }
+      destroyed++;
+      if (allied) friendly++;
+      const score = points[ship.side];
+      if (ship.role !== 'fighter') score.remaining -= ship.pointValue;
+      this.destroyShip(ship, allied ? undefined : source, score);
+    }
+    this.invalidateRoster();
+    this.emit({ t: this.time, type: 'nova_burst', fleetId, shipId: source.id, targetId, pos,
+      radius: NOVA_RADIUS, caught: caught.length, destroyed, friendly });
+    return true;
   }
 
   /** Release one short, non-queued salvo without changing the current fire
@@ -1880,7 +1921,7 @@ export class BattleSimulation implements AiContext, CommandHost {
 
   // ------------------------------------------------------------- lifecycle
 
-  private destroyShip(ship: ShipState, killer?: ShipState): void {
+  private destroyShip(ship: ShipState, killer?: ShipState, points?: { start: number; remaining: number }): void {
     if (killer) killer.stats.kills++;
     this.discipline.forget(ship.id);
     ship.alive = false;
@@ -1924,7 +1965,7 @@ export class BattleSimulation implements AiContext, CommandHost {
     }
     // Heavy losses announcement.
     if (this.heavyLossesAnnounced.has(ship.side)) return;
-    const sidePoints = this.sidePoints(ship.side);
+    const sidePoints = points ?? this.sidePoints(ship.side);
     if (sidePoints.remaining < sidePoints.start * 0.5) {
       this.heavyLossesAnnounced.add(ship.side);
       this.comms(ship.side, 'heavy_losses', undefined, fleet);

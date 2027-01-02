@@ -37,6 +37,7 @@ export function renderResults(app: App): HTMLElement {
       ]),
     ]);
 
+  const nova = sim.events.filter(e => e.type === 'nova_burst');
   const kills = sim.events.filter((e) => e.type === 'ship_destroyed' && e.role !== 'fighter');
   const log = el('div', { class: 'scroll mono', style: { maxHeight: '260px', fontSize: '11px', lineHeight: '1.6' } }, kills.map((e) => {
     if (e.type !== 'ship_destroyed') return null;
@@ -55,6 +56,13 @@ export function renderResults(app: App): HTMLElement {
       sideTable(result.sides[ps], 'ALLIED FORCES', ''),
       sideTable(result.sides[es], 'HOSTILE FORCES', 'red'),
       el('div', { class: 'col' }, [
+        nova.length ? el('div', { class: 'panel', 'data-results':'nova' }, [
+          el('div', {class:'panel-title'}, 'UNSC NOVA BOMB'),
+          ...nova.map(e=>el('div',{},[
+            el('b',{},fmtTime(e.t)+' · '+(sim.fleets.get(e.fleetId)?.spec.name ?? 'UNSC')),
+            el('div',{class:'dim'},`${e.caught} in field · ${e.destroyed-e.friendly} hostile lost · ${e.friendly} allied lost`),
+          ])),
+        ]) : null,
         el('div', { class: 'panel orange' }, [el('div', { class: 'panel-title' }, 'DESTRUCTION LOG'), log]),
         el('div', { class: 'panel red' }, [el('div', { class: 'panel-title' }, 'REAPER ASSESSMENT'), el('div', { class: 'intel' }, [el('div', { class: 'headline' }, intel.headline), ...intel.lines.map((l) => el('div', {}, l)), el('div', { class: 'dim' }, intel.projectedResistance)])]),
       ]),

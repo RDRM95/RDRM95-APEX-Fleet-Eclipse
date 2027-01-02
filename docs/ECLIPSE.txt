@@ -1,5 +1,5 @@
 APEX FLEET   /   ECLIPSE
-1.11.0   •   Build 12   •   Preview   •   {revision}
+1.12.0   •   Build 14   •   Preview   •   {revision}
 
 PLAY
 Extract into a separate folder. Close any running Eclipse launcher.
@@ -8,6 +8,17 @@ This preview runs the verified bundled player only. For automatic updates
 double-click PLAY_ECLIPSE.cmd in the Eclipse live folder instead.
 Both use the same browser storage at http://127.0.0.1:5196/
 Export your saves in Settings before switching. Press F11 for full screen.
+
+BUILD 14   /   UNSC NOVA BOMB
+Open Fleet builder, select UNSC NOVA Bomb in the top row, then Launch.
+In tactical view, select NOVA Bomb at the bottom centre. Review the
+highlighted field. Choose another contact with the arrows or press Esc
+to cancel. Detonate NOVA spends the selected fleet's single use.
+When paused, Resume & detonate also resumes the battle.
+
+For your own crossover, tick UNSC NOVA Bomb beside a player UNSC fleet
+with a warship. Nearby allied units can be lost. This is an optional
+space-battle rule. The Alliance NOVA Array and Aegis lance are separate.
 
 BUILD 12   /   CARAPACE
 Open Battle rules on the Operations screen for Prime APEX, Reaper

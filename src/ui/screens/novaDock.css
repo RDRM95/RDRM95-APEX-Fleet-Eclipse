@@ -1,0 +1,46 @@
+/* Reserve the centre between the two rails. The field never takes mouse input. */
+.hud > .nova-dock {
+  position: absolute; bottom: calc(var(--gutter) + 5px); left: 50%;
+  transform: translateX(-50%); z-index: 6; font: 500 1em var(--head);
+  color: #eaf8ff; --nv: var(--cyan); --nv-line: #719ab564;
+}
+.hud.panels-open > .nova-dock { left: calc((100% + var(--rail) - var(--orders)) / 2); }
+.hud > .nova-dock.nv-danger, .hud > .nova-field.nv-danger { --nv: #ffb16e; }
+.hud > .nova-dock [hidden], .hud > .nova-dock[hidden], .hud > .nova-field[hidden] { display: none; }
+.nova-dock :is(button,select) {
+  border: 1px solid var(--nv-line); background: #0a1a2a; color: var(--nv);
+  font: 600 1.12em/1.2 var(--head); padding: .45em .7em; cursor: pointer;
+}
+.nova-dock button:is(:hover,:focus-visible):enabled { color: white; border-color: var(--nv); background:#173c54; }
+.nova-dock button:disabled { cursor: default; opacity:.7; }
+.nova-dock .nv-handle {
+  display:flex; margin:auto; align-items:center; gap:.85em; text-transform:uppercase;
+  padding:.56em 1.2em .56em .94em; border:0; border-top:2px solid var(--nv);
+  background:linear-gradient(100deg,#142e48fa,#061322f5); letter-spacing:.095em;
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%);
+}
+.nv-handle i {
+  width:1.44em; height:1.44em; display:block; color:#d6f1ff; background:currentColor;
+  clip-path:polygon(50% 0,60% 34%,82% 17%,67% 40%,100% 50%,67% 58%,84% 84%,60% 68%,50% 100%,41% 68%,16% 84%,34% 58%,0 50%,34% 41%,16% 16%,41% 34%);
+}
+.nv-count { border-left:1px solid var(--nv-line); padding-left:1em; font:500 .78em var(--mono); letter-spacing:.05em; }
+.nv-review { width:min(26em,94cqw); margin-bottom:6px; padding:.82em 1em 1em; background:linear-gradient(125deg,#0e2438fc,#050d1bfa); border:1px solid var(--nv-line); border-top:2px solid var(--nv); }
+.nv-review header, .nv-tally { display:flex; justify-content:space-between; align-items:center; }
+.nv-review header { text-transform:uppercase; letter-spacing:.14em; font:600 .97em var(--head); color:var(--nv); }
+.nv-review header button { border:0; background:none; font-size:1.6em; padding:0 .3em; }
+.nv-review select { width:100%; margin-top:.45em; }
+.nv-contacts { display:grid; grid-template-columns:2.5em minmax(0,1fr) 2.5em; margin-top:.5em; gap:4px; }
+.nv-contacts button { padding:.4em 0; }
+.nv-contacts button:not(.nv-locate) { font:500 1.55em/1 var(--sans); }
+.nv-locate { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.nv-tally { padding:1em 0; font:400 .9em var(--mono); color:#bbcfe0; }
+.nv-tally strong { color:var(--nv); }
+.nova-dock .nv-release { width:100%; color:#031421; background:var(--nv); border-color:var(--nv); text-transform:uppercase; letter-spacing:.07em; }
+.hud > .nova-field {
+  --nv:var(--cyan); position:absolute; transform:translate(-50%,-50%); aspect-ratio:1;
+  z-index:-1; pointer-events:none; border:1px dashed var(--nv); border-radius:50%; opacity:.86;
+  background:radial-gradient(closest-side,transparent 70%,color-mix(in srgb,var(--nv) 12%,transparent));
+}
+.nova-field i { position:absolute; top:50%; left:50%; width:1em; height:1em; transform:translate(-50%,-50%) rotate(45deg); border:1px solid var(--nv); }
+.hud:has(.nova-dock:not([hidden])) .radio-caption { bottom:calc(3% + 44px); }
+.hud:has(.nv-review:not([hidden])) .radio-caption { display:none; }

@@ -1,5 +1,6 @@
 import { modeName } from '../battleModes';
 import { battleCamera } from './battleCamera';
+import { novaDock } from './novaDock';
 import { solDock } from './solDock';
 import { squadState } from './groundOrders';
 import { CONTACT, postKind, solTheatre } from '../sol';
@@ -363,6 +364,8 @@ export function createHud(app: App, ctrl: BattleController): Hud {
     glassIFF, glassPause, glassButton('Theatre · T', () => ctrl.setTheatre(true)),
   ]);
   root.append(header, flightBar, left, right, radio.caption, radio.panel, reports.panel, toastHost, formationBoard.board);
+  const nova = novaDock(ctrl);
+  if (nova) root.append(nova.ring, nova.panel);
   showRail('orders');
   applyTheme(root, theme);
   const signal = ctrl.config.scenarioId === CONVERGENCE ? new ConvergenceSignal(ctrl.config, app.prefs.subtitles) : undefined;
@@ -985,6 +988,7 @@ export function createHud(app: App, ctrl: BattleController): Hud {
     }
     renderControls();
     formationBoard.refresh();
+    nova?.refresh();
     if (!formationBoard.board.hidden || ctrl.hudLevel === 'none') radio.dismiss();
     if (visible) {
       if (radio.panel.hidden) renderLists();
@@ -998,8 +1002,16 @@ export function createHud(app: App, ctrl: BattleController): Hud {
   };
 
   const tick = (dt: number, events: BattleEvent[]) => {
+    if (nova) nova.frame(ctrl.hudLevel==='full' && !menuOpen && !endShown && !ctrl.sim.finished &&
+      !ctrl.sensors.active && !ctrl.inTheatre && !ctrl.studio.active && !ctrl.studio.isOpen &&
+      ctrl.cameraMode!=='cockpit' && ctrl.cameraMode!=='gunnery' && !guide?.dialog.open &&
+      formationBoard.board.hidden && radio.panel.hidden);
     let friendlyJump = false, hostileJump = false, reinforcements = false;
     for (const e of events) {
+      if (e.type === 'nova_burst') {
+        toast(`NOVA · ${e.destroyed-e.friendly} hostile lost · ${e.friendly} allied lost`);
+        nova?.refresh();
+      }
       if (e.type === 'reinforcement_arrival') reinforcements = true;
       if (e.type === 'ftl_arrival') {
         if (e.side === ctrl.config.perspectiveSide) friendlyJump = true;
@@ -1068,7 +1080,10 @@ export function createHud(app: App, ctrl: BattleController): Hud {
     toast,
     showEnd,
     toggleMenu,
-    formationKey: formationBoard.key,
+    formationKey: e => {
+      if (e.key === 'Escape' && nova?.close()) { e.preventDefault(); return true; }
+      return formationBoard.key(e);
+    },
     closeFormation: formationBoard.close,
     toggleShortcuts,
     togglePanels,

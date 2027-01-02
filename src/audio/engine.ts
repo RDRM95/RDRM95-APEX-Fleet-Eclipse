@@ -38,6 +38,7 @@ export type SoundId = SignatureSound
   | 'hades_internal'
   | 'nuclear_internal'
   | 'nuclear_external'
+  | 'nuclear_nova'
   | 'thanix'
   | 'reaper_beam'
   | 'field_rupture'
@@ -82,7 +83,7 @@ export interface AudioSettings {
 /** Sounds made outside the listener's own ship: silent with `vacuum` on. */
 const CITY: ReadonlySet<SoundId> = new Set<SoundId>(['street_strike', 'walker_step', 'water_step', 'air_crack',
   'pylon_pulse', 'pylon_loss', 'district_collapse']);
-const OUTSIDE: ReadonlySet<SoundId> = new Set<SoundId>([...CITY, 'oculus_pulse', 'ma_small', 'ma_large', 'teraton', 'hades_internal', 'nuclear_internal', 'nuclear_external', 'thanix', 'reaper_beam',
+const OUTSIDE: ReadonlySet<SoundId> = new Set<SoundId>([...CITY, 'oculus_pulse', 'ma_small', 'ma_large', 'teraton', 'hades_internal', 'nuclear_internal', 'nuclear_external', 'nuclear_nova', 'thanix', 'reaper_beam',
   'field_rupture', 'hades_entry', 'hull_rupture',
   'impact_barrier', 'impact_hull', 'explosion_small', 'explosion_large', 'reaper_death', 'reaper_death_small', 'gardian', 'torpedo', 'rail_fire', 'barrier_down', 'fighter_launch', 'fighter_pass',
   'klendagon_charge', 'klendagon_release', 'klendagon_contact', ...SIGNATURE_SOUNDS]);
@@ -723,6 +724,16 @@ export class AudioEngine {
         this.tone('triangle', 124, 31, 1.1, 0.3 * att, bus, 0.15);
         this.noise(2.4, 'lowpass', 190, 0.7, 0.75 * att, bus, 0.15, 2.3);
         this.noise(1.6, 'bandpass', 420, 6, 0.16 * att, bus, 0.55, 1.5);
+        break;
+      case 'nuclear_nova':
+        // Collapsing high whine, a brief gap, then the broad low front and its glassy tail.
+        this.sweep(bus, 2900, 310, .009, .16, .18 * att, 'triangle');
+        this.noise(.076, 'highpass', 4600, .6, .24 * att, bus);
+        this.sweep(bus, 101, 23, .024, 2.5, .93 * att, 'sine', .12);
+        this.sweep(bus, 182, 41, .013, 1.38, .32 * att, 'triangle', .136);
+        this.noise(3.8, 'lowpass', 187, .68, .86 * att, bus, .126, 3.65);
+        this.noise(1.54, 'bandpass', 670, 1.1, .44 * att, bus, .18, 1.43);
+        this.noise(2.75, 'bandpass', 2360, 8, .072 * att, bus, .32, 2.55);
         break;
       case 'nuclear_external':
         // A warhead in the open: a click as the flash saturates the pickup, nothing for an instant, then everything

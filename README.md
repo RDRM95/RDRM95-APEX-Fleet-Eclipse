@@ -1,6 +1,15 @@
 # APEX Fleet · Eclipse
 
-**Build 13 preview · [Harbour Command](docs/harbour.md)**   [Before and after](docs/carapace.md) · [Engine plan](docs/engine-route.md) · [Godot viewer](native/vancouver/README.md) ·   [Halo field guide](docs/halo-surface.md) ·   [Ground Builder guide](docs/ground-builder.md) ·   [War films guide and stills](docs/films/README.md) ·  [Play guide](docs/ECLIPSE.txt) · [War assets](docs/war-assets.md) · [Fleet command](docs/command.md) · [Gallery and timings](docs/showcase/README.md)
+**Build 14 preview · UNSC NOVA Bomb** · [Harbour Command](docs/harbour.md)   [Before and after](docs/carapace.md) · [Engine plan](docs/engine-route.md) · [Godot viewer](native/vancouver/README.md) ·   [Halo field guide](docs/halo-surface.md) ·   [Ground Builder guide](docs/ground-builder.md) ·   [War films guide and stills](docs/films/README.md) ·  [Play guide](docs/ECLIPSE.txt) · [War assets](docs/war-assets.md) · [Fleet command](docs/command.md) · [Gallery and timings](docs/showcase/README.md)
+
+## UNSC NOVA Bomb · Build 14
+
+[Download Build 14](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-14.zip). Extract the whole archive and open **PLAY_ECLIPSE.cmd** or the standalone HTML in **player**. Choose **Fleet builder → UNSC NOVA Bomb → Launch** for 15 UNSC ships against a Reaper vanguard and two flanking groups.
+
+- Open **NOVA Bomb** at the bottom centre of the tactical view. A selected hostile takes priority. Otherwise the display highlights a large contact. Use the arrows to cycle, the name to centre the view, or **Esc** to cancel.
+- Check the allied and hostile counts. The field uses a 12 km map radius in three dimensions. The circle is a guide at the contact's depth. Units move during play, so pause with **Space** to inspect it.
+- **Detonate NOVA** spends the fleet’s one use. When paused, **Resume & detonate** resumes play. Battle results show losses on both sides, including fighters.
+- To add the ability to another space battle, choose a crossover roster and tick **UNSC NOVA Bomb** for each eligible player UNSC fleet. A surviving deployed UNSC warship is required. The device never fires automatically or replenishes. It has no ship slot. The field size and combat effects are APEX game rules.
 
 ## Harbour Command · Build 13
 
@@ -12,13 +21,14 @@
 
 **Watch replay** repeats your orders. **Take command** pauses at the current tick so you can change the outcome. For a second view of the same battle, open the [Godot scene](native/vancouver/README.md), press **L** and follow a squad with **5**.
 
-This preview adds a separate mission launcher. **PLAY_ECLIPSE.cmd** still opens the complete Build 12 player. The two use different ports and saves. [Controls, results and limitations](docs/harbour.md).
+Harbour Command uses its own launcher. In the Build 14 archive, **PLAY_ECLIPSE.cmd** opens the new fleet game and **PLAY_VANCOUVER.cmd** opens the Build 13 mission. The two use different ports and saves. [Controls, results and limitations](docs/harbour.md).
 
 ## Play on Windows
 
 | Edition | Download | Updates |
 | --- | --- | --- |
-| **Eclipse 13 · Harbour Command** | [Download Build 13](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-13.zip) | Open PLAY_VANCOUVER.cmd for live district command. The 3D viewer is optional. |
+| **Eclipse 14 · UNSC NOVA Bomb** | [Download Build 14](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-14.zip) | Open PLAY_ECLIPSE.cmd and choose Fleet builder → UNSC NOVA Bomb. |
+| Eclipse 13 · Harbour Command | [Download Build 13](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-13.zip) | Open PLAY_VANCOUVER.cmd for live district command. The 3D viewer is optional. |
 | Eclipse 12 · Carapace | [Download Build 12](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-12.zip) | Extract all and open PLAY_ECLIPSE.cmd. New Reaper targeting, hull contacts, damage and Vancouver squad routes. |
 | Eclipse 11 · Halo Relief | [Download Build 11](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-11.zip) | Extract all, open PLAY_ECLIPSE.cmd and choose Sol defence → Vancouver → Ground builder → Halo. |
 | Eclipse 10 · Ground Builder | [Download Build 10](https://github.com/RDRM95/RDRM95-APEX-Fleet-Eclipse/archive/refs/heads/codex/eclipse-10.zip) | Extract all, open PLAY_ECLIPSE.cmd and choose Sol defence → Vancouver → Ground builder. |
@@ -108,7 +118,7 @@ Open **Sol defence** to launch one of three standalone battles. Use **Customise*
 
 Pick a group in the defence panel to watch a unit. Press again to cycle survivors. **Overview** returns to the wider view. The list shows live counts, and its colours match the rings on the map. Allied contacts are blue dots and enemies are red triangles. Hover or select to see a name and integrity. **Dots** switches to labels for the current battle. Settings lets you choose your preferred display style for all battles. Auto uses dots in Sol defence battles up to 900 deployed units. Larger battles use the existing adaptive labels.
 
-**NOVA continuity.** The Alliance NOVA Array is an original APEX alternate-universe system on the Valkyrie. Aegis carries a related NOVA lance. The UNSC NOVA Bomb belongs to Halo canon and remains a separate crossover backlog item. It is absent from this build.
+**NOVA continuity.** The Alliance NOVA Array is an original APEX alternate-universe system on the Valkyrie. Aegis carries a related NOVA lance. The UNSC NOVA Bomb belongs to Halo canon. Build 14 adds it as a separate, optional fleet action in crossover space battles.
 
 ## Vancouver · Last flight
 

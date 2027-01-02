@@ -9,7 +9,7 @@ Extract the whole [Build 13 archive](https://github.com/RDRM95/RDRM95-APEX-Fleet
 
 The battle starts paused. Leave the console open. The simulation runs there, so refreshing the chart or closing a tab leaves the battle running. All tabs and the optional [Godot viewer](../native/vancouver/README.md) share this one local session. Closing the launcher ends it.
 
-The fleet player and its saves are unchanged. Start **PLAY_ECLIPSE.cmd** for Fleet Builder, campaigns, films and the full Build 12 game.
+The fleet player and its saves are unchanged. Start **PLAY_ECLIPSE.cmd** for Fleet Builder, campaigns, films and the full fleet game bundled with your archive.
 
 ![Joint Relief at 3.85 seconds with the first squad order in effect](harbour/district.png)
 

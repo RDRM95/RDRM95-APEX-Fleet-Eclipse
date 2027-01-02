@@ -1,4 +1,5 @@
 import { BattleSimulation } from './battle';
+import { isNovaTarget, novaStatus, type NovaStatus } from './nova';
 import type { FleetBatteryStatus, PrimaryBatteryStatus } from './fireControl';
 import type { FromWorker, ToWorker } from './simWorkerCore';
 import { SimMirror, snapshotBuffers, SnapshotEncoder } from './snapshot';
@@ -22,6 +23,7 @@ export class RemoteBattle extends SimMirror {
   private readonly fleetBattery = new Map<string, FleetBatteryStatus>();
   private primaryBattery: PrimaryBatteryStatus | null = null;
   private watchShipId?: string;
+  private pendingNova?: Set<string>;
 
   constructor(config: BattleConfig, private readonly post: (message: ToWorker, transfer?: ArrayBuffer[]) => void, private readonly tickSeconds: number) {
     super(config);
@@ -92,6 +94,7 @@ export class RemoteBattle extends SimMirror {
 
   /** Acknowledge only once all numeric arrays have been unpacked. */
   present(next: FromWorker): { recycle: ArrayBuffer[]; watchShipId?: string } {
+    if (next.novaReplies) for (const id of next.novaReplies) this.pendingNova?.delete(id);
     this.apply(next.snapshot);
     for (const status of next.fleetBattery) this.fleetBattery.set(status.fleetId, status);
     this.primaryBattery = next.primaryBattery;
@@ -106,6 +109,19 @@ export class RemoteBattle extends SimMirror {
     const fleet = this.fleets.get(fleetId);
     if (fleet) Object.assign(fleet.orders, patch);
     this.post({ type: 'issueOrders', fleetId, patch });
+  }
+
+  novaStatus(fleetId: string): NovaStatus {
+    return this.pendingNova?.has(fleetId) ? 'spent' : novaStatus(this, fleetId);
+  }
+
+  releaseNova(fleetId: string, targetId: string): boolean {
+    if (this.novaStatus(fleetId) !== 'ready' || !isNovaTarget(this, fleetId, this.getShip(targetId))) return false;
+    // Reserve immediately. A command acknowledgement (including a rejection)
+    // hands stock back to the authoritative snapshot, never an older queued tick.
+    (this.pendingNova ??= new Set()).add(fleetId);
+    this.post({ type: 'releaseNova', fleetId, targetId });
+    return true;
   }
 
   releasePrimaryVolley(fleetId: string): boolean {

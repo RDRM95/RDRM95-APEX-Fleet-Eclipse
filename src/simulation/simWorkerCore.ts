@@ -9,6 +9,7 @@ export type ToWorker =
   | { type: 'advance'; ticks: number; watchShipId?: string; recycle?: ArrayBuffer[] }
   | { type: 'issueOrders'; fleetId: string; patch: Partial<FleetOrders> }
   | { type: 'releasePrimaryVolley'; fleetId: string }
+  | { type: 'releaseNova'; fleetId: string; targetId: string }
   | { type: 'orderShipsAttack'; shipIds: string[]; targetId: string }
   | { type: 'orderShips'; shipIds: string[]; order: ShipOrder | null }
   | { type: 'assignFleet'; fleetId: string; to: 'command' | 'player' };
@@ -16,6 +17,8 @@ export type ToWorker =
 /** The worker's answer to every message after `start`: the battle's state now. */
 export interface FromWorker {
   type: 'snapshot';
+  /** A target may disappear between the displayed frame and the worker's tick. */
+  novaReplies?: string[];
   snapshot: SimSnapshot;
   /** Ticks stepped for this answer; 0 for the answer to a command. */
   advanced: number;
@@ -33,6 +36,7 @@ export class SimWorkerCore {
   private sim?: BattleSimulation;
   private encoder?: SnapshotEncoder;
   private watchShipId?: string;
+  private novaReplies?: string[];
 
   get finished(): boolean { return this.sim?.finished ?? true; }
 
@@ -44,6 +48,7 @@ export class SimWorkerCore {
 
   handle(message: ToWorker, deferSnapshot = false): FromWorker | undefined {
     if (message.type === 'start') {
+      this.novaReplies = undefined;
       this.sim = new BattleSimulation(message.config);
       this.encoder = new SnapshotEncoder(this.sim);
       // Both threads deploy identically. Mark the initial rows known without sending them.
@@ -60,12 +65,19 @@ export class SimWorkerCore {
         break;
       case 'issueOrders': sim.issueOrders(message.fleetId, message.patch); break;
       case 'releasePrimaryVolley': sim.releasePrimaryVolley(message.fleetId); break;
+      case 'releaseNova':
+        sim.releaseNova(message.fleetId, message.targetId);
+        (this.novaReplies ??= []).push(message.fleetId);
+        break;
       case 'orderShipsAttack': sim.orderShipsAttack(message.shipIds, message.targetId); break;
       case 'orderShips': sim.orderShips(message.shipIds, message.order); break;
       case 'assignFleet': sim.assignFleet(message.fleetId, message.to); break;
     }
     if (deferSnapshot) return;
+    const novaReplies = this.novaReplies;
+    this.novaReplies = undefined;
     return {
+      ...(novaReplies && { novaReplies }),
       type: 'snapshot', snapshot: encoder.encode(message.type === 'advance' ? message.recycle : undefined), advanced,
       fleetBattery: [...sim.fleets.keys()].map(id => sim.fleetBatteryStatus(id)),
       primaryBattery: (this.watchShipId ? sim.primaryBatteryStatus(this.watchShipId) : undefined) ?? null,

@@ -166,6 +166,7 @@ export class BattleController {
   private heldFrame?: FromWorker;
   private pulseCost = 0;
   private ended = false;
+  private novaAfterglowUntil = 0;
   /** Events consumed by the HUD since last frame. */
   private pendingEvents: BattleEvent[] = [];
   /** Set while this battle is a benchmark run (see benchmark.ts). */
@@ -919,6 +920,12 @@ export class BattleController {
       if (e.type === 'projectile_impact' && !e.glancing && e.hullDamage > 120)
         this.acoustics.emit('air_crack', e.pos, Math.min(.84, Math.sqrt(e.hullDamage / 1800)));
     }
+    if (e.type === 'nova_burst') {
+      // Let the pulse and first breakups read before an immediate victory covers the field.
+      this.novaAfterglowUntil = performance.now() + 2250;
+      this.acoustics.emit('nuclear_nova', e.pos, 1);
+      return;
+    }
     if (e.type === 'normandy_jump') { audio.jumpArrival('alliance'); return; }
     if (e.type === 'reinforcement_arrival' || e.type === 'ftl_arrival') {
       const spec = this.sim.fleets.get(e.fleetId)?.spec ?? this.config.fleets.find(f => f.id === e.fleetId);
@@ -1224,7 +1231,7 @@ export class BattleController {
     });
     if (this.disposed) return;
     if (this.studio.finishChapter()) return;
-    if (this.ended && this.sim.result) {
+    if (this.ended && this.sim.result && now >= this.novaAfterglowUntil) {
       this.ended = false;
       // The result is part of the interface: the theatre gives way to it.
       this.setTheatre(false);

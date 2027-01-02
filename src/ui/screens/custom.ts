@@ -9,7 +9,8 @@ import { isSurfaceGun } from '@/simulation/surface';
 import { lunarDefence, orbitalDefence } from './orbitalDefence';
 import { groundPreset } from '@/scenarios/groundBattle';
 import { freshSeed } from '@/core/rng';
-import { FTL_COMMAND_KM, FTL_MIN_EXIT_KM, FTL_MIN_OPENING_KM, FTL_SPOOL_SECONDS } from '@/simulation/constants';
+import { NOVA_RADIUS } from '@/simulation/nova';
+import { BATTLESPACE_SCALE, FTL_COMMAND_KM, FTL_MIN_EXIT_KM, FTL_MIN_OPENING_KM, FTL_SPOOL_SECONDS } from '@/simulation/constants';
 import { fleetNumbers } from './fleetNumbers';
 import { klendagonDuel, KLENDAGON_BRIEFING } from '@/scenarios/klendagon';
 import { normandyFlight } from '@/scenarios/normandy';
@@ -17,6 +18,7 @@ import { witnessFlight, WITNESS_SEED } from '@/scenarios/witness';
 import { isUniqueHull } from '@/simulation/uniqueHulls';
 import { battleSizes, deploymentSummary, fleetPreset, fourFleetPreset, type FleetPresetRules, type FleetSetup as Setup } from './fleetSize';
 import './fleetSize.css';
+import './novaSetup.css';
 import { scaleCounts } from '@/core/hardwareProfile';
 import type { App } from '../app';
 import { el } from '../dom';
@@ -100,6 +102,21 @@ const commanderField = (label: string, side: 'A' | 'B'): HTMLElement =>
   ])]);
 
 const newFleet = (fac: CustomFaction): CustomFleetInput => ({ faction: fac, name: FACTION_DEFAULTS[fac].name, formation: FACTION_DEFAULTS[fac].formation, counts: { ...FACTION_DEFAULTS[fac].counts }, arrivalTime: 0 });
+
+/** Keep two wings outside the vanguard so the opening NOVA leaves a battle to play. */
+export function novaPreset(seed: number): Setup {
+  return {
+    seed, rulesId: 'multiverse_crossover', rosterMode: 'multiverse',
+    environment: 'deep_space', location: 'deep_space', theatreLayout: 'three_dimensional',
+    startingDistanceKm: 52, ftlApproach: 'off',
+    sideA: { ...newFleet('unsc'), novaBomb: true, counts: { unsc_infinity: 1, unsc_marathon: 6, unsc_paris: 8 } },
+    sideB: { ...newFleet('reaper'), name: 'Reaper vanguard', formation: 'line_abreast', spacing: 'close',
+      counts: { reaper_capital: 3, reaper_destroyer: 9 }, oculus: 0 },
+    extraB: ['Starboard wing', 'Port wing'].map(name => ({
+      ...newFleet('reaper'), name, counts: { reaper_capital: 1, reaper_destroyer: 3 }, oculus: 0,
+    })),
+  };
+}
 
 // Practice the four arrivals individually or together, on the selected map.
 // All four fleets are editable. Their temporary alliance is local to this setup.
@@ -289,6 +306,8 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
       if (!permitted.has(f.faction)) { removedHulls += count(f.counts); removedFleets++; return false; }
       f.counts = cleanCounts(f.counts, f.faction); return true;
     });
+    for (const f of sideFleets('A')) if (f.faction !== 'unsc' || f.novaBomb !== true) delete f.novaBomb;
+    for (const f of sideFleets('B')) delete f.novaBomb;
     const reinforcementFaction = input.reinforcementFaction ?? input.sideB.faction;
     if (!permitted.has(reinforcementFaction)) {
       removedHulls += count(input.reinforcementCounts ?? {}); removedFleets++;
@@ -450,7 +469,7 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
   };
 
   /** Keep data-count prefixes stable for main and allied fleets. */
-  const fleetCard = (f: CustomFleetInput, key: string, title: string, onRemove?: () => void) => {
+  const fleetCard = (side: 'A' | 'B', f: CustomFleetInput, key: string, title: string, onRemove?: () => void) => {
     const preview = formationPreview(f, key, () => input.seed, () => !!input.orbitalGrid, () => input.location==='luna_orbit' ? input.lunaLayout ?? 'corridor' : '');
     refreshCounts.push(preview.refresh);
     return el('div', { class: 'entry-block', 'data-fleet-card': key, tabIndex: -1 }, [
@@ -463,10 +482,22 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
           f.name = FACTION_DEFAULTS[fac].name;
           f.formation = FACTION_DEFAULTS[fac].formation;
           delete f.oculus;
+          delete f.novaBomb;
           render();
         } }, allowedFactions().map((fac) => el('option', { value: fac, selected: f.faction === fac }, FACTIONS[fac].name)))]),
         preview.field,
       ]),
+      side === 'A' && f.faction === 'unsc' ? el('label', { class: 'nova-option' }, [
+        el('input', { type: 'checkbox', checked: f.novaBomb === true, 'data-nova': key,
+          'aria-label': 'UNSC NOVA Bomb', 'aria-describedby': 'nova-help-' + key,
+          onchange: (e: Event) => {
+            if ((e.target as HTMLInputElement).checked) f.novaBomb = true;
+            else delete f.novaBomb;
+          },
+        }),
+        el('strong', {}, 'UNSC NOVA Bomb'), el('span', {}, '1 use per fleet'),
+        el('small', { id: 'nova-help-' + key }, `Space only. Requires a surviving UNSC warship. Select NOVA Bomb at the bottom of the battle screen. Allies within ${Math.round(NOVA_RADIUS / BATTLESPACE_SCALE)} km are at risk.`),
+      ]) : null,
       preview.panel,
       el('div', { class: 'row' }, [
         el('label', { class: 'field', style: { flex: '2' } }, ['Fleet name', el('input', { type: 'text', value: f.name, onchange: (e: Event) => (f.name = (e.target as HTMLInputElement).value) })]),
@@ -506,8 +537,8 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
     return el('div', { class: `panel ${cls}` }, [
       el('div', { class: nav ? 'panel-title fleet-heading' : 'panel-title' }, [title, el('span', { class: 'mono', 'data-power': side }, `${hullCount(n)} · ${power(sidePoints(side))}`)]),
       nav,
-      fleetCard(main, side === 'A' ? 'sideA' : 'sideB', `${main.name} (main fleet)`),
-      ...extras.map((f, i) => fleetCard(f, `${side}${i + 2}`, `${f.name} (allied fleet ${i + 1})`, () => {
+      fleetCard(side, main, side === 'A' ? 'sideA' : 'sideB', `${main.name} (main fleet)`),
+      ...extras.map((f, i) => fleetCard(side, f, `${side}${i + 2}`, `${f.name} (allied fleet ${i + 1})`, () => {
         extras.splice(i, 1);
         render();
       })),
@@ -780,6 +811,11 @@ export function renderCustom(app: App, params?: { template?: Setup; location?: L
     el('div', { class: 'screen-header custom-heading' }, [
       el('h1', {}, 'CUSTOM BATTLE'), subheading,
       el('div', { class: 'encounter-buttons' }, [
+        el('button', {
+          class: 'btn small launch-nova', 'data-action': 'preset-nova',
+          title: 'Load one UNSC fleet with a NOVA Bomb against three Reaper groups in deep space. Keeps your seed and replaces both sides.',
+          onclick: () => loadDeployment(novaPreset(input.seed)),
+        }, 'UNSC NOVA Bomb'),
         el('button', {
           class: 'btn small launch-flight', 'data-action': 'preset-normandy',
           title: 'Load four Alliance ships against the Black Fleet at Charon Relay. Keeps your seed and replaces both fleets.',

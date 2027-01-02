@@ -1,0 +1,28 @@
+.custom-heading .launch-nova {
+  border-color: #9bdeff;
+  color: #eaf8ff;
+  background: linear-gradient(110deg, #283956, #121e38);
+}
+.custom-heading .launch-nova:hover { color: white; background: #244f73; }
+.nova-option {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: .25em .6em;
+  cursor: pointer;
+  padding: .65em .8em;
+  margin-bottom: .8em;
+  border-left: 2px solid #637a94;
+  background: #233c5633;
+  font: 500 clamp(12px, .9cqw, 18px)/1.35 var(--sans);
+}
+.nova-option:has(:checked) { border-color: #9bdeff; background: #34679440; }
+.nova-option:focus-within { outline: 1px solid #9bdeff; }
+.nova-option input { accent-color: #9bdeff; margin: 0; }
+.nova-option strong { color: #eaf8ff; font-size: 1.1em; }
+.nova-option span { color: #9bdeff; font: 500 .9em var(--mono); text-transform: uppercase; }
+.nova-option small { grid-column: 2/-1; font-size: 1em; color: var(--text-dim); }
+@container (max-width: 760px) {
+  .custom-heading .encounter-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: .3em; }
+  .custom-heading .encounter-buttons .btn { padding: .4em; }
+}

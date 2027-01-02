@@ -57,6 +57,11 @@ function palette(accent: string, bright: string, button: string, panel: string, 
 }
 
 export const FACTION_THEMES: Record<string, FactionTheme> = {
+  unsc: {
+    id: 'unsc', name: 'UNSC NAVY', net: 'BATTLEGROUP COMMAND',
+    vars: palette('#70b69f', '#bbffea', '#265148', 'rgba(7, 23, 26, 0.88)', { '--text-dim': '#a0bebe' }),
+    titles: { allied: 'TASK FORCE', orders: 'BATTLEGROUP ORDERS', comms: 'FLEETCOM', losses: 'CASUALTY BOARD' },
+  },
   galactic_empire: {
     id: 'galactic_empire', name: 'IMPERIAL EXPEDITION', net: 'SECTOR COMMAND',
     vars: palette('#cdedbe', '#eeffe5', '#39493e', 'rgba(12, 23, 21, 0.87)'),
